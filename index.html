@@ -202,7 +202,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.62, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.63, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -409,7 +409,9 @@ function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
 var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
 var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins."};
-function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;S.coins+=w;runCoins+=w;}
+function cadd(n){n=Math.trunc(n)||0;S.coins=Math.max(0,S.coins+n);S.cp=(S.cp||0)+n;}
+function coinAdopt(c){if(typeof c!=="number"||!isFinite(c))return;S.srv=c;S.coins=Math.max(0,c+(S.cp||0));}
+function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;cadd(w);runCoins+=w;}
 function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/(BHARD[S.biome]||1)));}
 function biomeDeb(tier){
   var b=S.biome;if(b==="meadow"||!BHARD[b])return null;
@@ -467,7 +469,7 @@ function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
   for(var i=0;i<pipes.length;i++){if(pipes[i].x+PW+R>BX){tgt=pipes[i];break;}}
-  S.coins-=REVIVE;save();
+  cadd(-REVIVE);save();
   by=tgt?tgt.gy:GY*0.45;vy=0;frozen=1.5;phase="play";dbT=0;dbT2=0;dbNext=Math.max(dbNext,score+dbGap(Math.max(1,dbTier)));
   SND.buy();hud();
 }
@@ -608,7 +610,7 @@ function update(dt){
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs&&psKind()==="gallop"&&score%12===0){graceT=Math.max(graceT,1.5);pops.push({x:BX+30,y:by-30,txt:"Gallop!",life:1.2,c:"#ffd24a"});}if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bnc=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bnc){S.coins+=bnc;runCoins+=bnc;pops.push({x:BX+30,y:by-30,txt:"+"+bnc,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs&&psKind()==="gallop"&&score%12===0){graceT=Math.max(graceT,1.5);pops.push({x:BX+30,y:by-30,txt:"Gallop!",life:1.2,c:"#ffd24a"});}if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bnc=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bnc){cadd(bnc);runCoins+=bnc;pops.push({x:BX+30,y:by-30,txt:"+"+bnc,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
   }
   if(vs&&vs.ai)aiBotTick(dt,sp/bm);
   if(by<R){by=R;if(vy<0)vy=0;}
@@ -1225,7 +1227,7 @@ function gCb(resp){
   postJSON("/api/google/login",{id:myId,credential:resp.credential,save:gPick()}).then(function(j){
     if(j.existing){
       try{localStorage.setItem("flappy-pid",j.pid);}catch(e){}
-      if(j.save)Object.keys(j.save).forEach(function(k){S[k]=j.save[k];});
+      if(j.save)Object.keys(j.save).forEach(function(k){S[k]=j.save[k];});S.cp=0;S.inf=null;
       S.gUser=j.email||j.name||"Google";save();location.reload();return;
     }
     S.gUser=j.email||j.name||"Google";save();gSent="";gShow();gSync();dClose();
@@ -1361,7 +1363,7 @@ function nameHintTxt(){return (S.nameSet?"Changing your name costs "+NAMECOST+" 
 function secTxt(ms){var s=Math.max(1,Math.ceil(ms/1000)),m=Math.floor(s/60);return m>0?m+" min "+(s%60)+" s":s+" s";}
 var nameWait=0;
 function commitName(v,cost){
-  S.coins-=cost;S.name=v;S.named=true;S.nameSet=true;save();syncNameFields();hud();if(cost)SND.buy();refreshLB();
+  cadd(-cost);S.name=v;S.named=true;S.nameSet=true;save();syncNameFields();hud();if(cost)SND.buy();refreshLB();
 }
 function tryName(v,cost){
   return postJSON("/api/name",{id:myId,name:v}).then(function(){commitName(v,cost);return "ok";},function(e){
@@ -1629,7 +1631,7 @@ function aiBotTick(dt,sp){
 function aiVsEnd(won){
   if(!vs||!vs.ai)return;var w=vs.wager,my=score,bot=vs.botFinal||0;
   var bot2=vs.bot.score;vs=null;reset();hud();
-  if(w>0){if(won)S.coins+=w;else S.coins=Math.max(0,S.coins-w);save();hud();}
+  if(w>0){duelPost("/api/duel/aivs",{wager:w,won:!!won,tier:AIT[aiTier].id}).then(function(x){if(x.s===200){coinAdopt(x.j.coins);save();hud();}});}
   dRevealing=false;dMode="aivsover";dCur={ai:true,wager:w,vsmode:true};dOpen("Versus result");
   var b=$("dBody");b.textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.cssText="margin:6px 0;text-align:center;font-size:18px";t.textContent=won?"The AI crashed at "+bot+". You: "+my:"You crashed at "+my+". The AI had "+bot2+".";b.appendChild(t);
@@ -1651,7 +1653,7 @@ function aiRun(w){
     var res=document.createElement("div");res.className="dres";res.textContent=" ";b.appendChild(res);$("dB").hidden=true;$("dMsg").textContent="";
     setTimeout(function(){
       var won=!!x.j.won;
-      if(won)S.coins+=w;else S.coins=Math.max(0,S.coins-w);save();hud();
+      coinAdopt(x.j.coins);save();hud();
       res.className="dres "+(won?"dwin":"dlose");res.textContent=won?"You beat the AI! +"+w+" coins":"The AI wins. -"+w+" coins";
       if(won)SND.buy();else SND.die();
       dRevealing=false;dMode="aiover";dCur={ai:true,wager:w};
@@ -1872,8 +1874,7 @@ function showFlip(d){
   setTimeout(function(){
     if(S.dDone.indexOf(d.did)<0){
       S.dDone.push(d.did);if(S.dDone.length>100)S.dDone.shift();
-      if(d.won)S.coins+=d.wager;else S.coins=Math.max(0,S.coins-d.wager);
-      save();hud();
+      save();doSync();
     }
     acks.push(d.did);
     res.className="dres "+(d.won?"dwin":"dlose");res.textContent=d.won?"You won "+d.wager+" coins!":"You lost "+d.wager+" coins.";
@@ -1951,8 +1952,7 @@ function showVersusResult(d){
   var me=d.scores?d.scores.me:0,op=d.scores?d.scores.opp:0;
   if(S.dDone.indexOf(d.did)<0){
     S.dDone.push(d.did);if(S.dDone.length>100)S.dDone.shift();
-    if(d.wager>0&&d.won===true)S.coins+=d.wager;else if(d.wager>0&&d.won===false)S.coins=Math.max(0,S.coins-d.wager);
-    save();hud();
+    save();doSync();
   }
   acks.push(d.did);
   var b=$("dBody");b.textContent="";
@@ -1989,8 +1989,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.62",verShown="";
+var GAME_VERSION="1.0.63",verShown="";
 var PATCH=[
+["1.0.63",["Coins are now stored on the server and can no longer be edited locally","Every player now appears on the Coins leaderboard"]],
 ["1.0.62",["Biome tabs under Tap to flap: switch between the biomes you own, or tap a locked one to open the Store"]],
 ["1.0.61",["You can now change your name and country every 10 minutes"]],
 ["1.0.60",["Coins leaderboard tab shows the richest players","Removed the testing coins button"]],
@@ -2052,7 +2053,7 @@ function closeNotes(){$("ntModal").hidden=true;}
 function mDoneAdd(k){if(!S.mDone)S.mDone=[];S.mDone.push(k);if(S.mDone.length>300)S.mDone.shift();}
 function applyBuy(lid,item,price,tax){
   if(mDoneHas("b"+lid))return false;mDoneAdd("b"+lid);
-  S.coins=Math.max(0,S.coins-price-tax);giveItem(item);save();hud();return true;
+  giveItem(item);save();hud();return true;
 }
 function handleMarket(mk){
   var keep=[];
@@ -2060,7 +2061,7 @@ function handleMarket(mk){
     keep.push("sell"+s.lid);
     if(!macks.some(function(m){return m.lid===s.lid&&m.role==="sell";}))macks.push({lid:s.lid,role:"sell"});
     if(mDoneHas("s"+s.lid))return;mDoneAdd("s"+s.lid);
-    S.coins+=s.price;save();hud();SND.buy();
+    save();hud();SND.buy();doSync();
     addNote((s.buyer||"A player")+" bought your "+(s.item?itemName(s.item):"item")+" for "+s.price+" coins.");
     queueDuel({did:"m"+s.lid,status:"sold"},function(){showInfo("Item sold!","Someone bought your listing. You received "+s.price+" coins.");});
   });
@@ -2074,11 +2075,13 @@ function handleMarket(mk){
 function doSync(){
   if(syncBusy||!myId)return;syncBusy=true;
   var send=acks.slice(0,50);
-  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
+  if(!S.inf&&(S.cp||0)!==0){S.cc=Math.max(Date.now(),(S.cc||0)+1);S.inf={cid:S.cc,d:S.cp};save();}
+  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,cp:S.inf?S.inf.d:0,cid:S.inf?S.inf.cid:0,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
     syncBusy=false;if(!d)return;if(d.me)myPubId=d.me;
     if(typeof d.frReq==="number")setFrBadge(d.frReq);if(S.friends.length)migrateFriends();
     acks=acks.filter(function(a){return send.indexOf(a)<0||(d.duels||[]).some(function(x){return x.did===a;});});
     handleDuels(d.duels||[]);
+    if(typeof d.coins==="number"){if(S.inf&&d.ack===S.inf.cid){S.cp=(S.cp||0)-S.inf.d;S.inf=null;}if(!dRevealing){coinAdopt(d.coins);save();hud();}else if(!S.inf){S.srv=d.coins;}}
     handleMarket(d.market||{sales:[],buys:[]});
   }).catch(function(){syncBusy=false;});
 }
@@ -2299,7 +2302,7 @@ $("items").addEventListener("click",function(e){
     var owned=S.ownedA.indexOf(it.id)>-1;
     if(!owned){
       if(S.coins<tx(it.cost)){$("msg").textContent="You need "+(tx(it.cost)-S.coins)+" more coins.";return;}
-      S.coins-=tx(it.cost);S.ownedA.push(it.id);S.acc[it.slot]=it.id;SND.buy();$("msg").textContent=it.name+" bought and worn.";
+      cadd(-tx(it.cost));S.ownedA.push(it.id);S.acc[it.slot]=it.id;SND.buy();$("msg").textContent=it.name+" bought and worn.";
     }else if(S.acc[it.slot]===it.id){S.acc[it.slot]="";$("msg").textContent=it.name+" removed.";}
     else{S.acc[it.slot]=it.id;$("msg").textContent="Wearing "+it.name+".";}
     save();hud();renderStore();return;
@@ -2309,7 +2312,7 @@ $("items").addEventListener("click",function(e){
     var lst=b.getAttribute("data-list");if(lst){var pp=lst.split(":");mkOpenList(pp[0],pp[1]);return;}
     var bl=b.getAttribute("data-buy");
     if(bl){b.disabled=true;duelPost("/api/market/buy",{lid:bl}).then(function(x){
-      if(x.s===200){applyBuy(bl,x.j.item,x.j.price,x.j.tax);SND.buy();$("msg").textContent=itemName(x.j.item)+" bought for "+(x.j.price+x.j.tax)+" coins.";doSync();renderStore();}
+      if(x.s===200){applyBuy(bl,x.j.item,x.j.price,x.j.tax);coinAdopt(x.j.coins);save();hud();SND.buy();$("msg").textContent=itemName(x.j.item)+" bought for "+(x.j.price+x.j.tax)+" coins.";doSync();renderStore();}
       else{$("msg").textContent=x.j.error==="gone"?"Someone else got it first.":x.j.error==="not enough coins"?"Not enough coins.":x.j.error==="dnd"?"That seller is unavailable right now.":"Could not buy it.";renderStore();}
     }).catch(function(){$("msg").textContent="Can\u2019t reach the server.";renderStore();});return;}
     var ul=b.getAttribute("data-unlist");
@@ -2323,13 +2326,13 @@ $("items").addEventListener("click",function(e){
     var sid=b.getAttribute("data-sell")||b.getAttribute("data-sellall"),d=dropDef(sid),have=S.inv[sid]||0;
     if(!d||have<1)return;
     var q=b.getAttribute("data-sellall")?have:1;
-    S.inv[sid]=have-q;S.coins+=q*d.sell;save();hud();SND.buy();
+    S.inv[sid]=have-q;cadd(q*d.sell);save();hud();SND.buy();
     $("msg").textContent="Sold "+q+" "+d.name+" for "+q*d.sell+" coins.";renderStore();return;
   }
   var isB=stTab==="biomes",it=(isB?biome:skin)(b.getAttribute("data-id")),own=isB?S.ownedB:S.owned;
   function equip(){if(isB)S.biome=it.id;else S.skin=it.id;}
   if(own.indexOf(it.id)>-1){equip();$("msg").textContent=it.name+" equipped.";}
-  else if(S.coins>=tx(it.cost)){S.coins-=tx(it.cost);own.push(it.id);equip();SND.buy();$("msg").textContent=it.name+" unlocked and equipped.";}
+  else if(S.coins>=tx(it.cost)){cadd(-tx(it.cost));own.push(it.id);equip();SND.buy();$("msg").textContent=it.name+" unlocked and equipped.";}
   else{$("msg").textContent="You need "+(tx(it.cost)-S.coins)+" more coins.";}
   save();hud();renderStore();
 });

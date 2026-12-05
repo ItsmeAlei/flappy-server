@@ -147,6 +147,17 @@ const taxOf = (p) => Math.ceil(p * TAX_PCT / 100);
 const pubOf = (id) => crypto.createHash('sha256').update('flappy-pub:' + id).digest('hex').slice(0, 12);
 Object.keys(players).forEach((id) => { pubToId[pubOf(id)] = id; });
 function isOnline(id) { const l = lastSeen[id]; return !!l && Date.now() - l.t < ONLINE_TTL; }
+function pcoins(id) { const p = players[id]; return p && p.coins > 0 ? p.coins : 0; }
+function settleDuel(d) {
+  if (d.settled || !(d.wager > 0) || !d.winner) return;
+  d.settled = true;
+  const loser = d.winner === d.from ? d.to : d.from;
+  const lp = players[loser], wp = players[d.winner];
+  if (!lp || !wp) return;
+  const paid = Math.min(d.wager, pcoins(loser));
+  lp.coins = pcoins(loser) - paid; wp.coins = pcoins(d.winner) + paid;
+  persist();
+}
 function vsResolve(d) {
   if (d.status !== 'live') return;
   const now = Date.now();
@@ -161,6 +172,7 @@ function vsResolve(d) {
   if (a.dead && !b.dead) d.winner = d.to;
   else if (b.dead && !a.dead) d.winner = d.from;
   else d.winner = a.score === b.score ? null : (a.score > b.score ? d.from : d.to);
+  settleDuel(d);
 }
 function expireDuels() {
   const now = Date.now();
@@ -269,16 +281,15 @@ function board(qid) {
   const cr = [];
   Object.keys(players).forEach((id) => {
     const pl = players[id];
-    if (!(pl.coins > 0)) return;
-    cr.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl.coins, skin: pl.skin || 'classic', acc: pl.accWorn || cleanAcc(null) });
+    cr.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl.coins > 0 ? pl.coins : 0, skin: pl.skin || 'classic', acc: pl.accWorn || cleanAcc(null) });
   });
-  cr.sort((a, b) => b.best - a.best);
-  out.coins = cr.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: '', skin: r.skin, acc: r.acc, mine: r.id === qid }));
+  cr.sort((a, b) => b.best - a.best || (a.name < b.name ? -1 : 1));
+  out.coins = cr.map((r) => ({ country: r.country, name: r.name, best: r.best, date: '', skin: r.skin, acc: r.acc, mine: r.id === qid }));
   out.at = new Date().toISOString();
   return out;
 }
 
-const GAME_VERSION = '1.0.62';
+const GAME_VERSION = '1.0.63';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -1230,13 +1241,24 @@ const server = http.createServer((req, res) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
       const pl = getPlayer(b.id);
       if (!pl) return send(res, 503, { error: 'full' });
-      const coins = Math.max(0, Math.min(1e9, Math.floor(Number(b.coins) || 0)));
+      const claim = Math.max(0, Math.min(1e9, Math.floor(Number(b.coins) || 0)));
       const skin = SKINS.indexOf(b.skin) > -1 ? b.skin : 'classic';
       const hadName = pl.name;
       adoptName(pl, b.id, b.name);
       if (pl.name !== hadName) persist();
-      lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc), dnd: !!b.dnd };
-      if (pl.coins !== coins || pl.skin !== skin) { pl.coins = coins; pl.skin = skin; pl.accWorn = cleanAcc(b.acc); if (Date.now() - (pl.coinsSaved || 0) > 60000) { pl.coinsSaved = Date.now(); persist(); } }
+      const now = Date.now();
+      let dirty = false;
+      if (!pl.cs) { pl.coins = pl.coins > 0 ? pl.coins : Math.min(5000, claim); pl.cs = 1; pl.eb = 1000; pl.et = now; dirty = true; }
+      const cp = Math.trunc(Number(b.cp) || 0), cid = Math.floor(Number(b.cid) || 0);
+      if (cid && cid !== pl.lastCid) {
+        pl.eb = Math.min(20000, (pl.eb || 0) + Math.max(0, now - (pl.et || now)) / 1000 * 10); pl.et = now;
+        if (cp > 0) { const g = Math.min(cp, pl.eb, 100000); pl.eb -= g; pl.coins = pcoins(b.id) + Math.floor(g); }
+        else if (cp < 0) pl.coins = Math.max(0, pcoins(b.id) + Math.max(cp, -1e9));
+        pl.lastCid = cid; dirty = true;
+      }
+      pl.coins = Math.min(1e9, pcoins(b.id));
+      lastSeen[b.id] = { t: now, coins: pl.coins, skin, acc: cleanAcc(b.acc), dnd: !!b.dnd };
+      if (pl.skin !== skin || dirty) { pl.skin = skin; pl.accWorn = cleanAcc(b.acc); if (now - (pl.coinsSaved || 0) > 10000) { pl.coinsSaved = now; persist(); } }
       if (b.items && typeof b.items === 'object') {
         const items = {};
         ACC_IDS.forEach((k) => { const n = Math.floor(Number(b.items[k]) || 0); if (n > 0) items[k] = Math.min(n, 10000); });
@@ -1256,7 +1278,7 @@ const server = http.createServer((req, res) => {
           if (d.to === b.id) d.seen.to = true;
         });
       }
-      const sy = syncFor(b.id); frInit(pl); sy.frReq = pl.reqIn.length; send(res, 200, sy);
+      const sy = syncFor(b.id); frInit(pl); sy.frReq = pl.reqIn.length; sy.coins = pl.coins; sy.ack = pl.lastCid || 0; send(res, 200, sy);
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/census') {
@@ -1343,8 +1365,21 @@ const server = http.createServer((req, res) => {
       if (!tier) return send(res, 400, { error: 'bad tier' });
       if (!(wager >= 1 && wager <= tier.max)) return send(res, 400, { error: 'bad wager' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
-      if (lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
-      send(res, 200, { ok: true, won: crypto.randomInt(100) < tier.win, wager });
+      if (pcoins(b.id) < wager) return send(res, 400, { error: 'not enough coins' });
+      const won = crypto.randomInt(100) < tier.win, pl = players[b.id];
+      pl.coins = won ? pcoins(b.id) + wager : Math.max(0, pcoins(b.id) - wager); persist();
+      send(res, 200, { ok: true, won, wager, coins: pl.coins });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/duel/aivs') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
+      const tier = AI_TIERS[String(b.tier || 'common')], wager = Math.floor(Number(b.wager)), pl = players[b.id];
+      if (!tier || !(wager >= 1 && wager <= tier.max)) return send(res, 400, { error: 'bad wager' });
+      if (Date.now() - (pl.avAt || 0) < 15000) return send(res, 429, { error: 'too fast', coins: pcoins(b.id) });
+      pl.avAt = Date.now();
+      pl.coins = b.won ? pcoins(b.id) + wager : Math.max(0, pcoins(b.id) - wager); persist();
+      send(res, 200, { ok: true, coins: pl.coins });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/duel/challenge') {
@@ -1359,8 +1394,8 @@ const server = http.createServer((req, res) => {
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       if (!isOnline(to)) return send(res, 409, { error: 'target offline' });
       if (lastSeen[to] && lastSeen[to].dnd) return send(res, 409, { error: 'dnd' });
-      if (wager > 0 && lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
-      if (wager > 0 && (!lastSeen[to] || lastSeen[to].coins < wager)) return send(res, 400, { error: 'target short' });
+      if (wager > 0 && pcoins(b.id) < wager) return send(res, 400, { error: 'not enough coins' });
+      if (wager > 0 && (!lastSeen[to] || pcoins(to) < wager)) return send(res, 400, { error: 'target short' });
       const live = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'live');
       if (live.some((d) => d.from === b.id || d.to === b.id || d.from === to || d.to === to)) return send(res, 409, { error: 'busy' });
       const open = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'pending');
@@ -1415,9 +1450,12 @@ const server = http.createServer((req, res) => {
       if (!l || l.status !== 'active') return send(res, 409, { error: 'gone' });
       if (l.seller === b.id) return send(res, 400, { error: 'own listing' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
-      if (lastSeen[b.id].coins < l.price + taxOf(l.price)) return send(res, 400, { error: 'not enough coins' });
-      l.status = 'sold'; l.buyer = b.id; l.doneAt = Date.now(); persist();
-      send(res, 200, { ok: true, price: l.price, tax: taxOf(l.price), item: l.item });
+      if (pcoins(b.id) < l.price + taxOf(l.price)) return send(res, 400, { error: 'not enough coins' });
+      l.status = 'sold'; l.buyer = b.id; l.doneAt = Date.now();
+      players[b.id].coins = pcoins(b.id) - l.price - taxOf(l.price);
+      if (players[l.seller]) players[l.seller].coins = pcoins(l.seller) + l.price;
+      persist();
+      send(res, 200, { ok: true, price: l.price, tax: taxOf(l.price), item: l.item, coins: players[b.id].coins });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/duel/chat') {
@@ -1503,8 +1541,8 @@ const server = http.createServer((req, res) => {
       if (d.to === b.id) {
         if (!b.accept) { d.status = 'declined'; d.doneAt = now; return send(res, 200, { ok: true }); }
         if (!isOnline(d.from)) { d.status = 'expired'; d.doneAt = now; return send(res, 409, { error: 'challenger left' }); }
-        if (d.wager > 0 && (!lastSeen[b.id] || lastSeen[b.id].coins < d.wager)) return send(res, 400, { error: 'not enough coins' });
-        if (d.wager > 0 && lastSeen[d.from].coins < d.wager) { d.status = 'expired'; d.doneAt = now; return send(res, 409, { error: 'challenger short' }); }
+        if (d.wager > 0 && (!lastSeen[b.id] || pcoins(b.id) < d.wager)) return send(res, 400, { error: 'not enough coins' });
+        if (d.wager > 0 && pcoins(d.from) < d.wager) { d.status = 'expired'; d.doneAt = now; return send(res, 409, { error: 'challenger short' }); }
         if (d.mode === 'versus') {
           d.seed = crypto.randomInt(1, 2147483646);
           d.startAt = now + 7000; d.reports = {}; d.status = 'live';
@@ -1512,6 +1550,7 @@ const server = http.createServer((req, res) => {
         }
         d.winner = crypto.randomInt(2) === 0 ? d.from : d.to;
         d.status = 'done'; d.doneAt = now;
+        settleDuel(d);
         return send(res, 200, { ok: true });
       }
       if (d.from === b.id && !b.accept) { d.status = 'cancelled'; d.doneAt = now; d.seen.from = true; return send(res, 200, { ok: true }); }
@@ -1525,7 +1564,7 @@ const server = http.createServer((req, res) => {
       verifyGoogle(b.credential, (g) => {
         if (!g) return send(res, 401, { error: 'google verify failed' });
         const have = googleMap[g.sub];
-        if (have) return send(res, 200, { ok: true, existing: true, pid: have, email: g.email, name: g.name, save: saves[have] || null });
+        if (have) return send(res, 200, { ok: true, existing: true, pid: have, email: g.email, name: g.name, save: saves[have] ? Object.assign({}, saves[have], players[have] ? { coins: pcoins(have) } : {}) : null });
         if (!getPlayer(b.id)) return send(res, 503, { error: 'full' });
         googleMap[g.sub] = b.id; saves[b.id] = cleanSave(b.save); persist();
         send(res, 200, { ok: true, existing: false, pid: b.id, email: g.email, name: g.name });
