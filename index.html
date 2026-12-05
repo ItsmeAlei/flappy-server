@@ -197,7 +197,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.59, non-official release"><b id="verTxt">Beta version 1.0.59</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.60, non-official release"><b id="verTxt">Beta version 1.0.60</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -223,6 +223,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
         <button role="tab" data-p="week" aria-selected="false">Weekly</button>
         <button role="tab" data-p="month" aria-selected="false">Monthly</button>
         <button role="tab" data-p="all" aria-selected="false">All time</button>
+        <button role="tab" data-p="coins" aria-selected="false">Coins</button>
       </div>
       <p class="lbempty" id="lbReset"></p>
       <div id="lbList"></div>
@@ -242,7 +243,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
       <p class="hint" id="cHint">You can only change your country once every 3 days.</p>
-      <div class="row"><span>Testing</span><button id="testCoins" class="tog">+1000 coins</button></div>
     </div>
   </div>
   <div id="modal" hidden>
@@ -1128,11 +1128,7 @@ function closeSettings(){setModal.hidden=true;if(document.activeElement)document
 $("setBtn").addEventListener("click",openSettings);
 $("setClose").addEventListener("click",closeSettings);
 setModal.addEventListener("pointerdown",function(e){if(e.target===setModal)closeSettings();});
-$("testCoins").addEventListener("click",function(){
-  S.coins+=1000;save();hud();SND.buy();
-  var b=$("testCoins");b.textContent="Added. You have "+S.coins;
-  setTimeout(function(){b.textContent="+1000 coins";},2000);
-});
+
 $("sndOn").addEventListener("click",function(){if(S.sound)return;S.sound=true;save();syncSettings();SND.buy();});
 $("glOn").addEventListener("click",function(){S.glow=true;save();syncSettings();});
 $("glOff").addEventListener("click",function(){S.glow=false;save();syncSettings();});
@@ -1141,9 +1137,9 @@ $("dndOff").addEventListener("click",function(){S.dnd=false;save();syncSettings(
 $("sndOff").addEventListener("click",function(){S.sound=false;save();syncSettings();});
 $("thLight").addEventListener("click",function(){S.theme="light";save();applyTheme();syncSettings();SND.light();});
 $("thDark").addEventListener("click",function(){S.theme="dark";save();applyTheme();syncSettings();SND.dark();});
-var lbDb=null,lbUser=null,myId=null,lbData={day:[],week:[],month:[],all:[]},lbTab="day",lbAt=0,lbNext=0,lbErr="",FIVE=300000;
-var PERIODS=["day","week","month","all"],PLABEL={day:"Daily",week:"Weekly",month:"Monthly",all:"All time"};
-var PRESET={day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets"};
+var lbDb=null,lbUser=null,myId=null,lbData={day:[],week:[],month:[],all:[],coins:[]},lbTab="day",lbAt=0,lbNext=0,lbErr="",FIVE=300000;
+var PERIODS=["day","week","month","all","coins"],PLABEL={day:"Daily",week:"Weekly",month:"Monthly",all:"All time",coins:"Coins"};
+var PRESET={day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
 function nextTick(){return (Math.floor(Date.now()/FIVE)+1)*FIVE;}
 function pad2(n){return ("0"+n).slice(-2);}
 function keysFor(d){
@@ -1252,6 +1248,7 @@ async function refreshLB(){
   }catch(e){
     lbDb=false;lbErr="Can’t reach the leaderboard server.";
     PERIODS.forEach(function(p){
+      if(p==="coins"){lbData.coins=S.coins>0?[{id:"me",best:S.coins,date:"",skin:S.skin,country:S.country,acc:S.acc}]:[];return;}
       var b=p==="all"?S.best:S.per[p].b,d2=p==="all"?S.bestDate:S.per[p].d;
       lbData[p]=b>0?[{id:"me",best:b,date:d2||"",skin:S.skin,country:S.country,acc:S.acc}]:[];
     });
@@ -1265,14 +1262,14 @@ async function renderLB(){
   Array.prototype.forEach.call($("lbTabs").children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-p")===lbTab?"true":"false");});
   $("lbReset").textContent=PRESET[lbTab];
   box.textContent="";
-  if(!rows.length){var em=document.createElement("p");em.className="lbempty";em.textContent=lbErr||(lbTab==="all"?"No scores yet. Be the first on the board.":"No "+PLABEL[lbTab].toLowerCase()+" scores yet. Set one to take the top spot.");box.appendChild(em);}
+  if(!rows.length){var em=document.createElement("p");em.className="lbempty";em.textContent=lbErr||(lbTab==="coins"?"No coin totals yet. Play a round to appear here.":lbTab==="all"?"No scores yet. Be the first on the board.":"No "+PLABEL[lbTab].toLowerCase()+" scores yet. Set one to take the top spot.");box.appendChild(em);}
   rows.forEach(function(r,i){
     var mine=r.id==="me"||r.id===myId,pr=ps[r.id];
     var row=document.createElement("div");row.className="lbrow"+(mine?" me":"");
     var rk=document.createElement("span");rk.className="rk";rk.textContent=String(i+1);
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=mine?(r.name?r.name+" (you)":"You"):(r.name||"Player");
     if(r.country){nm.insertBefore(flagEl(r.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
-    var dt=document.createElement("small");dt.textContent=fmtDate(r.date);nm.appendChild(dt);
+    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":fmtDate(r.date);nm.appendChild(dt);
     var sc=document.createElement("b");sc.textContent=String(r.best);
     var av=document.createElement("canvas");av.width=60;av.height=60;av.setAttribute("aria-label","Skin used: "+skin(r.skin).name);
     drawBird(av.getContext("2d"),30,36,16,0,skin(r.skin),r.acc);
@@ -1298,7 +1295,7 @@ async function initLB(){
 }
 $("lbTabs").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
-  lbTab=b.getAttribute("data-p");renderLB();
+  lbTab=b.getAttribute("data-p");renderLB();if(lbTab==="coins")refreshLB();
 });
 var lbModal=$("lbModal");
 function openLB(){if(phase==="play")return;$("lbName").value=myName();renderLB();lbModal.hidden=false;}
@@ -1974,8 +1971,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.59",verShown="";
+var GAME_VERSION="1.0.60",verShown="";
 var PATCH=[
+["1.0.60",["Coins leaderboard tab shows the richest players","Removed the testing coins button"]],
 ["1.0.59",["New bell icon with notifications: see when your item is listed on the Market and when someone buys it","Do Not Disturb no longer blocks buying your market listings"]],
 ["1.0.58",["New rare bird: Horse, with the Gallop skill (1.5 seconds of invulnerability every 12th pipe)","New Godlike bird: Titan, with Titan Form (10 seconds as a giant at double speed, invulnerable, smashing every pipe for bonus coins)"]],
 ["1.0.57",["The game now keeps running when you switch tabs or minimise the browser, so races, duels and the AI keep going"]],

@@ -266,11 +266,19 @@ function board(qid) {
     rows.sort((a, b) => b.best - a.best || (a.date < b.date ? -1 : 1));
     out[p] = rows.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: r.date, skin: r.skin, acc: r.acc, mine: r.id === qid }));
   });
+  const cr = [];
+  Object.keys(players).forEach((id) => {
+    const pl = players[id];
+    if (!(pl.coins > 0)) return;
+    cr.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl.coins, skin: pl.skin || 'classic', acc: pl.accWorn || cleanAcc(null) });
+  });
+  cr.sort((a, b) => b.best - a.best);
+  out.coins = cr.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: '', skin: r.skin, acc: r.acc, mine: r.id === qid }));
   out.at = new Date().toISOString();
   return out;
 }
 
-const GAME_VERSION = '1.0.59';
+const GAME_VERSION = '1.0.60';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -684,6 +692,7 @@ const server = http.createServer((req, res) => {
       adoptName(pl, b.id, b.name);
       if (pl.name !== hadName) persist();
       lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc), dnd: !!b.dnd };
+      if (pl.coins !== coins || pl.skin !== skin) { pl.coins = coins; pl.skin = skin; pl.accWorn = cleanAcc(b.acc); if (Date.now() - (pl.coinsSaved || 0) > 60000) { pl.coinsSaved = Date.now(); persist(); } }
       if (b.items && typeof b.items === 'object') {
         const items = {};
         ACC_IDS.forEach((k) => { const n = Math.floor(Number(b.items[k]) || 0); if (n > 0) items[k] = Math.min(n, 10000); });
