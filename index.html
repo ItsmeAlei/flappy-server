@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.46, non-official release"><b id="verTxt">Beta version 1.0.46</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.47, non-official release"><b id="verTxt">Beta version 1.0.47</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -571,7 +571,7 @@ function update(dt){
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bn=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bn){S.coins+=bn;runCoins+=bn;pops.push({x:BX+30,y:by-30,txt:"+"+bn,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bnc=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bnc){S.coins+=bnc;runCoins+=bnc;pops.push({x:BX+30,y:by-30,txt:"+"+bnc,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
   }
   if(vs&&vs.ai)aiBotTick(dt,sp/bm);
   if(by<R){by=R;if(vy<0)vy=0;}
@@ -1423,18 +1423,21 @@ function reopenChat(){
 }
 function dBtn(aTxt,bTxt){$("dA").textContent=aTxt;$("dA").disabled=false;$("dB").hidden=!bTxt;if(bTxt){$("dB").textContent=bTxt;$("dB").disabled=false;}}
 function avatarEl(skinId,acc){var cv=document.createElement("canvas");cv.width=60;cv.height=60;drawBird(cv.getContext("2d"),30,36,16,0,skin(skinId),acc);return cv;}
-function aiAvatar(){var cv=document.createElement("canvas");cv.width=60;cv.height=60;var c=cv.getContext("2d");
-  c.fillStyle="#8fa3b8";c.beginPath();if(c.roundRect)c.roundRect(12,18,36,32,7);else c.rect(12,18,36,32);c.fill();
-  c.strokeStyle="#8fa3b8";c.lineWidth=3;c.beginPath();c.moveTo(30,18);c.lineTo(30,9);c.stroke();c.fillStyle="#ff5a5a";c.beginPath();c.arc(30,8,4,0,6.28);c.fill();
+function aiAvatar(col){col=col||"#8fa3b8";var cv=document.createElement("canvas");cv.width=60;cv.height=60;var c=cv.getContext("2d");
+  c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(12,18,36,32,7);else c.rect(12,18,36,32);c.fill();
+  c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(30,18);c.lineTo(30,9);c.stroke();c.fillStyle="#ff5a5a";c.beginPath();c.arc(30,8,4,0,6.28);c.fill();
   c.fillStyle="#0c1a26";c.fillRect(18,26,10,9);c.fillRect(32,26,10,9);c.fillStyle="#4de2ff";c.fillRect(20,28,6,5);c.fillRect(34,28,6,5);
   c.fillStyle="#0c1a26";c.fillRect(21,41,18,3);return cv;}
 function aiRow(box){
-  var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar());
-  var nm=document.createElement("span");nm.className="on";nm.textContent="AI Bot";row.appendChild(nm);
-  var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",aiOpen);var vb=document.createElement("button");vb.textContent="Versus";vb.addEventListener("click",function(){aiVsOpen(0);});row.appendChild(vb);row.appendChild(b);box.appendChild(row);
+  AIT.forEach(function(T,i){
+    var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar(i?T.c:null));
+    var nm=document.createElement("span");nm.className="on";nm.textContent=T.n;if(i)nm.style.color=T.c;row.appendChild(nm);
+    var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",function(){aiTier=i;aiOpen();});
+    var vb=document.createElement("button");vb.textContent="Versus";vb.addEventListener("click",function(){aiTier=i;aiVsOpen(0);});
+    row.appendChild(vb);row.appendChild(b);box.appendChild(row);
+  });
 }
-var AIMAX=20;
-var AIT=[{id:"common",n:"AI Bot",max:20,win:30,c:"#8b97a6"},{id:"rare",n:"Rare AI",max:50,win:15,c:"#a855f7"},{id:"legendary",n:"Legendary AI",max:100,win:5,c:"#f5a623"},{id:"godlike",n:"Godlike AI",max:500,win:1,c:"#4de8ff"}],aiTier=0;
+var AIT=[{id:"common",n:"AI Bot",max:20,win:30,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:5,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:1,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
 function aiRender(w){
   var T=AIT[aiTier],b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var tr=document.createElement("div");tr.className="chips";
@@ -1449,39 +1452,50 @@ function aiRender(w){
 }
 function aiOpen(){closeOnline();dCur={ai:true};dMode="aiwager";dOpen("Duel the AI");aiRender(10);}
 function aiVsOpen(w){
-  closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Versus the AI");
+  var TM=AIT[aiTier].max,T=AIT[aiTier];
+  closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Versus the "+T.n);
   var b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
-  t.textContent="Race the AI on the same course. If you crash first you lose; if you outlast the AI you win. The AI flies like a person: it reacts late and sometimes slips, but it gets better the higher your best score is. Bet 0 to "+AIMAX+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
-  var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="0";inp.max=String(AIMAX);inp.step="1";inp.value=String(Math.min(w,S.coins,AIMAX));b.appendChild(inp);
+  t.textContent="Race the "+T.n+" on the same course. If you crash first you lose; if you outlast it you win. "+T.pw+" Bet 0 to "+TM+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
+  var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="0";inp.max=String(TM);inp.step="1";inp.value=String(Math.min(w,S.coins,TM));b.appendChild(inp);
   var ch=document.createElement("div");ch.className="chips";
-  [0,5,10,AIMAX].forEach(function(v){var c=document.createElement("button");c.textContent=v===0?"Free":String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
+  [0,Math.round(TM/4),Math.round(TM/2),TM].forEach(function(v){var c=document.createElement("button");c.textContent=v===0?"Free":String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
   b.appendChild(ch);dBtn("Start race","Cancel");
 }
 function aiVsStart(w){
-  if(!(w>=0&&w<=AIMAX)){$("dMsg").textContent="Bet between 0 and "+AIMAX+" coins.";return;}
+  var TM=AIT[aiTier].max;if(!(w>=0&&w<=TM)){$("dMsg").textContent="Bet between 0 and "+TM+" coins.";return;}
   if(w>S.coins){$("dMsg").textContent="You only have "+S.coins+" coins.";return;}
   [oModal,iModal,setModal,lbModal,modal,$("cModal")].forEach(function(m){m.hidden=true;});
   dModal.hidden=true;dMode="";dCur=null;
   var seed=Math.floor(Math.random()*4294967295)>>>0;
     vs=null;reset();
-  vs={ai:true,did:"ai-"+Date.now(),other:{name:"AI Bot",skin:"classic",acc:{}},wager:w,seed:seed,startLocal:Date.now()+3000,oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,bot:{by:GY*0.45,vy:0,d:0,cd:0,clk:0,pend:0,pipe:null,aim:0,lapse:0,score:0}};
+  vs={ai:true,did:"ai-"+Date.now(),other:{name:AIT[aiTier].n,skin:AIT[aiTier].skin,acc:{}},wager:w,seed:seed,startLocal:Date.now()+3000,oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,bot:aiMakeBot(aiTier)};
   vsRng=mulberry32(seed);vs.dbSched=dbGen(seed);vs.bid=BIOMES[Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
 }
+function aiMakeBot(t){
+  var b={by:GY*0.45,vy:0,d:0,cd:0,clk:0,pend:0,pipe:null,aim:0,lapse:0,score:0,t:t,pk:"",rdy:false,chg:0,pwT:0,grace:0,bats:0,sh:false,god:false};
+  if(t===1)b.pk=Math.random()<0.5?"egg":"lives";
+  else if(t===2){b.pk=["boost","bats","collapse"][Math.floor(Math.random()*3)];b.chg=-10;}
+  else if(t===3){b.pk="god";b.chg=-10;}
+  return b;
+}
+function aiSay(txt,c){pops.push({x:W/2-60,y:150,txt:txt,life:1.8,c:c||"#fff"});}
 function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)/0.5;}
 function aiBotTick(dt,sp){
   var v=vs;if(!v||!v.ai||v.finished)return;var b=v.bot;
   if(v.oppDead)return;
-  b.d+=sp*dt;if(b.d<dist-80)b.d=dist-80;
+  var bbm=b.pwT>0?(b.god?3:b.pk==="boost"?1.5:1):1;b.d+=sp*bbm*dt;if(b.d<dist-80)b.d=dist-80;if(b.d>dist+W-BX-30)b.d=dist+W-BX-30;if(b.pwT>0){b.pwT-=dt;if(b.pwT<=0){b.pwT=0;b.god=false;b.grace=0.7;}}if(b.grace>0)b.grace-=dt;
+  if(!b.rdy&&b.pwT<=0&&(b.pk==="boost"||b.pk==="bats"||b.pk==="collapse"||b.pk==="god")&&b.chg>=15)b.rdy=true;
+  if(b.rdy&&b.pwT<=0&&(b.pk==="boost"||b.pk==="god"||b.pk==="bats")&&b.pipe){b.rdy=false;b.chg=0;if(b.pk==="bats"){b.bats=20;aiSay(AIT[b.t].n+": Bats!",AIT[b.t].c);}else{b.pwT=BOOST;b.god=b.pk==="god";aiSay(AIT[b.t].n+": "+(b.god?"Godmode!":"Booster!"),AIT[b.t].c);}}
   var bx=BX+(b.d-dist);v.oppDist=b.d;
   b.cd-=dt;b.clk+=dt;
   var tp=null;for(var i=0;i<pipes.length;i++){var q=pipes[i];if(!q.fall&&!q.eat&&q.x+PW>bx-R){tp=q;break;}}
   if(tp&&tp!==b.pipe){
     b.pipe=tp;
-    var h0=1/Math.max(10,(S.best||0)*1.1+6);
-    b.aim=gauss()*7;
+    var h0=AIT[b.t].hm/Math.max(10,(S.best||0)*1.1+6);
+    b.aim=gauss()*AIT[b.t].sg;
     if(Math.random()<h0)b.aim=(Math.random()<0.5?-1:1)*(62+Math.random()*30);
-    b.lapse=Math.random()<0.05?0.25+Math.random()*0.2:0;
+    b.lapse=Math.random()<AIT[b.t].lp?0.25+Math.random()*0.2:0;
   }
   var target=tp?tp.gy+b.aim:GY*0.45;
   if(b.lapse>0)b.lapse-=dt;
@@ -1489,16 +1503,22 @@ function aiBotTick(dt,sp){
     if(!b.pend)b.pend=b.clk+0.03+Math.random()*0.08;
     if(b.clk>=b.pend){b.vy=-FLAP;b.pend=0;b.cd=0.1+Math.random()*0.06;}
   }else if(b.by+b.vy*0.075<=target+28)b.pend=0;
-  b.vy+=GRAV*dt;b.by+=b.vy*dt;
+  if(b.pwT>0){b.by+=(target-b.by)*Math.min(1,6*dt);b.vy=0;}else{b.vy+=GRAV*dt;b.by+=b.vy*dt;}
   if(b.by<R){b.by=R;if(b.vy<0)b.vy=0;}
   v.oppY=b.by;
-  var dead=b.by+R>=GY;
-  if(!dead)for(var k=0;k<pipes.length&&!dead;k++){
+  var inv=b.pwT>0||b.grace>0||b.bats>0,dead=b.by+R>=GY;
+  if(dead&&inv){b.by=GY-R;b.vy=-FLAP*0.5;dead=false;}
+  if(!dead&&!inv)for(var k=0;k<pipes.length&&!dead;k++){
     var p=pipes[k];if(p.fall||p.eat)continue;
     var cx=bx,cy=b.by;
     if(cx+R>p.x+2&&cx-R<p.x+PW-2&&(cy-R<p.gy-(p.gp||GAP)/2||cy+R>p.gy+(p.gp||GAP)/2))dead=true;
   }
-  for(var m=0;m<pipes.length;m++){var pm=pipes[m];if(!pm.bs&&pm.x+PW<bx-R){pm.bs=true;b.score++;}}
+  if(dead){
+    if(b.pk==="egg"&&!b.sh){b.sh=true;dead=false;b.grace=1;b.vy=-FLAP*0.6;aiSay("Egg Shield!",AIT[b.t].c);}
+    else if(b.pk==="lives"&&Math.random()<0.15){dead=false;b.grace=1;b.vy=-FLAP*0.6;aiSay("Nine Lives!",AIT[b.t].c);}
+    else if(b.pk==="collapse"&&b.rdy){b.rdy=false;b.chg=0;dead=false;b.pwT=10;b.vy=-FLAP*0.5;aiSay("Pipe Collapse!",AIT[b.t].c);}
+  }
+  for(var m=0;m<pipes.length;m++){var pm=pipes[m];if(!pm.bs&&pm.x+PW<bx-R){pm.bs=true;b.score++;b.chg++;if(b.bats>0){b.bats--;if(b.bats<=0)b.grace=0.3;}}}
   v.oppScore=b.score;
   if(dead&&!v.mineDead){v.oppDead=true;v.finished=true;v.botFinal=b.score;phase="over";overT=0;overReady=false;hud();setTimeout(function(){aiVsEnd(true);},900);}
 }
@@ -1711,7 +1731,7 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
-  if(dMode==="aivsover"){aiVsOpen(Math.min(dCur.wager||0,S.coins,AIMAX));return;}
+  if(dMode==="aivsover"){aiVsOpen(Math.min(dCur.wager||0,S.coins,AIT[aiTier].max));return;}
   if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIT[aiTier].max);if(w0<1){dClose();return;}aiOpen2(w0);return;}
   if(dMode==="rematch"){
     var o=dCur.other,w=dCur.wager;
@@ -1865,7 +1885,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.46",verShown="";
+var GAME_VERSION="1.0.47",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
