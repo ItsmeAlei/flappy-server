@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.70, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.71, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1016,7 +1016,7 @@ $("abBtn").addEventListener("click",function(){useBoost();this.blur();});
 document.addEventListener("keydown",function(e){if(e.key==="b"||e.key==="B")useBoost();});
 var scen=0,scenLast=0;
 function drawSnowman(px,py,k){
-  x.save();x.translate(px,py);x.lineJoin="round";
+  var sc=0.65+(k%61)/61*0.9;x.save();x.translate(px,py);x.scale(sc,sc);x.lineJoin="round";
   x.strokeStyle="#6e8aa8";x.lineWidth=1.4;x.fillStyle=dark?"#dfe8f4":"#fff";
   [[0,-11,12],[0,-31,9],[0,-45,7]].forEach(function(b){x.beginPath();x.arc(b[0],b[1],b[2],0,6.2832);x.fill();x.stroke();});
   x.strokeStyle="#6b4a2b";x.lineWidth=2;x.beginPath();x.moveTo(-8,-32);x.lineTo(-22,-40);x.moveTo(-17,-37);x.lineTo(-19,-44);x.moveTo(8,-32);x.lineTo(22,-38);x.stroke();
@@ -1049,10 +1049,10 @@ function drawScenery(B){
   if(B.id!=="snow"&&B.id!=="desert")return;
   if(B.id==="snow"){
     pipes.forEach(function(p){
-      if(p.sn===undefined)p.sn=Math.random()<0.65?{w:26+Math.random()*22,h:10+Math.random()*14,o:(Math.random()-0.5)*14}:0;
+      if(p.sn===undefined)p.sn=Math.random()<0.65?{w:16+Math.random()*42,h:7+Math.random()*28,o:(Math.random()-0.5)*14}:0;
       if(p.sn)snowPile(p.x+PW/2+p.sn.o,p.sn.w,p.sn.h);
     });
-    for(var q=Math.floor((scen-30)/110);q*110-scen<W+40;q++){var hq=hz(q*9+3);if(hq<0.55)continue;snowPile(q*110+hq*60-scen,12+hq*14,5+hq*6);}
+    for(var q=Math.floor((scen-30)/110);q*110-scen<W+40;q++){var hq=hz(q*9+3);if(hq<0.55)continue;snowPile(q*110+hq*60-scen,8+hq*hq*30,4+hq*14);}
   }
   var d=(off-scenLast+24)%24;scen+=d;scenLast=off;
   var gap=B.id==="snow"?300:170,k0=Math.floor((scen-40)/gap),y=GY+8;
@@ -2076,8 +2076,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.70",verShown="";
+var GAME_VERSION="1.0.71",verShown="";
 var PATCH=[
+["1.0.71",["Snowmen and snow piles now come in varying sizes"]],
 ["1.0.70",["Snow biome: snowmen are rarer and random snow piles sit at the bottom of pipes and across the ground"]],
 ["1.0.69",["Lava biome now has random animations: bubbling lava, glowing seams, erupting geysers and rising embers"]],
 ["1.0.68",["Biome tabs only show biomes you own, each with an underline in its biome color"]],
