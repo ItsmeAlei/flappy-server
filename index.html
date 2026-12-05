@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.74, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.75, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1059,9 +1059,9 @@ function drawScenery(B){
     });
     for(var q=Math.floor((scen-30)/110);q*110-scen<W+40;q++){var hq=hz(q*9+3);if(hq<0.55)continue;snowPile(q*110+hq*60-scen,8+hq*hq*30,4+hq*14);}
   }
-  var gap=B.id==="snow"?300:B.id==="nuclear"?130:170,k0=Math.floor((scen-40)/gap),y=GY+8;
+  var gap=B.id==="snow"?300:B.id==="nuclear"?130:300,k0=Math.floor((scen-40)/gap),y=GY+8;
   for(var k=k0;k*gap-scen<W+40;k++){
-    var h=((k*2654435761)>>>0)%100;if(h<(B.id==="snow"?55:25))continue;
+    var h=((k*2654435761)>>>0)%100;if(h<(B.id==="snow"||B.id==="desert"?55:25))continue;
     var px=k*gap+(h%40)-scen;
     if(B.id==="snow")drawSnowman(px,y,h);else if(B.id==="nuclear"){if(h%2)nuSign(px,y,h);else nuVat(px,y,h);}else drawMummy(px,y,t+h);
   }
@@ -2138,8 +2138,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.74",verShown="";
+var GAME_VERSION="1.0.75",verShown="";
 var PATCH=[
+["1.0.75",["Mummies in the Desert now appear less often"]],
 ["1.0.74",["Nuclear biome: random hazard signs and leaking vats, plus a broken nuclear facility in the background with a glowing green river. Lava seams now scroll with the ground"]],
 ["1.0.73",["New Nuclear biome (1300 coins): 10% harder than Jungle, 1.5x coins, Fallout hazard from 40 points, glowing green animations"]],
 ["1.0.72",["Behind the scenes: the aleiapps.com front page now updates itself with every 10th version"]],
