@@ -2,3 +2,5 @@ scores.json
 scores.json.tmp
 node_modules/
 *.log
+trades.json
+trades.json.tmp
