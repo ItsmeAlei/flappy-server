@@ -1,0 +1,552 @@
+// Flappy leaderboard server: serves the game and stores scores in scores.json.
+// No packages needed, just Node.js. Run with:  node server.js
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT) || 8080;
+const DIR = __dirname;
+const DB = path.join(DIR, 'scores.json');
+const MAX_PLAYERS = 5000;
+const MAX_SCORE = 100000;
+const PERIODS = ['day', 'week', 'month'];
+const COUNTRIES = new Set('ad ae af ag ai al am ao ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gb-eng gb-sct gb-wls gd ge gf gg gh gi gl gm gn gp gq gr gt gu gw gy hk hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug us uy uz va vc ve vg vi vn vu wf ws xk ye yt za zm zw'.split(' '));
+const NAME_COOLDOWN = 5 * 60 * 1000;
+const COUNTRY_COOLDOWN = 3 * 24 * 3600 * 1000;
+const ACC_OK = { head: ['party', 'cap', 'tophat', 'crown'], face: ['shades', 'nerd', 'stache'], neck: ['bowtie', 'scarf', 'chain'] };
+function cleanAcc(a) {
+  const o = { head: '', face: '', neck: '' };
+  if (a && typeof a === 'object') Object.keys(ACC_OK).forEach((k) => { if (ACC_OK[k].indexOf(a[k]) > -1) o[k] = a[k]; });
+  return o;
+}
+const SKINS = ['classic', 'purple', 'black', 'cow', 'chicken', 'cat', 'turtle', 'panda', 'shades', 'alphacat', 'f22','shadowcat'];
+
+let players = {};
+try { players = JSON.parse(fs.readFileSync(DB, 'utf8')).players || {}; } catch (e) {}
+
+let saveTimer = null;
+function persist() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    const tmp = DB + '.tmp';
+    fs.writeFile(tmp, JSON.stringify({ players }), (err) => {
+      if (!err) fs.rename(tmp, DB, () => {});
+    });
+  }, 300);
+}
+
+const pad2 = (n) => ('0' + n).slice(-2);
+function keysFor(d) {
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
+  const wd = (d.getUTCDay() + 6) % 7;
+  const mon = new Date(Date.UTC(y, m, dd - wd));
+  return {
+    day: y + '-' + pad2(m + 1) + '-' + pad2(dd),
+    week: mon.getUTCFullYear() + '-' + pad2(mon.getUTCMonth() + 1) + '-' + pad2(mon.getUTCDate()),
+    month: y + '-' + pad2(m + 1),
+  };
+}
+
+var BAD_WORDS=["fuck","fuk","fck","shit","bitch","biatch","cunt","dick","cock","pussy","penis","vagina","whore","slut","bastard","asshole","arsehole","dumbass","jackass","fag","faggot","nigg","nigr","retard","chink","gook","kike","wetback","coon","tranny","rapist","nazi","hitler","kkk","molest","pedo","paedo","incest","porn","blowjob","handjob","cumshot","jizz","wank","twat","dildo","boob","tits","titty","anus","nude","naked","orgasm","masturbat","hentai","bollock","prick","douche","horny","suckmy","sucka","motherf","bullshit","sex","suicide","terrorist","jihad"];
+var BAD_TOKENS=["rape","anal","kill","isis","spic","coon","ass","tit","cum","gay","fat","hoe","fu","wtf","stfu","gtfo","kys","sob","nig","pimp","homo","thot","dyke","paki"];
+var SAFE=["scunthorpe","therapist","therapy","grape","drape","analyst","analysis","skillet","peacock","cockpit","cocktail","hancock","cockatoo","raccoon","swank","essex","sussex","middlesex","wessex","crisis","torpedo","assassin","classic","class","glass","grass","pass","mass","bass","brass","assist","assume","assess","asset","massive","passion","cassette","title","titan","titanic","constitution","cumber","document","circumstance","dickens","moby"];
+var LEET={"0":"o","1":"i","3":"e","4":"a","5":"s","6":"g","7":"t","8":"b","9":"g","@":"a","$":"s","!":"i","+":"t","|":"i","€":"e","£":"l","¡":"i","(":"c","<":"c","#":"h","%":"x","&":"a"};
+function badName(v){
+  v=String(v||"").toLowerCase();
+  try{v=v.normalize("NFKD").replace(/[̀-ͯ]/g,"");}catch(e){}
+  var variants=[0,1],i,j;
+  for(i=0;i<variants.length;i++){
+    var t=v.replace(/[^a-z0-9@$!+|€£¡(<#%&\s_.\-]/g,"").replace(/[\s_.\-]+/g," ");
+    var s="";
+    for(j=0;j<t.length;j++){var ch=t.charAt(j);
+      if(ch==="1"&&variants[i]===1)s+="l";
+      else if(ch==="!"&&variants[i]===1)s+="l";
+      else s+=(LEET[ch]||ch);}
+    var words=s.split(" "),joined=s.replace(/ /g,"");
+    var q;for(q=0;q<SAFE.length;q++)joined=joined.split(SAFE[q]).join("-");
+    var forms=[joined,joined.replace(/(.)\1+/g,"$1"),joined.replace(/(.)\1+/g,"$1$1")];
+    var k,w;
+    for(k=0;k<forms.length;k++)for(w=0;w<BAD_WORDS.length;w++){
+      if(forms[k].indexOf(BAD_WORDS[w])>-1)return true;
+    }
+    var ws=words.concat([words.join("")]);
+    for(k=0;k<ws.length;k++){var tok=ws[k].replace(/(.)\1+/g,"$1");for(w=0;w<BAD_TOKENS.length;w++)if(tok===BAD_TOKENS[w]||ws[k]===BAD_TOKENS[w])return true;}
+  }
+  return false;
+}
+function cleanName(s) {
+  return String(s || '').replace(/[\u0000-\u001f\u007f<>&"']/g, '').trim().slice(0, 15);
+}
+const nameKey = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function nameTaken(nm, selfId) {
+  const k = nameKey(nm);
+  return Object.keys(players).some((id) => id !== selfId && nameKey(players[id].name) === k);
+}
+
+// ---- Online presence and duels (memory only) ----
+const ONLINE_TTL = 30 * 1000;
+const DUEL_TTL = 60 * 1000;
+const DUEL_KEEP = 24 * 3600 * 1000;
+const MAX_WAGER = 100000;
+const CHAT_WINDOW = 15 * 60 * 1000;
+function cleanMsg(t) {
+  const raw = String(t || '').replace(/[\u0000-\u001f\u007f<>&"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!raw) return '';
+  return raw.split(' ').map((w) => (badName(w) ? '***' : w)).join(' ');
+}
+const REGION_SETS = {
+  NA: 'us ca mx gt bz sv hn ni cr pa cu do ht jm bs bb tt ag dm gd kn lc vc ai aw bm bl bq cw gl gp ky mf mq ms pm pr sx tc vg vi',
+  SA: 'ar bo br cl co ec fk gf gy py pe sr uy ve',
+  EU: 'ad al am at ax az ba be bg by ch cy cz de dk ee es fi fo fr gb gb-eng gb-sct gb-wls gg ge gi gr hr hu ie im is it je li lt lu lv mc md me mk mt nl no pl pt ro rs ru se si sj sk sm tr ua va xk',
+  MEA: 'ae bh dz eg eh er et ir iq il jo kw lb ly ma om ps qa sa sd sy tn ye ao bf bi bj bw cd cf cg ci cm cv dj ga gh gm gn gq gw ke km lr ls mg ml mr mu mw mz na ne ng re rw sc sh sl sn so ss st sz td tg tz ug yt za zm zw',
+  SEA: 'bn id kh la mm my ph sg th tl vn',
+  ASIA: 'af bd bt cn hk in io jp kg kp kr kz lk mn mo mv np pk tj tm tw uz',
+  OCE: 'as au cc ck cx fj fm gu ki mh mp nc nf nr nu nz pf pg pn pw sb tk to tv vu wf ws',
+};
+const REGION_OF = {};
+Object.keys(REGION_SETS).forEach((r) => REGION_SETS[r].split(' ').forEach((c) => { REGION_OF[c] = r; }));
+const regionOf = (c) => (c ? REGION_OF[c] || 'OTHER' : 'NONE');
+const lastSeen = {};   // id -> { t, coins, skin }
+const pubToId = {};
+const duels = {};
+const pubOf = (id) => crypto.createHash('sha256').update('flappy-pub:' + id).digest('hex').slice(0, 12);
+Object.keys(players).forEach((id) => { pubToId[pubOf(id)] = id; });
+function isOnline(id) { const l = lastSeen[id]; return !!l && Date.now() - l.t < ONLINE_TTL; }
+function vsResolve(d) {
+  if (d.status !== 'live') return;
+  const now = Date.now();
+  const rp = (id) => (d.reports[id] = d.reports[id] || { score: 0, dead: false, t: d.startAt });
+  const a = rp(d.from), b = rp(d.to);
+  [a, b].forEach((r) => { if (!r.dead && now > d.startAt + 20000 && now - r.t > 20000) r.dead = true; });
+  const timeout = now - d.startAt > 10 * 60 * 1000;
+  const end = a.dead || b.dead || timeout;
+  if (!end) return;
+  d.status = 'done'; d.doneAt = now;
+  d.scores = { [d.from]: a.score, [d.to]: b.score };
+  if (a.dead && !b.dead) d.winner = d.to;
+  else if (b.dead && !a.dead) d.winner = d.from;
+  else d.winner = a.score === b.score ? null : (a.score > b.score ? d.from : d.to);
+}
+function expireDuels() {
+  const now = Date.now();
+  Object.keys(duels).forEach((k) => {
+    const d = duels[k];
+    if (d.status === 'pending' && now - d.at > DUEL_TTL) { d.status = 'expired'; d.doneAt = now; }
+    if (d.status === 'live') vsResolve(d);
+    if (now - (d.doneAt || d.at) > DUEL_KEEP) delete duels[k];
+  });
+}
+function publicPlayer(id) {
+  const pl = players[id] || {};
+  return { pub: pubOf(id), name: pl.name || 'Player', country: pl.country || '', region: regionOf(pl.country), skin: (lastSeen[id] && lastSeen[id].skin) || 'classic', acc: (lastSeen[id] && lastSeen[id].acc) || cleanAcc(null) };
+}
+function adoptName(pl, id, name) {
+  const nm = cleanName(name);
+  if (pl.name !== 'Player' || !nm || badName(nm)) return;
+  if (!nameTaken(nm, id)) { pl.name = nm; return; }
+  for (let i = 0; i < 50; i++) {
+    const c = nm.slice(0, 11) + (100 + Math.floor(Math.random() * 900));
+    if (!nameTaken(c, id)) { pl.name = c; return; }
+  }
+}
+function frInit(pl) { if (!Array.isArray(pl.friends)) pl.friends = []; if (!Array.isArray(pl.reqIn)) pl.reqIn = []; }
+function relOf(a, bid) { const p = players[a]; if (!p) return ''; frInit(p); if (p.friends.indexOf(bid) > -1) return 'friend'; if (p.reqIn.indexOf(bid) > -1) return 'incoming'; const q = players[bid]; if (q) { frInit(q); if (q.reqIn.indexOf(a) > -1) return 'sent'; } return ''; }
+function syncFor(id) {
+  expireDuels();
+  const me = pubOf(id), out = [];
+  Object.keys(duels).forEach((k) => {
+    const d = duels[k];
+    if (d.from !== id && d.to !== id) return;
+    const mine = d.from === id ? 'from' : 'to';
+    if (d.status !== 'pending' && d.seen[mine]) return;
+    out.push({
+      did: d.did, status: d.status, wager: d.wager, dir: mine === 'from' ? 'out' : 'in',
+      other: publicPlayer(mine === 'from' ? d.to : d.from),
+      won: d.status === 'done' ? (d.winner === null ? null : d.winner === id) : null, at: d.at,
+      mode: d.mode || 'coinflip', seed: d.seed || 0, startAt: d.startAt || 0, now: Date.now(),
+      scores: d.status === 'done' && d.scores ? { me: d.scores[id], opp: d.scores[d.from === id ? d.to : d.from] } : null,
+    });
+  });
+  return { me, duels: out };
+}
+const validId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
+
+function getPlayer(id) {
+  if (players[id]) return players[id];
+  if (Object.keys(players).length >= MAX_PLAYERS) return null;
+  return (players[id] = {
+    name: 'Player', best: 0, date: '',
+    dayKey: '', dayBest: 0, dayDate: '',
+    weekKey: '', weekBest: 0, weekDate: '',
+    monthKey: '', monthBest: 0, monthDate: '',
+    country: '', countryAt: 0, nameAt: 0,
+  });
+}
+
+function recordScore(id, name, score, skin, acc) {
+  const pl = getPlayer(id);
+  if (!pl) return false;
+  const now = new Date(), iso = now.toISOString(), K = keysFor(now);
+  const nm = cleanName(name);
+  if (pl.name !== 'Player') { /* names change only through /api/name */ }
+  else if (nm && !badName(nm) && !nameTaken(nm, id)) pl.name = nm;
+  else if (nm && !badName(nm)) {
+    for (let i = 0; i < 50; i++) {
+      const c = nm.slice(0, 11) + (100 + Math.floor(Math.random() * 900));
+      if (!nameTaken(c, id)) { pl.name = c; break; }
+    }
+  }
+  const sk = SKINS.indexOf(skin) > -1 ? skin : 'classic';
+  if (score > pl.best) { pl.best = score; pl.date = iso; pl.skin = sk; pl.acc = cleanAcc(acc); }
+  PERIODS.forEach((p) => {
+    if (pl[p + 'Key'] !== K[p]) { pl[p + 'Key'] = K[p]; pl[p + 'Best'] = 0; pl[p + 'Date'] = ''; }
+    if (score > pl[p + 'Best']) { pl[p + 'Best'] = score; pl[p + 'Date'] = iso; pl[p + 'Skin'] = sk; pl[p + 'Acc'] = cleanAcc(acc); }
+  });
+  persist();
+  return true;
+}
+
+function board(qid) {
+  const K = keysFor(new Date());
+  const out = {};
+  ['day', 'week', 'month', 'all'].forEach((p) => {
+    const bf = p === 'all' ? 'best' : p + 'Best';
+    const df = p === 'all' ? 'date' : p + 'Date';
+    const sf = p === 'all' ? 'skin' : p + 'Skin';
+    const af = p === 'all' ? 'acc' : p + 'Acc';
+    const rows = [];
+    Object.keys(players).forEach((id) => {
+      const pl = players[id];
+      if (p !== 'all' && pl[p + 'Key'] !== K[p]) return;
+      if (!(pl[bf] > 0)) return;
+      rows.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl[bf], date: pl[df], skin: pl[sf] || 'classic', acc: pl[af] || cleanAcc(null) });
+    });
+    rows.sort((a, b) => b.best - a.best || (a.date < b.date ? -1 : 1));
+    out[p] = rows.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: r.date, skin: r.skin, acc: r.acc, mine: r.id === qid }));
+  });
+  out.at = new Date().toISOString();
+  return out;
+}
+
+const GAME_VERSION = '1.0.12';
+function send(res, code, body, type) {
+  res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+function readBody(req, cb) {
+  let size = 0; const chunks = []; let dead = false;
+  req.on('data', (c) => {
+    size += c.length;
+    if (size > 2048) { dead = true; req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    if (dead) return;
+    try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { cb(null); }
+  });
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    return fs.readFile(path.join(DIR, 'index.html'), (err, buf) => {
+      if (err) return send(res, 500, 'index.html is missing', 'text/plain');
+      send(res, 200, buf.toString('utf8'), 'text/html; charset=utf-8');
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/leaderboard') {
+    const qid = url.searchParams.get('id') || '';
+    return send(res, 200, board(validId(qid) ? qid : ''));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/score') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const score = Math.floor(Number(b.score));
+      if (!(score >= 1 && score <= MAX_SCORE)) return send(res, 400, { error: 'bad score' });
+      if (!recordScore(b.id, b.name, score, b.skin, b.acc)) return send(res, 503, { error: 'full' });
+      send(res, 200, { ok: true });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/presence') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const pl = getPlayer(b.id);
+      if (!pl) return send(res, 503, { error: 'full' });
+      const coins = Math.max(0, Math.min(1e9, Math.floor(Number(b.coins) || 0)));
+      const skin = SKINS.indexOf(b.skin) > -1 ? b.skin : 'classic';
+      const hadName = pl.name;
+      adoptName(pl, b.id, b.name);
+      if (pl.name !== hadName) persist();
+      lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc) };
+      pubToId[pubOf(b.id)] = b.id;
+      if (Array.isArray(b.ack)) {
+        b.ack.slice(0, 50).forEach((did) => {
+          const d = duels[did];
+          if (!d || d.status === 'pending') return;
+          if (d.from === b.id) d.seen.from = true;
+          if (d.to === b.id) d.seen.to = true;
+        });
+      }
+      const sy = syncFor(b.id); frInit(pl); sy.frReq = pl.reqIn.length; send(res, 200, sy);
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/online') {
+    const qid = url.searchParams.get('id') || '';
+    const list = [];
+    Object.keys(lastSeen).forEach((id) => {
+      if (!isOnline(id) || id === qid) return;
+      const pp = publicPlayer(id);
+      const busy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === id || duels[k].to === id));
+      pp.busy = busy;
+      pp.rel = relOf(qid, id);
+      list.push(pp);
+    });
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    return send(res, 200, { players: list, total: list.length + (isOnline(qid) ? 1 : 0) });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/friends') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      expireDuels();
+      const pl = getPlayer(b.id);
+      if (!pl) return send(res, 503, { error: 'full' });
+      frInit(pl);
+      const view = (fid) => {
+        if (!players[fid]) return null;
+        const pp = publicPlayer(fid);
+        pp.online = isOnline(fid);
+        pp.busy = pp.online && Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === fid || duels[k].to === fid));
+        pp.ago = lastSeen[fid] ? Math.max(0, Math.round((Date.now() - lastSeen[fid].t) / 1000)) : -1;
+        return pp;
+      };
+      send(res, 200, { friends: pl.friends.map(view).filter(Boolean), requests: pl.reqIn.map(view).filter(Boolean) });
+    });
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/friend/request' || url.pathname === '/api/friend/respond' || url.pathname === '/api/friend/remove')) {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const me = getPlayer(b.id);
+      if (!me) return send(res, 503, { error: 'full' });
+      frInit(me);
+      const oid = pubToId[String(b.pub || b.to || b.from || '')];
+      const other = oid && players[oid];
+      if (!other || oid === b.id) return send(res, 404, { error: 'unknown player' });
+      frInit(other);
+      const link = () => {
+        if (me.friends.indexOf(oid) < 0) me.friends.push(oid);
+        if (other.friends.indexOf(b.id) < 0) other.friends.push(b.id);
+        me.reqIn = me.reqIn.filter((x) => x !== oid);
+        other.reqIn = other.reqIn.filter((x) => x !== b.id);
+        persist();
+      };
+      if (url.pathname === '/api/friend/request') {
+        if (me.friends.indexOf(oid) > -1) return send(res, 200, { ok: true, rel: 'friend' });
+        if (me.reqIn.indexOf(oid) > -1) { link(); return send(res, 200, { ok: true, rel: 'friend' });  }
+        if (other.reqIn.indexOf(b.id) > -1) return send(res, 200, { ok: true, rel: 'sent' });
+        if (other.reqIn.length >= 30 || me.friends.length >= 100) return send(res, 429, { error: 'too many' });
+        other.reqIn.push(b.id); persist();
+        return send(res, 200, { ok: true, rel: 'sent' });
+      }
+      if (url.pathname === '/api/friend/respond') {
+        if (me.reqIn.indexOf(oid) < 0) return send(res, 404, { error: 'no request' });
+        if (b.accept) link(); else { me.reqIn = me.reqIn.filter((x) => x !== oid); persist(); }
+        return send(res, 200, { ok: true });
+      }
+      me.friends = me.friends.filter((x) => x !== oid);
+      other.friends = other.friends.filter((x) => x !== b.id);
+      persist();
+      send(res, 200, { ok: true });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/duel/challenge') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      expireDuels();
+      const to = pubToId[String(b.to || '')];
+      const mode = b.mode === 'versus' ? 'versus' : 'coinflip';
+      const wager = Math.floor(Number(b.wager));
+      if (!to || to === b.id) return send(res, 400, { error: 'bad target' });
+      if (!(wager >= (mode === 'versus' ? 0 : 1) && wager <= MAX_WAGER)) return send(res, 400, { error: 'bad wager' });
+      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
+      if (!isOnline(to)) return send(res, 409, { error: 'target offline' });
+      if (wager > 0 && lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
+      const live = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'live');
+      if (live.some((d) => d.from === b.id || d.to === b.id || d.from === to || d.to === to)) return send(res, 409, { error: 'busy' });
+      const open = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'pending');
+      open.forEach((d) => { if (d.from === b.id) { d.status = 'cancelled'; d.doneAt = Date.now(); d.seen.from = true; } });
+      if (open.filter((d) => d.to === to).length >= 3 || open.some((d) => d.from === to)) return send(res, 409, { error: 'busy' });
+      const did = crypto.randomBytes(6).toString('hex');
+      duels[did] = { did, mode, from: b.id, to, wager, status: 'pending', at: Date.now(), seen: { from: false, to: false } };
+      send(res, 200, { ok: true, did });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/duel/chat') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const d = duels[String(b.did || '')];
+      if (!d || d.status !== 'done' || (d.from !== b.id && d.to !== b.id)) return send(res, 404, { error: 'no chat' });
+      if (Date.now() - d.doneAt > CHAT_WINDOW) return send(res, 403, { error: 'chat closed' });
+      d.chat = d.chat || [];
+      if (d.chat.length >= 40) return send(res, 429, { error: 'chat full' });
+      const last = d.lastMsg && d.lastMsg[b.id];
+      if (last && Date.now() - last < 800) return send(res, 429, { error: 'slow down' });
+      const text = cleanMsg(b.text);
+      if (!text) return send(res, 400, { error: 'empty' });
+      d.lastMsg = d.lastMsg || {};
+      d.lastMsg[b.id] = Date.now();
+      d.chat.push({ from: pubOf(b.id), text, at: Date.now() });
+      send(res, 200, { ok: true });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/duel/chat/leave') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const d = duels[String(b.did || '')];
+      if (!d || d.status !== 'done' || (d.from !== b.id && d.to !== b.id)) return send(res, 404, { error: 'no chat' });
+      d.left = d.left || {};
+      d.left[b.id] = Date.now();
+      send(res, 200, { ok: true });
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/duel/chat') {
+    const id = url.searchParams.get('id') || '';
+    const d = duels[url.searchParams.get('did') || ''];
+    if (!validId(id) || !d || d.status !== 'done' || (d.from !== id && d.to !== id)) return send(res, 404, { error: 'no chat' });
+    const oppId = d.from === id ? d.to : d.from;
+    return send(res, 200, { messages: d.chat || [], open: Date.now() - d.doneAt <= CHAT_WINDOW, otherLeft: !!(d.left && d.left[oppId]) });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/spectate/list') {
+    expireDuels();
+    const list = Object.keys(duels).map((k) => duels[k]).filter((d) => d.mode === 'versus' && d.status === 'live').slice(0, 20).map((d) => {
+      const r = d.reports || {};
+      const side = (id) => Object.assign(publicPlayer(id), { score: (r[id] && r[id].score) || 0, dead: !!(r[id] && r[id].dead) });
+      return { did: d.did, wager: d.wager, a: side(d.from), b: side(d.to) };
+    });
+    return send(res, 200, { matches: list });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/spectate') {
+    expireDuels();
+    const d = duels[url.searchParams.get('did') || ''];
+    if (!d || d.mode !== 'versus' || (d.status !== 'live' && d.status !== 'done')) return send(res, 404, { error: 'no match' });
+    const r = d.reports || {};
+    const side = (id) => {
+      const x = r[id] || {};
+      return Object.assign(publicPlayer(id), { score: x.score || 0, dead: !!x.dead, y: x.y || 0, p: x.p || [], bo: !!x.bo });
+    };
+    return send(res, 200, { status: d.status, startAt: d.startAt, now: Date.now(), a: side(d.from), b: side(d.to), winner: d.status === 'done' && d.winner ? pubOf(d.winner) : null });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/versus/progress') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const d = duels[String(b.did || '')];
+      if (!d || d.mode !== 'versus' || (d.from !== b.id && d.to !== b.id)) return send(res, 404, { error: 'no match' });
+      const oppId = d.from === b.id ? d.to : d.from;
+      if (d.status === 'live') {
+        const prev = d.reports[b.id] || { score: 0, dead: false, t: 0 };
+        const sc = Math.max(prev.score, Math.min(10000, Math.max(0, Math.floor(Number(b.score) || 0))));
+        const nm = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+        const pp = (Array.isArray(b.p) ? b.p : []).slice(0, 6).map((a) => (Array.isArray(a) ? [nm(a[0], -300, 700), nm(a[1], 0, 640), nm(a[2], -3, 3)] : [0, 0, 0]));
+        d.reports[b.id] = { score: sc, dead: prev.dead || !!b.dead, t: Date.now(), y: nm(b.y, 0, 640), p: pp, bo: !!b.bo };
+        vsResolve(d);
+      }
+      const o = (d.reports && d.reports[oppId]) || { score: 0, dead: false };
+      send(res, 200, { status: d.status, opp: { score: o.score, dead: o.dead, y: o.y || 0 } });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/duel/respond') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      expireDuels();
+      const d = duels[String(b.did || '')];
+      if (!d || d.status !== 'pending') return send(res, 404, { error: 'gone' });
+      const now = Date.now();
+      if (d.to === b.id) {
+        if (!b.accept) { d.status = 'declined'; d.doneAt = now; return send(res, 200, { ok: true }); }
+        if (!isOnline(d.from)) { d.status = 'expired'; d.doneAt = now; return send(res, 409, { error: 'challenger left' }); }
+        if (d.wager > 0 && (!lastSeen[b.id] || lastSeen[b.id].coins < d.wager)) return send(res, 400, { error: 'not enough coins' });
+        if (d.wager > 0 && lastSeen[d.from].coins < d.wager) { d.status = 'expired'; d.doneAt = now; return send(res, 409, { error: 'challenger short' }); }
+        if (d.mode === 'versus') {
+          d.seed = crypto.randomInt(1, 2147483646);
+          d.startAt = now + 7000; d.reports = {}; d.status = 'live';
+          return send(res, 200, { ok: true });
+        }
+        d.winner = crypto.randomInt(2) === 0 ? d.from : d.to;
+        d.status = 'done'; d.doneAt = now;
+        return send(res, 200, { ok: true });
+      }
+      if (d.from === b.id && !b.accept) { d.status = 'cancelled'; d.doneAt = now; d.seen.from = true; return send(res, 200, { ok: true }); }
+      send(res, 403, { error: 'not yours' });
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/country') {
+    const pl = players[url.searchParams.get('id') || ''];
+    return send(res, 200, { country: (pl && pl.country) || '', until: pl && pl.countryAt ? pl.countryAt + COUNTRY_COOLDOWN : 0 });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/country') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const cc = String(b.country || '').toLowerCase();
+      if (!COUNTRIES.has(cc)) return send(res, 400, { error: 'bad country' });
+      const pl = getPlayer(b.id);
+      if (!pl) return send(res, 503, { error: 'full' });
+      const now = Date.now();
+      if (pl.country && pl.countryAt && now < pl.countryAt + COUNTRY_COOLDOWN) {
+        return send(res, 429, { error: 'cooldown', until: pl.countryAt + COUNTRY_COOLDOWN });
+      }
+      pl.country = cc; pl.countryAt = now; persist();
+      send(res, 200, { ok: true, country: cc, until: now + COUNTRY_COOLDOWN });
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/name-free') {
+    const nm = cleanName(url.searchParams.get('name'));
+    const id = url.searchParams.get('id') || '';
+    const pq = players[id];
+    const wait = pq && pq.nameAt ? Math.max(0, pq.nameAt + NAME_COOLDOWN - Date.now()) : 0;
+    return send(res, 200, { free: !!nm && !nameTaken(nm, id), wait });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/name') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const nm = cleanName(b.name);
+      if (!nm) return send(res, 400, { error: 'bad name' });
+      if (badName(nm)) return send(res, 400, { error: 'name not allowed' });
+      const pl = getPlayer(b.id);
+      if (!pl) return send(res, 503, { error: 'full' });
+      if (pl.nameAt && Date.now() < pl.nameAt + NAME_COOLDOWN && pl.name !== nm) return send(res, 429, { error: 'cooldown', until: pl.nameAt + NAME_COOLDOWN });
+      if (nameTaken(nm, b.id)) return send(res, 409, { error: 'taken' });
+      pl.name = nm; pl.nameAt = Date.now(); persist();
+      send(res, 200, { ok: true });
+    });
+  }
+  send(res, 404, 'Not found', 'text/plain');
+});
+
+let listenHost = '::';
+server.on('error', (e) => {
+  if (listenHost === '::' && (e.code === 'EAFNOSUPPORT' || e.code === 'EADDRNOTAVAIL')) { listenHost = '0.0.0.0'; server.listen(PORT, listenHost); return; }
+  if (e.code === 'EADDRINUSE') { console.log('\nPort ' + PORT + ' is already in use. Another copy of the server is probably still running.\nClose ALL old server windows (or end node.exe in Task Manager), then run start.bat again.\n'); return; }
+  console.log('Server error: ' + e.message);
+});
+server.listen(PORT, listenHost, () => {
+  console.log('Flappy server is running.\n');
+  console.log('  On this computer:  http://localhost:' + PORT);
+  Object.values(os.networkInterfaces()).flat().forEach((i) => {
+    if (i && i.family === 'IPv4' && !i.internal) console.log('  On your Wi-Fi:     http://' + i.address + ':' + PORT);
+  });
+  console.log('\nScores are saved in scores.json next to this file.');
+  console.log('Keep this window open while people play. Press Ctrl+C to stop.\n');
+});
+
+process.on('uncaughtException', (e) => { console.log('Recovered from an error: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', (e) => { console.log('Recovered from an error: ' + e); });
+
+function bye() {
+  try { fs.writeFileSync(DB, JSON.stringify({ players })); } catch (e) {}
+  process.exit(0);
+}
+process.on('SIGINT', bye);
+process.on('SIGTERM', bye);

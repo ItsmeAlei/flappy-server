@@ -1,0 +1,37 @@
+FLAPPY LEADERBOARD SERVER
+=========================
+
+1. Install Node.js (LTS) from https://nodejs.org if you don't have it.
+2. Double-click start.bat. A window opens and prints the game's addresses.
+3. Open http://localhost:8080 in your browser to play.
+
+The leaderboard (daily, weekly, monthly, all time) is saved in scores.json in
+this folder. It survives restarts. To wipe it, stop the server and delete
+scores.json.
+
+LET OTHER PEOPLE PLAY
+---------------------
+Same Wi-Fi: send them the "On your Wi-Fi" address from the window. If it won't
+open for them, Windows Firewall may be asking to allow Node.js. Click Allow.
+
+Over the internet: use a tunnel while the server is running, for example
+  ngrok http 8080            (https://ngrok.com)
+  cloudflared tunnel --url http://localhost:8080   (Cloudflare)
+and send people the https address it prints. Only the game and leaderboard are
+exposed. Nothing else on your computer is reachable through the server.
+
+NOTES
+-----
+- The server only works while your computer is on and the window is open.
+- Players pick a name in the Leaderboard window. There is no sign-in and no
+  cheat protection, so share it with people you trust.
+- Daily, weekly and monthly boards reset at midnight UTC. Weeks start Monday.
+- To use a different port: set PORT=9000 before running (cmd: set PORT=9000).
+
+AUTOMATIC UPDATES
+-----------------
+This folder is a Git clone of https://github.com/ItsmeAlei/flappy-server.
+Every time you run start.bat it downloads the newest game files first, then
+starts the server. To update the live game: close the server window and run
+start.bat again. scores.json is never uploaded or overwritten.
+If Git is missing or there is no internet, start.bat just runs what you have.
