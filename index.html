@@ -203,14 +203,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.65, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.66, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
     <button class="big" id="storeBtn">Store</button>
     <button class="big sec" id="invBtn" aria-label="Inventory">Inventory</button>
   </div>
-  <button class="big" id="reviveBtn" hidden aria-label="Revive now for 20 coins">Revive now <span class="coin"></span>20</button>
+  <button class="big" id="reviveBtn" hidden aria-label="Revive now for 25 coins">Revive now <span class="coin"></span>25</button>
   <button class="big" id="menuBtn" hidden>Back to main menu</button>
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
@@ -334,21 +334,21 @@ var ALPHAIMG=new Image();ALPHAIMG.onload=function(){setTimeout(function(){try{if
 var RARITY={common:{label:"Common",color:"#8b97a6"},rare:{label:"Rare",color:"#a855f7"},legendary:{label:"Legendary",color:"#f5a623"},godlike:{label:"Godlike",color:"#4de8ff"}};
 var SK=[
  {id:"classic",name:"Classic yellow",body:"#ffd633",wing:"#ffec8c",cost:0,rarity:"common"},
- {id:"purple",name:"Purple",body:"#8e44d6",wing:"#c39bf0",cost:50,rarity:"common"},
- {id:"black",name:"Black",body:"#232323",wing:"#5a5a5a",cost:50,rarity:"common"},
- {id:"green",name:"Green",body:"#3fbf4f",wing:"#9be6a0",cost:50,rarity:"common"},
- {id:"cow",name:"Cow",body:"#f6f6f2",wing:"#dcdcd6",cost:100,kind:"cow",rarity:"rare",ps:"luck",abTxt:"Passive: Lucky Moo. Each pipe you pass has a 20% chance to drop 1 bonus coin."},
- {id:"chicken",name:"Chicken",body:"#fbf7ef",wing:"#e8dcc6",cost:100,kind:"chicken",rarity:"rare",ps:"egg",abTxt:"Passive: Egg Shield. Once per run, the first hit cracks the egg instead and you fly on."},
- {id:"cat",name:"Orange cat",body:"#f2a14b",wing:"#f8c98e",cost:100,kind:"cat",rarity:"rare",ps:"lives",abTxt:"Passive: Nine Lives. Every fatal hit has a 15% chance to be shrugged off."},
- {id:"turtle",name:"Turtle",body:"#5fae4e",wing:"#8fd17c",cost:100,kind:"turtle",rarity:"rare",ps:"shell",abTxt:"Passive: Hard Shell. Debuffs wear off 30% faster."},
- {id:"panda",name:"Panda",body:"#f8f8f8",wing:"#222222",cost:100,kind:"panda",rarity:"rare",ps:"bamboo",abTxt:"Passive: Bamboo Bonus. Each pipe you pass has a 10% chance to drop 3 bonus coins."},
- {id:"shades",name:"Cool cat",body:"#a39587",wing:"#bfb3a6",cost:100,kind:"shades",rarity:"rare",ps:"cool",abTxt:"Passive: Cool Focus. 25% of pipes spawn with a 12% wider gap."},
- {id:"horse",name:"Horse",body:"#9a5b2f",wing:"#c98a52",cost:100,kind:"horse",rarity:"rare",ps:"gallop",abTxt:"Passive: Gallop. Every 12th pipe you pass sends you galloping: 1.5 seconds of invulnerability."},
- {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:500,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
- {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:500,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
- {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:500,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
- {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:2000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."},
- {id:"titan",name:"Titan",body:"#566070",wing:"#8794a8",cost:2000,kind:"titan",rarity:"godlike",ab:"titan",abTxt:"Ability: Titan Form. Tap Titan Form to grow into a giant for 10 seconds at double speed. You cannot be hurt, every pipe you touch is smashed in any biome, and each pipe smashed pays 1 bonus coin. Recharges every 40 coins."},
+ {id:"purple",name:"Purple",body:"#8e44d6",wing:"#c39bf0",cost:100,rarity:"common"},
+ {id:"black",name:"Black",body:"#232323",wing:"#5a5a5a",cost:100,rarity:"common"},
+ {id:"green",name:"Green",body:"#3fbf4f",wing:"#9be6a0",cost:100,rarity:"common"},
+ {id:"cow",name:"Cow",body:"#f6f6f2",wing:"#dcdcd6",cost:250,kind:"cow",rarity:"rare",ps:"luck",abTxt:"Passive: Lucky Moo. Each pipe you pass has a 20% chance to drop 1 bonus coin."},
+ {id:"chicken",name:"Chicken",body:"#fbf7ef",wing:"#e8dcc6",cost:250,kind:"chicken",rarity:"rare",ps:"egg",abTxt:"Passive: Egg Shield. Once per run, the first hit cracks the egg instead and you fly on."},
+ {id:"cat",name:"Orange cat",body:"#f2a14b",wing:"#f8c98e",cost:250,kind:"cat",rarity:"rare",ps:"lives",abTxt:"Passive: Nine Lives. Every fatal hit has a 15% chance to be shrugged off."},
+ {id:"turtle",name:"Turtle",body:"#5fae4e",wing:"#8fd17c",cost:250,kind:"turtle",rarity:"rare",ps:"shell",abTxt:"Passive: Hard Shell. Debuffs wear off 30% faster."},
+ {id:"panda",name:"Panda",body:"#f8f8f8",wing:"#222222",cost:250,kind:"panda",rarity:"rare",ps:"bamboo",abTxt:"Passive: Bamboo Bonus. Each pipe you pass has a 10% chance to drop 3 bonus coins."},
+ {id:"shades",name:"Cool cat",body:"#a39587",wing:"#bfb3a6",cost:250,kind:"shades",rarity:"rare",ps:"cool",abTxt:"Passive: Cool Focus. 25% of pipes spawn with a 12% wider gap."},
+ {id:"horse",name:"Horse",body:"#9a5b2f",wing:"#c98a52",cost:250,kind:"horse",rarity:"rare",ps:"gallop",abTxt:"Passive: Gallop. Every 12th pipe you pass sends you galloping: 1.5 seconds of invulnerability."},
+ {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:1000,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
+ {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:1000,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
+ {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:1000,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
+ {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:4000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."},
+ {id:"titan",name:"Titan",body:"#566070",wing:"#8794a8",cost:4000,kind:"titan",rarity:"godlike",ab:"titan",abTxt:"Ability: Titan Form. Tap Titan Form to grow into a giant for 10 seconds at double speed. You cannot be hurt, every pipe you touch is smashed in any biome, and each pipe smashed pays 1 bonus coin. Recharges every 40 coins."},
 ];
 var S={dDone:[],country:"",countryAt:0,acc:{head:"",face:"",neck:""},ownedA:[],best:0,bestDate:"",coins:0,owned:["classic"],skin:"classic",ownedB:["meadow"],biome:"meadow",sound:true,theme:""};
 try{var r=JSON.parse(localStorage.getItem("flappy-v1")||"null");if(r&&typeof r==="object")S=Object.assign(S,r);}catch(e){}
@@ -356,10 +356,10 @@ if(!S.acc||typeof S.acc!=="object")S.acc={head:"",face:"",neck:""};if(!Array.isA
 function save(){try{localStorage.setItem("flappy-v1",JSON.stringify(S));}catch(e){}}
 var BIOMES=[
  {id:"meadow",name:"Meadow",cost:0,sky:["#6dc7f0","#b8e6f8"],skyN:["#101c33","#2d4a74"],ground:"#ded28f",top:"#73c740",tuft:"#54a02e",pipe:"#5cbd40",pipeE:"#2b6b21",hill:["#a5dc90","#82c872"],hillN:["#1c3a4a","#16303c"],cloud:["#ffffff","#c3d8ec"]},
- {id:"desert",name:"Desert",cost:75,sky:["#f4b866","#fbe3b0"],skyN:["#1a1030","#523060"],ground:"#e6c27a",top:"#d9a85a",tuft:"#c48f3f",pipe:"#c9a272",pipeE:"#8b6a3c",hill:["#ebb870","#dfa55c"],hillN:["#3a2540","#2d1d34"],cloud:["#fff7e6","#ecd2a6"],sun:"#fff0a8"},
- {id:"snow",name:"Snow",cost:75,sky:["#a9c9e8","#e8f2fb"],skyN:["#0c1626","#2a3d5c"],ground:"#f4f8fc",top:"#ffffff",tuft:"#cfe0ef",pipe:"#8fd0e8",pipeE:"#3d7fa3",hill:["#dbe8f4","#c4d8ea"],hillN:["#2b3d5a","#22324c"],cloud:["#ffffff","#d0dcea"]},
- {id:"lava",name:"Lava",cost:75,sky:["#3a1214","#b3441f"],skyN:["#1a0708","#5a1d12"],ground:"#3b2b2b",top:"#ff6a2a",tuft:"#c4421a",pipe:"#5a4a52",pipeE:"#241a1e",hill:["#52272a","#3e1c1e"],hillN:["#2a1010","#200b0b"],cloud:["#7a6a72","#4a3e44"]},
- {id:"jungle",name:"Jungle",cost:75,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]}
+ {id:"desert",name:"Desert",cost:150,sky:["#f4b866","#fbe3b0"],skyN:["#1a1030","#523060"],ground:"#e6c27a",top:"#d9a85a",tuft:"#c48f3f",pipe:"#c9a272",pipeE:"#8b6a3c",hill:["#ebb870","#dfa55c"],hillN:["#3a2540","#2d1d34"],cloud:["#fff7e6","#ecd2a6"],sun:"#fff0a8"},
+ {id:"snow",name:"Snow",cost:300,sky:["#a9c9e8","#e8f2fb"],skyN:["#0c1626","#2a3d5c"],ground:"#f4f8fc",top:"#ffffff",tuft:"#cfe0ef",pipe:"#8fd0e8",pipeE:"#3d7fa3",hill:["#dbe8f4","#c4d8ea"],hillN:["#2b3d5a","#22324c"],cloud:["#ffffff","#d0dcea"]},
+ {id:"lava",name:"Lava",cost:500,sky:["#3a1214","#b3441f"],skyN:["#1a0708","#5a1d12"],ground:"#3b2b2b",top:"#ff6a2a",tuft:"#c4421a",pipe:"#5a4a52",pipeE:"#241a1e",hill:["#52272a","#3e1c1e"],hillN:["#2a1010","#200b0b"],cloud:["#7a6a72","#4a3e44"]},
+ {id:"jungle",name:"Jungle",cost:800,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]}
 ];
 function biome(id){if(vs&&vs.bid)id=vs.bid;for(var i=0;i<BIOMES.length;i++)if(BIOMES[i].id===id)return BIOMES[i];return BIOMES[0];}
 function hills(B){
@@ -386,7 +386,7 @@ var modal=$("modal"),storeBtn=$("storeBtn"),coinsBtn=$("coins");
 
 // Game constants (logical units, canvas is 360x640)
 var GRAV=1150,FLAP=360,SPD=125,PW=56,GAP=150,SPACE=205,R=13,BX=100;
-var phase="ready",by=GY*0.45,vy=0,pipes=[],score=0,off=0,t=0,overT=0,last=0,frozen=0,REVIVE=20,overReady=false;
+var phase="ready",by=GY*0.45,vy=0,pipes=[],score=0,off=0,t=0,overT=0,last=0,frozen=0,REVIVE=25,overReady=false;
 
 var vs=null,vsRng=null,vsStarted={};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;return((t2^t2>>>14)>>>0)/4294967296;};}
@@ -1990,8 +1990,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.65",verShown="";
+var GAME_VERSION="1.0.66",verShown="";
 var PATCH=[
+["1.0.66",["Revive now costs 25 coins","Bird skins cost more: common 100, rare 250, legendary 1000, godlike 4000","Biome prices now scale with difficulty: Desert 150, Snow 300, Lava 500, Jungle 800"]],
 ["1.0.65",["All biomes are now 5% harder: pipe gaps are 5% narrower and pipes spawn 5% more often"]],
 ["1.0.64",["Fixed biome tabs showing on top of the Store, Inventory and other menus"]],
 ["1.0.63",["Coins are now stored on the server and can no longer be edited locally","Every player now appears on the Coins leaderboard"]],
