@@ -343,10 +343,13 @@ function fxMonday(dateStr) { const t = new Date(dateStr.slice(0, 10) + 'T00:00:0
 // ---- Stored candle history: shared by every user and pair, kept on disk so restarts don't refetch ----
 // Closed candles never change, so after the first pull only candles since the last stored one are fetched.
 const FX_STORE_FILE = process.env.FX_CACHE_FILE || path.join(DIR, 'fx-cache.json');
-const SERIES_TTL = { '15min': 15 * 60000, '1h': 60 * 60000, '4h': 2 * 3600000, '1day': 12 * 3600000, '1week': 12 * 3600000 };
-const SERIES_MAX = { '15min': 800, '1h': 900, '4h': 1300, '1day': 400, '1week': 600 };
-let fxStore = { series: {}, at: {}, price: {} };
+const SERIES_TTL = { '1min': 60000, '5min': 5 * 60000, '15min': 15 * 60000, '1h': 60 * 60000, '4h': 2 * 3600000, '1day': 12 * 3600000, '1week': 12 * 3600000 };
+const SERIES_MAX = { '1min': 5000, '5min': 5000, '15min': 3200, '1h': 3400, '4h': 2400, '1day': 600, '1week': 600 };
+// depth of series stored before PR 19; a deeper SERIES_MAX triggers one full refetch to backfill
+const SERIES_OLD_MAX = { '15min': 800, '1h': 900, '4h': 1300, '1day': 400, '1week': 600 };
+let fxStore = { series: {}, at: {}, price: {}, depth: {} };
 try { const j = JSON.parse(fs.readFileSync(FX_STORE_FILE, 'utf8')); if (j && j.series) fxStore = Object.assign(fxStore, j); } catch (e) {}
+if (!fxStore.depth) fxStore.depth = {};
 const fxStats = { day: '', hits: 0, full: 0, incremental: 0, stale: 0, priceHits: 0, priceFetches: 0 };
 function fxStat(k) { const d = new Date().toISOString().slice(0, 10); if (fxStats.day !== d) { Object.keys(fxStats).forEach((x) => { fxStats[x] = 0; }); fxStats.day = d; } fxStats[k]++; }
 let fxSaveTimer = null;
@@ -365,7 +368,9 @@ function tdCandles(values) {
 }
 const fxInflight = {};
 function getSeries(pair, interval) {
-  const key = pair + ':' + interval, have = fxStore.series[key], now = Date.now();
+  const key = pair + ':' + interval, now = Date.now();
+  const depth = fxStore.depth[key] || SERIES_OLD_MAX[interval] || 0, shallow = depth < SERIES_MAX[interval];
+  const have = shallow ? null : fxStore.series[key], old = fxStore.series[key];
   if (have && have.length && now - (fxStore.at[key] || 0) < SERIES_TTL[interval]) { fxStat('hits'); return Promise.resolve(have); }
   if (fxInflight[key]) { fxStat('hits'); return fxInflight[key]; }
   fxInflight[key] = (async () => {
@@ -379,11 +384,13 @@ function getSeries(pair, interval) {
       if (incr) { const cut = fresh.length ? fresh[0].t : Infinity; merged = have.filter((k) => k.t < cut).concat(fresh); }
       merged = merged.slice(-SERIES_MAX[interval]);
       fxStat(incr ? 'incremental' : 'full');
-      if (merged.length > 20) { fxStore.series[key] = merged; fxStore.at[key] = now; saveFxStore(); return merged; }
+      if (merged.length > 20) { fxStore.series[key] = merged; fxStore.at[key] = now; fxStore.depth[key] = SERIES_MAX[interval]; saveFxStore(); return merged; }
       if (have && have.length) return have;
+      if (old && old.length) return old;
       throw new Error('upstream');
     } catch (e) {
       if (have && have.length) { fxStat('stale'); if (e.message !== 'budget') { fxStore.at[key] = now; saveFxStore(); } return have; }
+      if (old && old.length) { fxStat('stale'); return old; }
       throw e;
     }
   })();
@@ -413,18 +420,20 @@ async function fxData(pair) {
 }
 
 // Candle history for the replay simulator. period -> candle size, how far back the replay starts, and cache time.
+// intervals: chart timeframes the user can switch to for that period (1min and 5min only cover the last days/weeks)
 const SIM_PERIODS = {
-  '1w': { interval: '15min', days: 7, size: 800, ttl: 15 * 60000 },
-  '1m': { interval: '1h', days: 30, size: 900, ttl: 30 * 60000 },
-  '3m': { interval: '4h', days: 91, size: 700, ttl: 60 * 60000 },
-  '6m': { interval: '4h', days: 182, size: 1300, ttl: 60 * 60000 },
-  '1y': { interval: '1day', days: 365, size: 400, ttl: 3 * 3600000 },
+  '1w': { interval: '15min', days: 7, intervals: ['1min', '5min', '15min', '1h', '4h', '1day'] },
+  '1m': { interval: '1h', days: 30, intervals: ['5min', '15min', '1h', '4h', '1day'] },
+  '3m': { interval: '4h', days: 91, intervals: ['1h', '4h', '1day', '1week'] },
+  '6m': { interval: '4h', days: 182, intervals: ['1h', '4h', '1day', '1week'] },
+  '1y': { interval: '1day', days: 365, intervals: ['4h', '1day', '1week'] },
 };
-async function simCandles(pair, period) {
-  const cfg = SIM_PERIODS[period], now = Date.now();
-  const candles = await getSeries(pair, cfg.interval), from = Math.floor(now / 1000) - cfg.days * 86400;
-  let start = candles.findIndex((k) => k.t >= from); if (start < 1) start = Math.max(1, candles.length - 50);
-  return { source: 'twelvedata', pair, period, interval: cfg.interval, start, candles };
+async function simCandles(pair, period, interval) {
+  const cfg = SIM_PERIODS[period], now = Date.now(), iv = interval || cfg.interval;
+  const candles = await getSeries(pair, iv), from = Math.floor(now / 1000) - cfg.days * 86400;
+  let start = candles.findIndex((k) => k.t >= from);
+  if (start < 0) start = Math.max(1, candles.length - 50); else if (start < 1) start = 1;
+  return { source: 'twelvedata', pair, period, interval: iv, start, candles, intervals: cfg.intervals };
 }
 
 // Google sign-in and per-user trade history for trading.aleiapps.com.
@@ -1146,8 +1155,9 @@ const server = http.createServer((req, res) => {
   if (host === 'trading.aleiapps.com') {
     if (req.method === 'GET' && url.pathname === '/api/fx/candles') {
       const pair = String(url.searchParams.get('pair') || '').toUpperCase(), period = String(url.searchParams.get('period') || '');
-      if (FX_PAIRS.indexOf(pair) < 0 || !SIM_PERIODS[period]) return send(res, 400, { error: 'bad pair or period' });
-      return simCandles(pair, period).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
+      const iv = String(url.searchParams.get('interval') || '');
+      if (FX_PAIRS.indexOf(pair) < 0 || !SIM_PERIODS[period] || (iv && SIM_PERIODS[period].intervals.indexOf(iv) < 0)) return send(res, 400, { error: 'bad pair, period or timeframe' });
+      return simCandles(pair, period, iv).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
     }
     if (req.method === 'GET' && url.pathname === '/api/fx/status') {
       const iso = (t) => (t ? new Date(t).toISOString() : null);
