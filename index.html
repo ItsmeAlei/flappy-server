@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.51, non-official release"><b id="verTxt">Beta version 1.0.51</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.52, non-official release"><b id="verTxt">Beta version 1.0.52</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -226,6 +226,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <div class="row"><span>Appearance</span><div class="seg"><button id="thLight" aria-pressed="false">Light</button><button id="thDark" aria-pressed="false">Dark</button></div></div>
       <div class="row"><label for="setName">Name</label><div class="nwrap"><input id="setName" maxlength="15" autocomplete="off" spellcheck="false"><button class="nbtn" id="setNameBtn" disabled>Confirm</button></div></div>
       <p class="hint" id="nameHint"></p>
+      <div class="row"><span>Glow effects</span><div class="seg"><button id="glOn" aria-pressed="true">On</button><button id="glOff" aria-pressed="false">Off</button></div></div>
       <div class="row"><span>Do not disturb</span><div class="seg"><button id="dndOn" aria-pressed="false">On</button><button id="dndOff" aria-pressed="true">Off</button></div></div>
       <p class="hint">When on, other players cannot duel you, race you or buy your market listings.</p>
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
@@ -673,10 +674,11 @@ function drawAcc(c,r,acc,big){
     c.strokeStyle="#ffc933";c.lineWidth=r*0.13;c.lineCap="round";c.beginPath();c.arc(r*nx,r*(ny-0.55),r*0.7,0.55,2.6);c.stroke();dot("#ffc933",nx,ny+0.08,0.17);dot("#e29b0f",nx,ny+0.08,0.07);
   }
 }
+function glowOn(){return S.glow!==false;}
 function drawBird(c,cx,cy,r,ang,sk,acc){
   c.save();c.translate(cx,cy);c.rotate(ang);
   if(sk.kind==="jet"){
-    if(sk.rarity==="legendary"){c.shadowColor="#ffc933";c.shadowBlur=r*0.7;}else if(sk.rarity==="rare"){c.shadowColor="#b66dff";c.shadowBlur=r*0.7;}
+    if(!glowOn()){}else if(sk.rarity==="legendary"){c.shadowColor="#ffc933";c.shadowBlur=r*0.7;}else if(sk.rarity==="rare"){c.shadowColor="#b66dff";c.shadowBlur=r*0.7;}
     function P(f,pts){c.fillStyle=f;c.beginPath();c.moveTo(r*pts[0][0],r*pts[0][1]);for(var i=1;i<pts.length;i++)c.lineTo(r*pts[i][0],r*pts[i][1]);c.closePath();c.fill();}
     if(boostT>0&&drawingMain){var fl=0.9+Math.random()*0.6;P("#ff9f1c",[[-1.3,-0.18],[-1.3-fl*1.2,0.05],[-1.3,0.28]]);P("#ffe066",[[-1.3,-0.08],[-1.3-fl*0.7,0.05],[-1.3,0.18]]);}
     P("#66727f",[[-0.55,-0.3],[-1.0,-1.05],[-0.7,-1.05],[-0.1,-0.3]]);
@@ -693,12 +695,12 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
     c.restore();return;
   }
   if(sk.kind==="img"){
-    if(ALPHAIMG.complete&&ALPHAIMG.naturalWidth){var ih=r*2.6,iw=ih*ALPHAIMG.naturalWidth/ALPHAIMG.naturalHeight;c.drawImage(ALPHAIMG,-iw/2,-ih/2,iw,ih);}
+    if(ALPHAIMG.complete&&ALPHAIMG.naturalWidth){var ih=r*2.6,iw=ih*ALPHAIMG.naturalWidth/ALPHAIMG.naturalHeight;if(glowOn()&&sk.rarity==="legendary"){c.shadowColor="#ffc933";c.shadowBlur=r*1.1;c.drawImage(ALPHAIMG,-iw/2,-ih/2,iw,ih);c.shadowBlur=r*0.6;}c.drawImage(ALPHAIMG,-iw/2,-ih/2,iw,ih);}
     drawAcc(c,r,acc,true);
     c.restore();return;
   }
   if(sk.kind==="god"){
-    var gl=sk.rarity==="godlike";
+    var gl=sk.rarity==="godlike"&&glowOn();
     if(gl){
       var gm=boostT>0&&drawingMain&&godOn,pu=(0.85+0.15*Math.sin(t*3))*(gm?1.35:1);
       var ag=c.createRadialGradient(0,0,r*0.5,0,0,r*2.4);ag.addColorStop(0,"rgba(255,244,190,"+(0.55*pu)+")");ag.addColorStop(1,"rgba(255,244,190,0)");
@@ -749,8 +751,8 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
   }
   if(sk.kind==="night"){
     for(var wi=0;wi<5;wi++){c.fillStyle="rgba(86,70,170,"+(0.38-wi*0.07)+")";c.beginPath();c.arc(-r*(1.35+wi*0.5),Math.sin(t*6+wi*1.3)*r*0.28,r*(0.52-wi*0.07),0,6.2832);c.fill();}
-    c.shadowColor="#9b7bff";c.shadowBlur=r*1.1;
-  }else if(sk.rarity==="legendary"){c.shadowColor="#ffc933";c.shadowBlur=r*0.9;}else if(sk.rarity==="rare"){c.shadowColor="#b66dff";c.shadowBlur=r*0.9;}
+    if(glowOn()){c.shadowColor="#9b7bff";c.shadowBlur=r*1.1;}
+  }else if(!glowOn()){}else if(sk.rarity==="legendary"){c.shadowColor="#ffc933";c.shadowBlur=r*0.9;}else if(sk.rarity==="rare"){c.shadowColor="#b66dff";c.shadowBlur=r*0.9;}
   c.fillStyle=sk.body;c.beginPath();c.ellipse(0,0,r*1.15,r,0,0,6.2832);c.fill();
   c.shadowBlur=0;c.shadowColor="transparent";
   c.fillStyle=sk.wing;
@@ -1023,6 +1025,7 @@ function curTheme(){return S.theme||(sysDark()?"dark":"light");}
 function applyTheme(){var th=curTheme();dark=th==="dark";document.documentElement.setAttribute("data-theme",th);}
 function syncSettings(){
   var on=!!S.sound,th=curTheme();
+  $("glOn").setAttribute("aria-pressed",glowOn()?"true":"false");$("glOff").setAttribute("aria-pressed",glowOn()?"false":"true");
   $("dndOn").setAttribute("aria-pressed",S.dnd?"true":"false");$("dndOff").setAttribute("aria-pressed",S.dnd?"false":"true");
   $("sndOn").setAttribute("aria-pressed",on?"true":"false");$("sndOff").setAttribute("aria-pressed",on?"false":"true");
   $("thLight").setAttribute("aria-pressed",th==="light"?"true":"false");
@@ -1071,6 +1074,8 @@ $("testCoins").addEventListener("click",function(){
   setTimeout(function(){b.textContent="+1000 coins";},2000);
 });
 $("sndOn").addEventListener("click",function(){if(S.sound)return;S.sound=true;save();syncSettings();SND.buy();});
+$("glOn").addEventListener("click",function(){S.glow=true;save();syncSettings();});
+$("glOff").addEventListener("click",function(){S.glow=false;save();syncSettings();});
 $("dndOn").addEventListener("click",function(){S.dnd=true;save();syncSettings();doSync();});
 $("dndOff").addEventListener("click",function(){S.dnd=false;save();syncSettings();doSync();});
 $("sndOff").addEventListener("click",function(){S.sound=false;save();syncSettings();});
@@ -1909,11 +1914,12 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.51",verShown="";
+var GAME_VERSION="1.0.52",verShown="";
 var PATCH=[
-["1.0.51",["Fixed the stacked debuff banner running off the screen"]],
-["1.0.51",["Dark mode now shows a moon and twinkling stars in every biome"]],
-["1.0.51",["Tap the version tag to read patch notes"]],
+["1.0.52",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
+["1.0.52",["Fixed the stacked debuff banner running off the screen"]],
+["1.0.52",["Dark mode now shows a moon and twinkling stars in every biome"]],
+["1.0.52",["Tap the version tag to read patch notes"]],
 ["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
 ["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
 ["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
