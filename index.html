@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.50, non-official release"><b id="verTxt">Beta version 1.0.50</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.51, non-official release"><b id="verTxt">Beta version 1.0.51</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -977,9 +977,20 @@ function draw(){
     if(dbCur2&&dbT2>0){if(dbCur2.vfx&&dbCur2.vfx!==dbCur.vfx)dbVfx(dbCur2);if(dbCur2.dark){var dg2=x.createRadialGradient(BX,by,45,BX,by,190);dg2.addColorStop(0,"rgba(0,0,0,0)");dg2.addColorStop(1,"rgba(4,6,14,0.94)");x.fillStyle=dg2;x.fillRect(0,0,W,H);}}
     if(dbCur.dark){var dg=x.createRadialGradient(BX,by,45,BX,by,190);dg.addColorStop(0,"rgba(0,0,0,0)");dg.addColorStop(1,"rgba(4,6,14,0.94)");x.fillStyle=dg;x.fillRect(0,0,W,H);}
     if(dbMul("w")>0){x.save();x.globalAlpha=0.35;x.strokeStyle="#fff";x.lineWidth=2;for(var wl=0;wl<5;wl++){var wy=(wl*131+t*180)%GY,wx=((wl*97)-t*260)%(W+80);if(wx<0)wx+=W+80;x.beginPath();x.moveTo(wx-60,wy);x.lineTo(wx,wy);x.stroke();}x.restore();}
-    var tc=DBTIER[dbTier],bw=dbCur2&&dbT2>0?330:250,bx0=(W-bw)/2,by0=H-GH-96;
-    x.save();x.fillStyle="rgba(10,14,22,.72)";x.strokeStyle=tc.c;x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(bx0,by0,bw,34,12);else x.rect(bx0,by0,bw,34);x.fill();x.stroke();
-    x.fillStyle=tc.c;x.font="800 14px -apple-system,Segoe UI,Roboto,Arial,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(tc.l+" DEBUFF: "+dbCur.n.toUpperCase()+(dbCur2&&dbT2>0?" + "+dbCur2.n.toUpperCase():"")+"  "+Math.ceil(dbT)+"s",W/2,by0+17);x.restore();
+    var tc=DBTIER[dbTier],two=dbCur2&&dbT2>0,bw=two?W-24:250,bx0=(W-bw)/2,bh=two?50:34,by0=H-GH-(two?112:96),FF="800 14px -apple-system,Segoe UI,Roboto,Arial,sans-serif";
+    x.save();x.fillStyle="rgba(10,14,22,.72)";x.strokeStyle=tc.c;x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(bx0,by0,bw,bh,12);else x.rect(bx0,by0,bw,bh);x.fill();x.stroke();
+    x.fillStyle=tc.c;x.font=FF;x.textAlign="center";x.textBaseline="middle";
+    if(two){
+      x.fillText(tc.l+" DEBUFFS  "+Math.ceil(dbT)+"s",W/2,by0+16);
+      var nt=dbCur.n.toUpperCase()+" + "+dbCur2.n.toUpperCase(),fs=14;x.font="800 "+fs+"px -apple-system,Segoe UI,Roboto,Arial,sans-serif";
+      while(x.measureText(nt).width>bw-20&&fs>9){fs--;x.font="800 "+fs+"px -apple-system,Segoe UI,Roboto,Arial,sans-serif";}
+      x.fillText(nt,W/2,by0+35);
+    }else{
+      var tt1=tc.l+" DEBUFF: "+dbCur.n.toUpperCase()+"  "+Math.ceil(dbT)+"s",fs1=14;
+      while(x.measureText(tt1).width>bw-20&&fs1>9){fs1--;x.font="800 "+fs1+"px -apple-system,Segoe UI,Roboto,Arial,sans-serif";}
+      x.fillText(tt1,W/2,by0+17);
+    }
+    x.restore();
     if(dbAnn>0){x.save();x.globalAlpha=Math.min(1,dbAnn);label("DEBUFF!",40,236);label(dbCur.n,22,276);if(dbCur2&&dbT2>0)label("+ "+dbCur2.n,18,312);x.restore();}
   }
   if(phase!=="ready")label(String(score),56,90);
@@ -1898,10 +1909,11 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.50",verShown="";
+var GAME_VERSION="1.0.51",verShown="";
 var PATCH=[
-["1.0.50",["Dark mode now shows a moon and twinkling stars in every biome"]],
-["1.0.50",["Tap the version tag to read patch notes"]],
+["1.0.51",["Fixed the stacked debuff banner running off the screen"]],
+["1.0.51",["Dark mode now shows a moon and twinkling stars in every biome"]],
+["1.0.51",["Tap the version tag to read patch notes"]],
 ["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
 ["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
 ["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
