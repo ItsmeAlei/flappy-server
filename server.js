@@ -270,7 +270,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.53';
+const GAME_VERSION = '1.0.54';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -332,6 +332,11 @@ const server = http.createServer((req, res) => {
       adoptName(pl, b.id, b.name);
       if (pl.name !== hadName) persist();
       lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc), dnd: !!b.dnd };
+      if (b.items && typeof b.items === 'object') {
+        const items = {};
+        ACC_IDS.forEach((k) => { const n = Math.floor(Number(b.items[k]) || 0); if (n > 0) items[k] = Math.min(n, 10000); });
+        if (JSON.stringify(items) !== JSON.stringify(pl.items || {})) { pl.items = items; persist(); }
+      }
       if (Array.isArray(b.mack)) {
         let ch = false;
         b.mack.slice(0, 50).forEach((m) => { const l = listings[String((m && m.lid) || '')]; if (!l || l.status !== 'sold') return; if (m.role === 'sell' && l.seller === b.id) { l.sellerClaimed = true; ch = true; } if (m.role === 'buy' && l.buyer === b.id) { l.buyerClaimed = true; ch = true; } });
@@ -348,6 +353,13 @@ const server = http.createServer((req, res) => {
       }
       const sy = syncFor(b.id); frInit(pl); sy.frReq = pl.reqIn.length; send(res, 200, sy);
     });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/census') {
+    const acc = {}; ACC_IDS.forEach((k) => { acc[k] = 0; });
+    Object.keys(players).forEach((id) => { const it = players[id].items || {}; ACC_IDS.forEach((k) => { acc[k] += it[k] || 0; }); });
+    Object.keys(listings).forEach((k) => { const l = listings[k]; if (l.status === 'active' && l.item && acc[l.item.id] !== undefined) acc[l.item.id] += 1; });
+    let total = 0; ACC_IDS.forEach((k) => { total += acc[k]; });
+    return send(res, 200, { acc, total });
   }
   if (req.method === 'GET' && url.pathname === '/api/online') {
     const qid = url.searchParams.get('id') || '';

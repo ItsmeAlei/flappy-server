@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.53, non-official release"><b id="verTxt">Beta version 1.0.53</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.54, non-official release"><b id="verTxt">Beta version 1.0.54</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1915,13 +1915,14 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.53",verShown="";
+var GAME_VERSION="1.0.54",verShown="";
 var PATCH=[
-["1.0.53",["New Inventory tab in the Store: list your drops and accessories on the Market from there","Sellable items now only appear in the Store Inventory tab"]],
-["1.0.53",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
-["1.0.53",["Fixed the stacked debuff banner running off the screen"]],
-["1.0.53",["Dark mode now shows a moon and twinkling stars in every biome"]],
-["1.0.53",["Tap the version tag to read patch notes"]],
+["1.0.54",["Global accessory count: see how many of each accessory exist across all players, in Store > Inventory"]],
+["1.0.54",["New Inventory tab in the Store: list your drops and accessories on the Market from there","Sellable items now only appear in the Store Inventory tab"]],
+["1.0.54",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
+["1.0.54",["Fixed the stacked debuff banner running off the screen"]],
+["1.0.54",["Dark mode now shows a moon and twinkling stars in every biome"]],
+["1.0.54",["Tap the version tag to read patch notes"]],
 ["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
 ["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
 ["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
@@ -1979,7 +1980,7 @@ function handleMarket(mk){
 function doSync(){
   if(syncBusy||!myId)return;syncBusy=true;
   var send=acks.slice(0,50);
-  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,skin:S.skin,acc:S.acc,dnd:!!S.dnd,mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
+  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
     syncBusy=false;if(!d)return;if(d.me)myPubId=d.me;
     if(typeof d.frReq==="number")setFrBadge(d.frReq);if(S.friends.length)migrateFriends();
     acks=acks.filter(function(a){return send.indexOf(a)<0||(d.duels||[]).some(function(x){return x.did===a;});});
@@ -2076,6 +2077,16 @@ function mkRow(box,id,title,sub,btns){
   var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";btns.forEach(function(x){bx.appendChild(x);});row.appendChild(bx);box.appendChild(row);
 }
 function mkBtn(txt,attr,val,dis){var b=document.createElement("button");b.textContent=txt;b.setAttribute(attr,val);b.disabled=!!dis;return b;}
+function accCounts(){var o={};ACC.forEach(function(a){var n=(S.inv["acc_"+a.id]||0)+(S.ownedA.indexOf(a.id)>-1?1:0);if(n)o[a.id]=n;});return o;}
+function renderCensus(box){
+  var hd=document.createElement("div");hd.className="rhead";hd.style.color="#8b97a6";hd.textContent="Accessories in the game";box.appendChild(hd);
+  var hold=document.createElement("div");hold.innerHTML='<p class="lbempty">Counting...</p>';box.appendChild(hold);
+  fetch("/api/census").then(function(r){return r.json();}).then(function(d){
+    if(!hold.isConnected)return;hold.textContent="";
+    var tp=document.createElement("p");tp.className="lbempty";tp.style.margin="0 0 6px";tp.textContent="Total existing: "+d.total+" (owned, held and listed by all players)";hold.appendChild(tp);
+    ACC.forEach(function(a){var pc=document.createElement("canvas");pc.width=64;pc.height=64;var o={};o[a.slot]=a.id;drawBird(pc.getContext("2d"),30,38,16,0,SK[0],o);mkRow(hold,a.id,a.name,(d.acc[a.id]||0)+" exist",[]);});
+  }).catch(function(){hold.innerHTML='<p class="lbempty">Could not load the count.</p>';});
+}
 function renderMarket(box){
   mkTabs(box);
   var hold=document.createElement("div");box.appendChild(hold);
@@ -2162,7 +2173,7 @@ function renderStore(){
   box.innerHTML="";
   Array.prototype.forEach.call($("stTabs").children,function(t){t.setAttribute("aria-selected",t.getAttribute("data-t")===stTab?"true":"false");});
   if(stTab==="market"){renderMarket(box);$("mCoins").textContent=S.coins;return;}
-  if(stTab==="inv"){renderShop(box);$("mCoins").textContent=S.coins;return;}
+  if(stTab==="inv"){renderShop(box);renderCensus(box);$("mCoins").textContent=S.coins;return;}
   if(stTab==="acc"){renderAcc(box);$("mCoins").textContent=S.coins;return;}
   var lastR="";
   list.forEach(function(it){
