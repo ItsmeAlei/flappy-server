@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.73, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.74, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1050,7 +1050,8 @@ function snowPile(px,w,hh){
   x.restore();
 }
 function drawScenery(B){
-  if(B.id!=="snow"&&B.id!=="desert")return;
+  var d=(off-scenLast+24)%24;scen+=d;scenLast=off;
+  if(B.id!=="snow"&&B.id!=="desert"&&B.id!=="nuclear")return;
   if(B.id==="snow"){
     pipes.forEach(function(p){
       if(p.sn===undefined)p.sn=Math.random()<0.65?{w:16+Math.random()*42,h:7+Math.random()*28,o:(Math.random()-0.5)*14}:0;
@@ -1058,12 +1059,11 @@ function drawScenery(B){
     });
     for(var q=Math.floor((scen-30)/110);q*110-scen<W+40;q++){var hq=hz(q*9+3);if(hq<0.55)continue;snowPile(q*110+hq*60-scen,8+hq*hq*30,4+hq*14);}
   }
-  var d=(off-scenLast+24)%24;scen+=d;scenLast=off;
-  var gap=B.id==="snow"?300:170,k0=Math.floor((scen-40)/gap),y=GY+8;
+  var gap=B.id==="snow"?300:B.id==="nuclear"?130:170,k0=Math.floor((scen-40)/gap),y=GY+8;
   for(var k=k0;k*gap-scen<W+40;k++){
     var h=((k*2654435761)>>>0)%100;if(h<(B.id==="snow"?55:25))continue;
     var px=k*gap+(h%40)-scen;
-    if(B.id==="snow")drawSnowman(px,y,h);else drawMummy(px,y,t+h);
+    if(B.id==="snow")drawSnowman(px,y,h);else if(B.id==="nuclear"){if(h%2)nuSign(px,y,h);else nuVat(px,y,h);}else drawMummy(px,y,t+h);
   }
 }
 function hz(n){n=(n^61)^(n>>>16);n=(n+(n<<3))|0;n^=n>>>4;n=Math.imul(n,0x27d4eb2d);n^=n>>>15;return (n>>>0)/4294967295;}
@@ -1102,6 +1102,52 @@ function drawLavaFx(B){
   }
   x.restore();
 }
+function nuSign(px,py,k){
+  x.save();x.translate(px,py);var sc=0.8+(k%30)/100;x.scale(sc,sc);x.rotate(((k%7)-3)*0.025);
+  x.fillStyle="#555";x.fillRect(-1.5,-34,3,34);
+  x.fillStyle="#ffd21f";x.strokeStyle="#222";x.lineWidth=1.8;x.beginPath();x.moveTo(0,-62);x.lineTo(17,-45);x.lineTo(0,-28);x.lineTo(-17,-45);x.closePath();x.fill();x.stroke();
+  x.fillStyle="#222";x.beginPath();x.arc(0,-45,2.4,0,6.2832);x.fill();
+  for(var a=0;a<3;a++){var an=a*2.0944+1.5708;x.beginPath();x.moveTo(0,-45);x.arc(0,-45,9,an-0.5,an+0.5);x.closePath();x.fill();}
+  x.restore();
+}
+function nuVat(px,py,k){
+  x.save();x.translate(px,py);var big=k%3===0,w=big?20:11,h=big?42:24;
+  x.fillStyle=dark?"#3c4430":"#6a7458";x.strokeStyle="#1f2614";x.lineWidth=1.5;
+  x.beginPath();x.rect(-w,-h,w*2,h);x.fill();x.stroke();
+  x.strokeStyle="rgba(0,0,0,.35)";x.beginPath();x.moveTo(-w,-h*0.66);x.lineTo(w,-h*0.66);x.moveTo(-w,-h*0.33);x.lineTo(w,-h*0.33);x.stroke();
+  var glow=0.55+0.25*Math.sin(t*2.5+k);x.fillStyle="rgba(150,255,40,"+glow+")";x.shadowColor="#9bff2e";x.shadowBlur=8;
+  x.beginPath();x.rect(-w+3,-h*0.55,w*2-6,h*0.55-3);x.fill();x.shadowBlur=0;
+  x.fillStyle="#b6ff3a";x.beginPath();x.moveTo(w-1,-h+6);x.lineTo(w+3,-h+6);x.lineTo(w+3,0);x.lineTo(w+1,0);x.closePath();x.fill();
+  var dr=(t*1.2+k)%1;x.beginPath();x.arc(w+2,-h+10+dr*(h-8),1.6,0,6.2832);x.fill();
+  x.restore();
+}
+function drawNuclearBg(B){
+  if(B.id!=="nuclear")return;
+  x.save();
+  var per=440,sh=(scen*0.18)%per,base=GY-26,col=dark?"#18220a":"#44541f",col2=dark?"#222e10":"#556a28";
+  for(var rep=-1;rep<2;rep++){
+    x.save();x.translate(rep*per-sh+30,0);
+    x.fillStyle=col;
+    x.beginPath();x.moveTo(20,base);x.quadraticCurveTo(46,base-70,36,base-124);x.lineTo(44,base-132);x.lineTo(52,base-120);x.lineTo(60,base-136);x.lineTo(70,base-122);x.lineTo(84,base-128);x.quadraticCurveTo(76,base-70,112,base);x.closePath();x.fill();
+    x.fillStyle=col2;x.beginPath();x.moveTo(150,base);x.quadraticCurveTo(168,base-52,160,base-88);x.lineTo(172,base-80);x.lineTo(180,base-96);x.lineTo(196,base-70);x.lineTo(204,base-76);x.quadraticCurveTo(200,base-40,226,base);x.closePath();x.fill();
+    x.fillStyle=col;x.fillRect(240,base-56,90,56);x.beginPath();x.moveTo(240,base-56);x.lineTo(262,base-70);x.lineTo(278,base-62);x.lineTo(292,base-76);x.lineTo(300,base-58);x.lineTo(330,base-56);x.closePath();x.fill();
+    x.fillStyle=dark?"rgba(150,255,40,.55)":"rgba(210,255,110,.7)";
+    [[248,-44],[264,-44],[280,-34],[300,-44],[316,-34]].forEach(function(w,i){if(i!==2)x.fillRect(w[0],base+w[1],7,9);});
+    x.save();x.translate(350,base);x.rotate(-0.14);x.fillStyle=col2;x.fillRect(-6,-92,12,92);x.fillRect(-8,-98,16,7);x.restore();
+    x.fillStyle=col;x.fillRect(330,base-18,24,5);x.fillRect(116,base-14,36,5);
+    [[128,5],[232,7],[372,6],[398,9]].forEach(function(r){x.beginPath();x.moveTo(r[0]-r[1],base);x.lineTo(r[0]-r[1]*0.3,base-r[1]);x.lineTo(r[0]+r[1],base);x.closePath();x.fill();});
+    for(var i=0;i<5;i++){var u=((t*0.16+i*0.2)%1);x.globalAlpha=0.32*(1-u);x.fillStyle=dark?"#46571f":"#c3d274";x.beginPath();x.arc(60+Math.sin(t+i)*6+u*34,base-134-u*80,10+u*22,0,6.2832);x.fill();}
+    x.globalAlpha=1;
+    x.restore();
+  }
+  var ry=GY-14,g=x.createLinearGradient(0,ry-10,0,ry+16);g.addColorStop(0,"rgba(120,230,30,.85)");g.addColorStop(1,"rgba(60,170,20,.95)");
+  x.shadowColor="#9bff2e";x.shadowBlur=14;x.fillStyle=g;x.beginPath();x.moveTo(0,GY);
+  for(var px=0;px<=W;px+=6)x.lineTo(px,ry-5-Math.sin((px+scen*0.6)*0.035)*4-Math.sin((px-scen*0.6)*0.09+t)*1.5);
+  x.lineTo(W,GY);x.closePath();x.fill();x.shadowBlur=0;
+  x.strokeStyle="rgba(235,255,150,.6)";x.lineWidth=1.3;
+  for(var r2=0;r2<6;r2++){var rx=((r2*71-scen*1.1+t*8)%(W+40)+W+40)%(W+40)-20,ryy=ry+(r2%3)*4-3;x.beginPath();x.moveTo(rx,ryy);x.quadraticCurveTo(rx+9,ryy-3,rx+18,ryy);x.stroke();}
+  x.restore();
+}
 function drawNuclearFx(B){
   if(B.id!=="nuclear")return;
   x.save();
@@ -1128,6 +1174,7 @@ function draw(){
     x.restore();
   }
   hills(B);
+  drawNuclearBg(B);
   clouds.forEach(drawCloud);
   if(B.rain)drawRain();
   pipes.forEach(pipe);
@@ -2091,8 +2138,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.73",verShown="";
+var GAME_VERSION="1.0.74",verShown="";
 var PATCH=[
+["1.0.74",["Nuclear biome: random hazard signs and leaking vats, plus a broken nuclear facility in the background with a glowing green river. Lava seams now scroll with the ground"]],
 ["1.0.73",["New Nuclear biome (1300 coins): 10% harder than Jungle, 1.5x coins, Fallout hazard from 40 points, glowing green animations"]],
 ["1.0.72",["Behind the scenes: the aleiapps.com front page now updates itself with every 10th version"]],
 ["1.0.71",["Snowmen and snow piles now come in varying sizes"]],
