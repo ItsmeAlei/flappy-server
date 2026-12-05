@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.14, non-official release"><b id="verTxt">Beta version 1.0.14</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.15, non-official release"><b id="verTxt">Beta version 1.0.15</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -357,7 +357,7 @@ function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||bats
 function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
 var DEBUFFS={
  1:[{n:"Heavy Wings",g:1.25,f:1,s:1,w:0,fog:0},{n:"Light Breeze",g:1,f:1,s:1,w:0.5,fog:0},{n:"Thin Mist",g:1,f:1,s:1,w:0,fog:0.45},{n:"Tired Flaps",g:1,f:0.88,s:1,w:0,fog:0}],
- 2:[{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:0.8},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0}],
+ 2:[{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:1.15},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0}],
  3:[{n:"Turbo",g:1,f:1,s:1.55,w:0,fog:0},{n:"Gravity Storm",g:1.4,f:0.85,s:1.1,w:0.5,fog:0},{n:"Blackout",g:1,f:1,s:1.15,w:0,fog:0,dark:1},{n:"Wild Gale",g:1,f:1,s:1.2,w:1.8,fog:0.4}]
 };
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
@@ -838,7 +838,7 @@ function draw(){
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&!vs&&phase==="play"){
     var fg=dbMul("fog");
-    if(fg>0){var fgr=x.createLinearGradient(BX+50,0,W,0);fgr.addColorStop(0,"rgba(225,232,240,0)");fgr.addColorStop(0.45,"rgba(225,232,240,"+(fg*0.85)+")");fgr.addColorStop(1,"rgba(225,232,240,"+Math.min(0.96,fg*1.05)+")");x.fillStyle=fgr;x.fillRect(BX+50,0,W-BX-50,GY);}
+    if(fg>0){var fgr=x.createLinearGradient(BX+50,0,W,0);fgr.addColorStop(0,"rgba(225,232,240,0)");fgr.addColorStop(0.4,"rgba(225,232,240,"+Math.min(0.95,fg*0.85)+")");fgr.addColorStop(1,"rgba(225,232,240,"+Math.min(0.98,fg*1.05)+")");x.fillStyle=fgr;x.fillRect(BX+50,0,W-BX-50,GY);}
     if(dbCur.dark){var dg=x.createRadialGradient(BX,by,45,BX,by,190);dg.addColorStop(0,"rgba(0,0,0,0)");dg.addColorStop(1,"rgba(4,6,14,0.94)");x.fillStyle=dg;x.fillRect(0,0,W,H);}
     if(dbMul("w")>0){x.save();x.globalAlpha=0.35;x.strokeStyle="#fff";x.lineWidth=2;for(var wl=0;wl<5;wl++){var wy=(wl*131+t*180)%GY,wx=((wl*97)-t*260)%(W+80);if(wx<0)wx+=W+80;x.beginPath();x.moveTo(wx-60,wy);x.lineTo(wx,wy);x.stroke();}x.restore();}
     var tc=DBTIER[dbTier],bw=250,bx0=(W-bw)/2,by0=H-GH-96;
@@ -1509,7 +1509,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.14",verShown="";
+var GAME_VERSION="1.0.15",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
