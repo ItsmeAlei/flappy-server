@@ -442,7 +442,7 @@ function cleanTrade(b) {
   const entry = num(b.entry); if (!(entry > 0)) return null;
   return {
     pair, dir, entry, stop: num(b.stop), target: num(b.target), lots: num(b.lots), account: num(b.account),
-    setup: String(b.setup || '').slice(0, 80), week: String(b.week || '').slice(0, 10),
+    setup: String(b.setup || '').slice(0, 120), mode: b.mode === 'sim' ? 'sim' : 'live', week: String(b.week || '').slice(0, 10),
     result: T_RESULTS.indexOf(b.result) > -1 ? b.result : 'open', exit: num(b.exit), pnl: num(b.pnl), note: String(b.note || '').slice(0, 300),
   };
 }
