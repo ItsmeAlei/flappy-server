@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.19, non-official release"><b id="verTxt">Beta version 1.0.19</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.20, non-official release"><b id="verTxt">Beta version 1.0.20</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -321,7 +321,7 @@ var BIOMES=[
  {id:"lava",name:"Lava",cost:75,sky:["#3a1214","#b3441f"],skyN:["#1a0708","#5a1d12"],ground:"#3b2b2b",top:"#ff6a2a",tuft:"#c4421a",pipe:"#5a4a52",pipeE:"#241a1e",hill:["#52272a","#3e1c1e"],hillN:["#2a1010","#200b0b"],cloud:["#7a6a72","#4a3e44"]},
  {id:"jungle",name:"Jungle",cost:75,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]}
 ];
-function biome(id){for(var i=0;i<BIOMES.length;i++)if(BIOMES[i].id===id)return BIOMES[i];return BIOMES[0];}
+function biome(id){if(vs&&vs.bid)id=vs.bid;for(var i=0;i<BIOMES.length;i++)if(BIOMES[i].id===id)return BIOMES[i];return BIOMES[0];}
 function hills(B){
   var c=dark?B.hillN:B.hill;
   [[c[0],70,26,0.018,0],[c[1],40,18,0.03,2]].forEach(function(L){
@@ -895,7 +895,7 @@ function draw(){
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
   if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed)":""),16,130);}
-  if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);label("Debuffs hit you both: starting 15s, harder after 40s and 80s",13,328);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
+  if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);label("Random biome: "+biome("").name,16,354);label("Debuffs from 15s, harder at 40s and 80s",13,328);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
   if(vs&&phase==="over"){label("You crashed: "+score,34,190);label("Match over",20,236);}
   if(!vs&&phase==="ready"){label("Tap to flap",34,200);label("Space, click or tap",16,238);}
   if(!vs&&phase==="over"){
@@ -1505,7 +1505,7 @@ function startVersus(d){
   leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
   vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false};
-  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);dbReset();hud();
+  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=BIOMES[Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
 }
 function showVersusResult(d){
   vs=null;reset();hud();
@@ -1551,7 +1551,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.19",verShown="";
+var GAME_VERSION="1.0.20",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
