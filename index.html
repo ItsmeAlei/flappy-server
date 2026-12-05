@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.33, non-official release"><b id="verTxt">Beta version 1.0.28</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.34, non-official release"><b id="verTxt">Beta version 1.0.28</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -372,7 +372,7 @@ function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||bats
 function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
 var DEBUFFS={
  1:[{n:"Heavy Wings",g:1.25,f:1,s:1,w:0,fog:0},{n:"Thin Mist",g:1,f:1,s:1,w:0,fog:0.45},{n:"Tired Flaps",g:1,f:0.88,s:1,w:0,fog:0}],
- 2:[{n:"Light Breeze",g:1,f:1,s:1,w:0.9,fog:0},{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:1.15},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0}],
+ 2:[{n:"Light Breeze",g:1,f:1,s:1,w:0.9,fog:0},{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:1.15},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0},{n:"Narrow Gap",g:1,f:1,s:1,w:0,fog:0,gap:0.74}],
  3:[{n:"Turbo",g:1,f:1,s:1.55,w:0,fog:0},{n:"Gravity Storm",g:1.4,f:0.85,s:1.1,w:0.5,fog:0},{n:"Blackout",g:1,f:1,s:1.15,w:0,fog:0,dark:1},{n:"Wild Gale",g:1,f:1,s:1.2,w:1.8,fog:0.4}]
 };
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
@@ -542,14 +542,14 @@ function update(dt){
   pipes=pipes.filter(function(p){return p.x+PW>-10&&!(p.fall>2.1)});
   var l=pipes[pipes.length-1];
   if(!l||W-l.x>=SPACE){
-    var lo=GAP/2+50,hi=GY-GAP/2-50;
+    var gpn=GAP*dbMul("gap"),lo=gpn/2+50,hi=GY-gpn/2-50;
     var ngy=lo+rnd()*(hi-lo);
     if(l&&!vs&&Math.random()<0.6){
       var tr=pickTier(),cy=(l.gy+ngy)/2+(Math.random()-0.5)*110;
       cy=Math.max(45,Math.min(GY-45,cy));
       fcoins.push({x:(l.x+W+10)/2+PW/2,y:cy,v:tr.v,c:tr.c,d:tr.d,r:tr.r,p:Math.random()*6.28});
     }
-    pipes.push({x:W+10,gy:ngy,s:false,fall:colT>0?0.0001:0});
+    pipes.push({x:W+10,gy:ngy,gp:gpn,s:false,fall:colT>0?0.0001:0});
   }
   if(batsLeft>0){for(var ei=0;ei<pipes.length&&batsLeft>0;ei++){var ep=pipes[ei];if(!ep.eat&&!ep.fall&&ep.x<W-30&&ep.x+PW>BX-R-6){ep.eat=0.0001;batsLeft--;}}if(batsLeft<=0){batsLeft=0;graceT=Math.max(graceT,0.3);}}
   for(var ci=fcoins.length-1;ci>=0;ci--){
@@ -563,16 +563,16 @@ function update(dt){
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=50)accDrop();}
   }
   if(vs&&vs.ai)aiBotTick(dt,sp/(boostT>0?1.5:1));
   if(by<R){by=R;if(vy<0)vy=0;}
   if(by+R>=GY){by=GY-R;if(boostT>0||graceT>0||colT>0){vy=-FLAP*0.5;}else{die();return;}}
   if(boostT>0||graceT>0||colT>0)return;
   for(var k=0;k<pipes.length;k++){
-    var q=pipes[k],bt=q.gy+GAP/2;
+    var q=pipes[k],qg=q.gp||GAP,bt=q.gy+qg/2;
     if(q.fall||q.eat)continue;
-    if(hit(q.x,-1000,PW,q.gy-GAP/2+1000)||hit(q.x,bt,PW,GY-bt)){
+    if(hit(q.x,-1000,PW,q.gy-qg/2+1000)||hit(q.x,bt,PW,GY-bt)){
       if(abKind()==="collapse"&&abReady){triggerCollapse();return;}
       die();return;
     }
@@ -867,7 +867,7 @@ function drawBat(cx,cy,s,ph){
   x.restore();
 }
 function pipe(p){
-  var tH=p.gy-GAP/2,bY=p.gy+GAP/2,cap=22,e=4;
+  var pg=p.gp||GAP,tH=p.gy-pg/2,bY=p.gy+pg/2,cap=22,e=4;
   if(p.eat){
     var ea=p.eat,pa=ea>0.9?0:Math.max(0,1-ea/0.9),B3=biome(S.biome);
     if(pa>0){var rs2=[[p.x,-4,PW,tH+4],[p.x-e,tH-cap,PW+2*e,cap],[p.x,bY,PW,GY-bY],[p.x-e,bY,PW+2*e,cap]];
@@ -1474,7 +1474,7 @@ function aiBotTick(dt,sp){
   if(!dead)for(var k=0;k<pipes.length&&!dead;k++){
     var p=pipes[k];if(p.fall||p.eat)continue;
     var cx=bx,cy=b.by;
-    if(cx+R>p.x+2&&cx-R<p.x+PW-2&&(cy-R<p.gy-GAP/2||cy+R>p.gy+GAP/2))dead=true;
+    if(cx+R>p.x+2&&cx-R<p.x+PW-2&&(cy-R<p.gy-(p.gp||GAP)/2||cy+R>p.gy+(p.gp||GAP)/2))dead=true;
   }
   for(var m=0;m<pipes.length;m++){var pm=pipes[m];if(!pm.bs&&pm.x+PW<bx-R){pm.bs=true;b.score++;}}
   v.oppScore=b.score;
@@ -1842,7 +1842,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.33",verShown="";
+var GAME_VERSION="1.0.34",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
@@ -1903,7 +1903,7 @@ function renderInv(){
   DROPS.forEach(function(d){var n=S.inv[d.id]||0;if(n<1)return;any=true;
     var pc=document.createElement("canvas");pc.width=64;pc.height=64;var c=pc.getContext("2d");c.fillStyle=d.color||"#ccc";c.beginPath();c.arc(32,32,18,0,6.2832);c.fill();
     iRow(box,pc,d.name+" ×"+n,"Sell it in Store > Market","","");});
-  if(!any){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="No drops yet. Drops from random completions are coming soon.";box.appendChild(e2);}
+  if(!any){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="No drops yet. Past 50 points, accessories can drop while you fly.";box.appendChild(e2);}
 }
 function openInv(){if(phase==="play")return;renderInv();iModal.hidden=false;}
 function closeInv(){iModal.hidden=true;if(document.activeElement)document.activeElement.blur();}
@@ -1927,6 +1927,16 @@ var stTab="skins";
 /* MARKET: drops from random completions. DROPS is empty until the drop list is decided.
    To add one: DROPS.push({id:"gem",name:"Gem",sell:25,color:"#4cc9f0"}); then call giveDrop("gem") from the reward code. */
 var DROPS=[];
+ACC.forEach(function(a){DROPS.push({id:"acc_"+a.id,name:a.name,sell:Math.max(1,Math.round(a.cost/2)),color:"#ffd23f",acc:a.id,slot:a.slot});});
+var DROPRATE=0.03;
+function accDrop(){
+  if(Math.random()>=DROPRATE)return;
+  var tot=0,ws=ACC.map(function(a){var w=300/a.cost;tot+=w;return w;}),r=Math.random()*tot,pick=ACC[0];
+  for(var i=0;i<ACC.length;i++){r-=ws[i];if(r<=0){pick=ACC[i];break;}}
+  giveDrop("acc_"+pick.id);
+  pops.push({x:W/2,y:150,txt:"Dropped: "+pick.name+"!",life:2.2,c:"#ffd23f"});
+  try{SND.coin();}catch(e){}
+}
 if(!S.inv||typeof S.inv!=="object")S.inv={};
 function dropDef(id){for(var i=0;i<DROPS.length;i++)if(DROPS[i].id===id)return DROPS[i];return null;}
 function giveDrop(id,n){if(!dropDef(id))return;S.inv[id]=(S.inv[id]||0)+(n||1);save();}
@@ -1936,16 +1946,17 @@ function renderMarket(box){
     var n=S.inv[d.id]||0;if(n<1)return;any=true;
     var row=document.createElement("div");row.className="item";
     var pc=document.createElement("canvas");pc.width=64;pc.height=64;var c=pc.getContext("2d");
-    c.fillStyle=d.color||"#ccc";c.beginPath();c.arc(32,32,18,0,6.2832);c.fill();
-    var nm=document.createElement("div");nm.className="nm";nm.textContent=d.name+" \u00d7"+n;
-    var sm=document.createElement("small");sm.textContent="Sells for "+d.sell+" coins each";nm.appendChild(sm);
+    if(d.acc){var oa={};oa[d.slot]=d.acc;drawBird(c,30,38,16,0,SK[0],oa);}else{c.fillStyle=d.color||"#ccc";c.beginPath();c.arc(32,32,18,0,6.2832);c.fill();}
+    var nm=document.createElement("div");nm.className="nm";nm.textContent=d.name+(d.acc?" (accessory)":"")+" \u00d7"+n;
+    var sm=document.createElement("small");sm.textContent="Sells for "+d.sell+" coins each"+(d.acc?(S.ownedA.indexOf(d.acc)>-1?" \u00b7 already owned":" \u00b7 or keep it to wear"):"");nm.appendChild(sm);
     var b=document.createElement("button");b.setAttribute("data-sell",d.id);b.textContent="Sell "+d.sell;
     var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";bx.appendChild(b);
+    if(d.acc&&S.ownedA.indexOf(d.acc)<0){var kb=document.createElement("button");kb.setAttribute("data-keep",d.id);kb.textContent="Keep";bx.appendChild(kb);}
     if(n>1){var a=document.createElement("button");a.setAttribute("data-sellall",d.id);a.textContent="Sell all "+n*d.sell;bx.appendChild(a);}
     row.appendChild(pc);row.appendChild(nm);row.appendChild(bx);
     box.appendChild(row);
   });
-  if(!any){var p=document.createElement("p");p.className="lbempty";p.textContent="No drops yet. Drops from random completions are coming soon, and you will be able to sell them here for coins.";box.appendChild(p);}
+  if(!any){var p=document.createElement("p");p.className="lbempty";p.textContent="No drops yet. Past 50 points, accessories can drop while you fly. Sell them here for coins or keep them to wear.";box.appendChild(p);}
 }
 function renderAcc(box){
   var last="";
@@ -2004,6 +2015,8 @@ $("items").addEventListener("click",function(e){
     save();hud();renderStore();return;
   }
   if(stTab==="market"){
+    var kid=b.getAttribute("data-keep");
+    if(kid){var kd=dropDef(kid);if(kd&&(S.inv[kid]||0)>0&&S.ownedA.indexOf(kd.acc)<0){S.inv[kid]--;S.ownedA.push(kd.acc);save();$("msg").textContent=kd.name+" added to your accessories.";renderStore();}return;}
     var sid=b.getAttribute("data-sell")||b.getAttribute("data-sellall"),d=dropDef(sid),have=S.inv[sid]||0;
     if(!d||have<1)return;
     var q=b.getAttribute("data-sellall")?have:1;
