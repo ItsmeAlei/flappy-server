@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.72, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.73, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -359,7 +359,8 @@ var BIOMES=[
  {id:"desert",name:"Desert",cost:150,sky:["#f4b866","#fbe3b0"],skyN:["#1a1030","#523060"],ground:"#e6c27a",top:"#d9a85a",tuft:"#c48f3f",pipe:"#c9a272",pipeE:"#8b6a3c",hill:["#ebb870","#dfa55c"],hillN:["#3a2540","#2d1d34"],cloud:["#fff7e6","#ecd2a6"],sun:"#fff0a8"},
  {id:"snow",name:"Snow",cost:300,sky:["#a9c9e8","#e8f2fb"],skyN:["#0c1626","#2a3d5c"],ground:"#f4f8fc",top:"#ffffff",tuft:"#cfe0ef",pipe:"#8fd0e8",pipeE:"#3d7fa3",hill:["#dbe8f4","#c4d8ea"],hillN:["#2b3d5a","#22324c"],cloud:["#ffffff","#d0dcea"]},
  {id:"lava",name:"Lava",cost:500,sky:["#3a1214","#b3441f"],skyN:["#1a0708","#5a1d12"],ground:"#3b2b2b",top:"#ff6a2a",tuft:"#c4421a",pipe:"#5a4a52",pipeE:"#241a1e",hill:["#52272a","#3e1c1e"],hillN:["#2a1010","#200b0b"],cloud:["#7a6a72","#4a3e44"]},
- {id:"jungle",name:"Jungle",cost:800,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]}
+ {id:"jungle",name:"Jungle",cost:800,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]},
+ {id:"nuclear",name:"Nuclear",cost:1300,sky:["#46561a","#c9e24c"],skyN:["#0b1304","#27390d"],ground:"#3a3f2a",top:"#9bff2e",tuft:"#62b81a",pipe:"#8c9c3c",pipeE:"#2f3a12",hill:["#6f8a2e","#566e22"],hillN:["#1a2608","#121c06"],cloud:["#bccb72","#8da24a"],sun:"#e8ff7a"}
 ];
 function biome(id){if(vs&&vs.bid)id=vs.bid;for(var i=0;i<BIOMES.length;i++)if(BIOMES[i].id===id)return BIOMES[i];return BIOMES[0];}
 function hills(B){
@@ -377,6 +378,7 @@ function drawBiomePreview(c,b){
   c.fillStyle=b.ground;c.fillRect(0,50,64,14);c.fillStyle=b.top;c.fillRect(0,50,64,5);
   c.fillStyle=b.pipe;c.strokeStyle=b.pipeE;c.lineWidth=2;c.fillRect(44,0,12,26);c.strokeRect(44,0,12,26);
   if(b.id==="lava"){c.strokeStyle="#ff8a3a";c.lineWidth=1.5;c.beginPath();c.moveTo(50,2);c.lineTo(47,10);c.lineTo(52,16);c.lineTo(49,24);c.stroke();}
+  if(b.id==="nuclear"){c.fillStyle="#b6ff3a";c.shadowColor="#9bff2e";c.shadowBlur=6;c.beginPath();c.arc(20,22,5,0,6.28);c.arc(32,14,3,0,6.28);c.fill();c.shadowBlur=0;}
   if(b.id==="jungle"){c.strokeStyle="rgba(235,248,255,.8)";c.lineWidth=1;c.beginPath();for(var k=0;k<7;k++){c.moveTo(6+k*9,4+(k%3)*8);c.lineTo(4+k*9,12+(k%3)*8);}c.stroke();}
 }
 function skin(id){for(var i=0;i<SK.length;i++)if(SK[i].id===id)return SK[i];return SK[0];}
@@ -405,11 +407,11 @@ var DEBUFFS={
 };
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
 var dbCur2=null,dbT2=0,dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
-var BNARROW={meadow:5,desert:10,snow:13,lava:16,jungle:19};
+var BNARROW={meadow:5,desert:10,snow:13,lava:16,jungle:19,nuclear:29};
 function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
-var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
-var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins."};
+var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125,nuclear:150},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5,nuclear:1.65},BSCALE={1:0.6,2:1,3:1.5};
+var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins.",nuclear:"Hardest biome, 10% harder than Jungle. Hazard: Fallout (major, from 40 points). 1.5x coins."};
 function cadd(n){n=Math.trunc(n)||0;S.coins=Math.max(0,S.coins+n);S.cp=(S.cp||0)+n;}
 function coinAdopt(c){if(typeof c!=="number"||!isFinite(c))return;S.srv=c;S.coins=Math.max(0,c+(S.cp||0));}
 function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;cadd(w);runCoins+=w;}
@@ -420,6 +422,7 @@ function biomeDeb(tier){
   if(b==="desert"){d.n="Sand Storm";d.w=0.6*k;d.fog=0.35*k;d.s=1+0.05*k;d.fogC="222,190,130";}
   else if(b==="snow"){d.n="Snow Storm";d.fog=0.4*k;d.f=1-0.06*k;d.g=1+0.05*k;d.w=0.3*k;d.fogC="236,244,252";}
   else if(b==="lava"){d.n="Ash Storm";d.g=1+0.08*k;d.w=0.5*k;d.fog=0.3*k;d.s=1+0.04*k;d.fogC="70,40,38";}
+  else if(b==="nuclear"){d.n="Fallout";d.w=0.9*k;d.fog=0.4*k;d.s=1+0.08*k;d.g=1+0.07*k;d.fogC="170,220,60";}
   else{d.n="Monsoon";d.w=1.0*k;d.fog=0.3*k;d.s=1+0.07*k;d.g=1+0.06*k;d.fogC="150,170,160";}
   return d;
 }
@@ -431,6 +434,7 @@ function dbVfx(d){
     if(d.vfx==="desert"){var px=(((r1*W*1.5-tt*(260+r2*160))%(W+40))+W+40)%(W+40)-20,py=(r2*GY+Math.sin(tt*2+i)*6+GY)%GY;x.globalAlpha=0.55+0.35*r2;x.fillStyle=r2>0.5?"#c9953f":"#e8c27a";x.fillRect(px,py,6+r2*12,2+r1*1.5);}
     else if(d.vfx==="snow"){var px2=(((r1*W+Math.sin(tt*1.5+i)*30-tt*80)%(W+20))+W+20)%(W+20),py2=(r2*GY+tt*(90+r1*90))%GY;x.globalAlpha=0.85;x.fillStyle="#fff";x.beginPath();x.arc(px2,py2,1.5+r1*2,0,6.28);x.fill();}
     else if(d.vfx==="lava"){var px3=(((r1*W-tt*(60+r2*40))%(W+10))+W+10)%(W+10),py3=GY-((tt*(40+r2*60)+r1*GY)%GY);x.globalAlpha=0.5+0.4*r2;x.fillStyle=r2>0.5?"#ff7a2a":"#3a2a2a";x.beginPath();x.arc(px3,py3,1.5+r2*2.5,0,6.28);x.fill();}
+    else if(d.vfx==="nuclear"){var px5=(((r1*W*1.2-tt*(50+r2*60))%(W+20))+W+20)%(W+20),py5=GY-((tt*(30+r2*50)+r1*GY)%GY);x.globalAlpha=0.55+0.35*r2;x.fillStyle=r2>0.5?"#b6ff3a":"#e8ff9a";x.shadowColor="#9bff2e";x.shadowBlur=6;x.beginPath();x.arc(px5,py5,1.5+r2*2.5,0,6.28);x.fill();x.shadowBlur=0;}
     else{var px4=(((r1*W*1.3-tt*140)%(W+30))+W+30)%(W+30),py4=(r2*GY+tt*(520+r1*200))%GY;x.globalAlpha=0.5;x.strokeStyle="#cfe8ff";x.lineWidth=1.2;x.beginPath();x.moveTo(px4,py4);x.lineTo(px4-5,py4+14);x.stroke();}
   }
   x.restore();
@@ -454,7 +458,7 @@ function dbCheck(){
   if(vs){return;}
   if(dbT>0)return;
   if(score<dbNext)return;
-  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),jg=S.biome==="jungle",mt=jg?Math.max(2,tier):tier,bd=(jg&&score<40)?null:biomeDeb(jg?mt:tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
+  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),jg=S.biome==="jungle"||S.biome==="nuclear",mt=jg?Math.max(2,tier):tier,bd=(jg&&score<40)?null:biomeDeb(jg?mt:tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
   dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d*(psKind()==="shell"?0.7:1);dbAnn=2;
   dbCur2=null;dbT2=0;if(tier>=2&&score>=60){var p2=DEBUFFS[2].filter(function(d){return d!==dbCur&&d.n!==dbCur.n;});if(p2.length){dbCur2=p2[Math.floor(Math.random()*p2.length)];dbT2=dbT;}}
   try{SND.debuff();}catch(e){}
@@ -480,7 +484,7 @@ function fmtDate(iso){
 }
 function renderBioRow(){
   var r=$("bioRow");if(!r||phase!=="ready"||vs)return;r.textContent="";
-  var BUL={meadow:"#73c740",desert:"#e0a63c",snow:"#7cc8ea",lava:"#ff6a2a",jungle:"#2fa84a"};
+  var BUL={meadow:"#73c740",desert:"#e0a63c",snow:"#7cc8ea",lava:"#ff6a2a",jungle:"#2fa84a",nuclear:"#9bff2e"};
   BIOMES.forEach(function(b){
     var own=S.ownedB.indexOf(b.id)>-1;if(!own)return;var bt=document.createElement("button");bt.style.boxShadow="inset 0 -4px 0 "+(BUL[b.id]||"#fff");bt.setAttribute("role","tab");bt.setAttribute("aria-selected",S.biome===b.id?"true":"false");
     bt.textContent=b.name;
@@ -1098,6 +1102,17 @@ function drawLavaFx(B){
   }
   x.restore();
 }
+function drawNuclearFx(B){
+  if(B.id!=="nuclear")return;
+  x.save();
+  var pulse=0.5+0.5*Math.sin(t*1.6);
+  var g=x.createRadialGradient(W*0.75,GY-40,10,W*0.75,GY-40,260);g.addColorStop(0,"rgba(190,255,60,"+(0.18+0.12*pulse)+")");g.addColorStop(1,"rgba(190,255,60,0)");x.fillStyle=g;x.fillRect(0,0,W,GY);
+  var i,px,py,u;
+  for(i=0;i<5;i++){px=((i*83-scen*0.7)%(W+80)+W+80)%(W+80)-40;x.fillStyle="rgba(182,255,58,"+(0.45+0.25*Math.sin(t*3+i))+")";x.fillRect(px,GY+20+(i%3)*14,22+(i%2)*14,3);}
+  var c=Math.floor(t/4.5),lt=t-c*4.5;
+  if(lt<1.3){u=lt/1.3;px=60+hz(c*7)*(W-120);x.globalAlpha=0.9*(1-u);x.fillStyle="#d4ff6a";x.beginPath();x.arc(px,GY-10-u*40,12+u*28,0,6.2832);x.fill();x.globalAlpha=0.5*(1-u);x.fillStyle="#9bff2e";x.beginPath();x.arc(px,GY-40-u*60,10+u*34,0,6.2832);x.fill();}
+  x.restore();
+}
 function draw(){
   var B=biome(S.biome);
   var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,dark?B.skyN[0]:B.sky[0]);g.addColorStop(1,dark?B.skyN[1]:B.sky[1]);
@@ -1121,7 +1136,7 @@ function draw(){
   x.fillStyle=B.top;x.fillRect(0,GY,W,12);
   x.fillStyle=B.tuft;
   for(var gx=-off;gx<W;gx+=24)x.fillRect(gx,GY,12,12);
-  drawScenery(B);drawLavaFx(B);
+  drawScenery(B);drawLavaFx(B);drawNuclearFx(B);
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
   if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"&&!(vs.ai&&vs.mineDead)){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
@@ -2076,8 +2091,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.72",verShown="";
+var GAME_VERSION="1.0.73",verShown="";
 var PATCH=[
+["1.0.73",["New Nuclear biome (1300 coins): 10% harder than Jungle, 1.5x coins, Fallout hazard from 40 points, glowing green animations"]],
 ["1.0.72",["Behind the scenes: the aleiapps.com front page now updates itself with every 10th version"]],
 ["1.0.71",["Snowmen and snow piles now come in varying sizes"]],
 ["1.0.70",["Snow biome: snowmen are rarer and random snow piles sit at the bottom of pipes and across the ground"]],
