@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.20, non-official release"><b id="verTxt">Beta version 1.0.20</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.21, non-official release"><b id="verTxt">Beta version 1.0.21</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1360,7 +1360,7 @@ fModal.addEventListener("pointerdown",function(e){if(e.target===fModal)closeFrie
 $("oClose").addEventListener("click",closeOnline);
 oModal.addEventListener("pointerdown",function(e){if(e.target===oModal)closeOnline();});
 function duelPost(path,body){body.id=myId;return fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){var j={};try{j=JSON.parse(t);}catch(e){}return {s:r.status,j:j};});});}
-var DERR={"not enough coins":"Not enough coins.","target offline":"That player just went offline.","already challenging":"You already have a challenge waiting.","busy":"That player is busy right now.","bad wager":"Enter a valid amount.","offline":"You look offline. Try again."};
+var DERR={"not enough coins":"Not enough coins.","target short":"They don\u2019t have enough coins for that bet. Try a smaller amount.","target offline":"That player just went offline.","already challenging":"You already have a challenge waiting.","busy":"That player is busy right now.","bad wager":"Enter a valid amount.","offline":"You look offline. Try again."};
 function openWager(p,mode){
   mode=mode||"coinflip";var vsm=mode==="versus";
   dCur={other:p,mode:mode};dMode="wager";dOpen((vsm?"Versus ":"Coin flip ")+p.name);
@@ -1551,7 +1551,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.20",verShown="";
+var GAME_VERSION="1.0.21",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;

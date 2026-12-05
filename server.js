@@ -231,7 +231,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.20';
+const GAME_VERSION = '1.0.21';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -374,6 +374,7 @@ const server = http.createServer((req, res) => {
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       if (!isOnline(to)) return send(res, 409, { error: 'target offline' });
       if (wager > 0 && lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
+      if (wager > 0 && (!lastSeen[to] || lastSeen[to].coins < wager)) return send(res, 400, { error: 'target short' });
       const live = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'live');
       if (live.some((d) => d.from === b.id || d.to === b.id || d.from === to || d.to === to)) return send(res, 409, { error: 'busy' });
       const open = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'pending');
