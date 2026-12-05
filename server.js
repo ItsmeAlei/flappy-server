@@ -119,7 +119,7 @@ const ONLINE_TTL = 30 * 1000;
 const DUEL_TTL = 60 * 1000;
 const DUEL_KEEP = 24 * 3600 * 1000;
 const MAX_WAGER = 100000;
-const AI_TIERS = { common: { max: 20, win: 30 }, rare: { max: 50, win: 25 }, legendary: { max: 100, win: 20 }, godlike: { max: 500, win: 10 } };
+const AI_TIERS = { common: { max: 20, win: 30 }, rare: { max: 50, win: 15 }, legendary: { max: 100, win: 5 }, godlike: { max: 500, win: 1 } };
 const CHAT_WINDOW = 15 * 60 * 1000;
 function cleanMsg(t) {
   const raw = String(t || '').replace(/[\u0000-\u001f\u007f<>&"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -270,7 +270,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.44';
+const GAME_VERSION = '1.0.45';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
