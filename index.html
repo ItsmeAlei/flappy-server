@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.21, non-official release"><b id="verTxt">Beta version 1.0.21</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.22, non-official release"><b id="verTxt">Beta version 1.0.22</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1231,9 +1231,53 @@ window.addEventListener("pagehide",leaveChat);
 function dClose(){leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;setTimeout(dNext,50);}
 function dBtn(aTxt,bTxt){$("dA").textContent=aTxt;$("dA").disabled=false;$("dB").hidden=!bTxt;if(bTxt){$("dB").textContent=bTxt;$("dB").disabled=false;}}
 function avatarEl(skinId,acc){var cv=document.createElement("canvas");cv.width=60;cv.height=60;drawBird(cv.getContext("2d"),30,36,16,0,skin(skinId),acc);return cv;}
+function aiAvatar(){var cv=document.createElement("canvas");cv.width=60;cv.height=60;var c=cv.getContext("2d");
+  c.fillStyle="#8fa3b8";c.beginPath();if(c.roundRect)c.roundRect(12,18,36,32,7);else c.rect(12,18,36,32);c.fill();
+  c.strokeStyle="#8fa3b8";c.lineWidth=3;c.beginPath();c.moveTo(30,18);c.lineTo(30,9);c.stroke();c.fillStyle="#ff5a5a";c.beginPath();c.arc(30,8,4,0,6.28);c.fill();
+  c.fillStyle="#0c1a26";c.fillRect(18,26,10,9);c.fillRect(32,26,10,9);c.fillStyle="#4de2ff";c.fillRect(20,28,6,5);c.fillRect(34,28,6,5);
+  c.fillStyle="#0c1a26";c.fillRect(21,41,18,3);return cv;}
+function aiRow(box){
+  var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar());
+  var nm=document.createElement("span");nm.className="on";nm.textContent="AI Bot";var sm=document.createElement("small");sm.textContent="Bet up to 20 \u00b7 you win 30% of the time";nm.appendChild(sm);row.appendChild(nm);
+  var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",aiOpen);row.appendChild(b);box.appendChild(row);
+}
+var AIMAX=20;
+function aiOpen(){
+  closeOnline();dCur={ai:true};dMode="aiwager";dOpen("Duel the AI");
+  var b=$("dBody");b.textContent="";
+  var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
+  t.textContent="Coin flip against the AI. Bet 1 to "+AIMAX+" coins. The AI is tough: you only win 30% of the time. Win and you take the bet, lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
+  var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="1";inp.max=String(AIMAX);inp.step="1";inp.value=String(Math.min(10,Math.max(1,S.coins),AIMAX));b.appendChild(inp);
+  var ch=document.createElement("div");ch.className="chips";
+  [5,10,AIMAX].forEach(function(v){var c=document.createElement("button");c.textContent=String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
+  b.appendChild(ch);dBtn("Duel the AI","Cancel");
+}
+function aiOpen2(w){dMode="aiwager";var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";t.textContent="Another round? Pick your bet (1 to "+AIMAX+"). You have "+S.coins+" coins.";b.appendChild(t);var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="1";inp.max=String(AIMAX);inp.value=String(w);b.appendChild(inp);$("dMsg").textContent="";dBtn("Duel the AI","Cancel");}
+function aiRun(w){
+  if(!(w>=1&&w<=AIMAX)){$("dMsg").textContent="Bet between 1 and "+AIMAX+" coins.";return;}
+  if(w>S.coins){$("dMsg").textContent="You only have "+S.coins+" coins.";return;}
+  $("dA").disabled=true;$("dB").disabled=true;
+  duelPost("/api/duel/ai",{wager:w}).then(function(x){
+    if(x.s!==200){$("dMsg").textContent=x.s===400&&x.j.error==="not enough coins"?"Not enough coins.":"Could not reach the AI. Try again.";$("dA").disabled=false;$("dB").disabled=false;return;}
+    dRevealing=true;dMode="aiflip";
+    var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.cssText="margin:6px 0;text-align:center";t.textContent="You vs AI Bot for "+w+" coins";b.appendChild(t);
+    var c=document.createElement("div");c.className="flipcoin spin";c.textContent="$";b.appendChild(c);
+    var res=document.createElement("div");res.className="dres";res.textContent=" ";b.appendChild(res);$("dB").hidden=true;$("dMsg").textContent="";
+    setTimeout(function(){
+      var won=!!x.j.won;
+      if(won)S.coins+=w;else S.coins=Math.max(0,S.coins-w);save();hud();
+      res.className="dres "+(won?"dwin":"dlose");res.textContent=won?"You beat the AI! +"+w+" coins":"The AI wins. -"+w+" coins";
+      if(won)SND.buy();else SND.die();
+      dRevealing=false;dMode="aiover";dCur={ai:true,wager:w};
+      $("dA").disabled=false;$("dA").textContent="Close";
+      $("dB").hidden=false;$("dB").disabled=S.coins<1;$("dB").textContent="Again";
+    },1700);
+  }).catch(function(){$("dMsg").textContent="Can\u2019t reach the server.";$("dA").disabled=false;$("dB").disabled=false;});
+}
 function renderOnline(list,total){
   var box=$("oList");box.textContent="";
   $("oSub").textContent=(total||0)+" online now.";
+  aiRow(box);
   if(!list.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No other players online right now. Share the link and challenge a friend.";box.appendChild(e);return;}
   list.forEach(function(p){
     var row=document.createElement("div");row.className="orow";
@@ -1378,6 +1422,8 @@ function showWaiting(p,wager,mode){
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";$("dBody").appendChild(c);dBtn("Cancel challenge","");
 }
 $("dA").addEventListener("click",function(){
+  if(dMode==="aiwager"){aiRun(Math.floor(Number($("wagerIn").value)));return;}
+  if(dMode==="aiover"){dClose();return;}
   if(dMode==="wager"){
     var w=Math.floor(Number($("wagerIn").value));
     var vsm=dCur.mode==="versus";
@@ -1400,6 +1446,7 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
+  if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIMAX);if(w0<1){dClose();return;}aiOpen2(w0);return;}
   if(dMode==="rematch"){
     var o=dCur.other,w=dCur.wager;
     var rmode=dCur.mode||"coinflip";
@@ -1551,7 +1598,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.21",verShown="";
+var GAME_VERSION="1.0.22",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
