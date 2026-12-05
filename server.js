@@ -468,6 +468,108 @@ async function simCandles(pair, period, interval) {
   return { source: 'twelvedata', pair, period, interval: iv, start, candles, intervals: cfg.intervals };
 }
 
+// ---- Futures for Lucid Trading accounts (ES, NQ, CL, GC; micros use the same prices) ----
+// Twelve Data's Basic plan has no futures or commodities, so prices come from Yahoo Finance's public chart data
+// (continuous front-month contracts ES=F, NQ=F, CL=F, GC=F, delayed). If Yahoo is unreachable, US ETFs on
+// Twelve Data (SPY, QQQ, USO, GLD) are scaled to an approximate futures price and labelled as such.
+const FUT_ROOTS = {
+  ES: { y: 'ES=F', etf: 'SPY', ratio: 10.05 },
+  NQ: { y: 'NQ=F', etf: 'QQQ', ratio: 41.2 },
+  CL: { y: 'CL=F', etf: 'USO', ratio: 0.87 },
+  GC: { y: 'GC=F', etf: 'GLD', ratio: 10.9 },
+};
+const Y_IV = { '1min': ['1m', '7d'], '5min': ['5m', '60d'], '15min': ['15m', '60d'], '1h': ['60m', '730d'], '4h': ['60m', '730d'], '1day': ['1d', '10y'], '1week': ['1wk', '10y'] };
+const yLast = { ok: 0, err: 0 };
+function yGet(sym, interval, range) {
+  return new Promise((resolve, reject) => {
+    const u = (process.env.YAHOO_BASE || 'https://query1.finance.yahoo.com') + '/v8/finance/chart/' + encodeURIComponent(sym) + '?interval=' + interval + '&range=' + range + '&includePrePost=false';
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; trading-page/1.0)', Accept: 'application/json' } }, (r) => {
+      const chunks = []; let size = 0;
+      r.on('data', (c) => { size += c.length; if (size > 8e6) req.destroy(); else chunks.push(c); });
+      r.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+        const res0 = j && j.chart && j.chart.result && j.chart.result[0];
+        if (r.statusCode !== 200 || !res0 || !Array.isArray(res0.timestamp)) { yLast.err = Date.now(); return reject(new Error('upstream')); }
+        yLast.ok = Date.now(); resolve(res0);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+function yCandles(r, interval) {
+  const q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {}, off = Number((r.meta || {}).gmtoffset) || 0, out = [];
+  r.timestamp.forEach((t, i) => {
+    const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
+    if (!(o > 0 && h > 0 && l > 0 && c > 0)) return;
+    // daily and weekly bars are keyed by the exchange's trading date
+    if (interval === '1day' || interval === '1week') t = Math.floor(Date.parse(new Date((t + off) * 1000).toISOString().slice(0, 10) + 'T00:00:00Z') / 1000);
+    if (out.length && out[out.length - 1].t === t) out[out.length - 1] = { t, o, h, l, c }; else out.push({ t, o, h, l, c });
+  });
+  return out;
+}
+function to4h(c1h) {
+  const out = [];
+  c1h.forEach((k) => { const t = Math.floor(k.t / 14400) * 14400, last = out[out.length - 1];
+    if (last && last.t === t) { last.h = Math.max(last.h, k.h); last.l = Math.min(last.l, k.l); last.c = k.c; } else out.push({ t, o: k.o, h: k.h, l: k.l, c: k.c }); });
+  return out;
+}
+const futInflight = {};
+function getFutSeries(root, interval) {
+  const key = 'F:' + root + ':' + interval, now = Date.now(), have = fxStore.series[key];
+  if (have && have.length && now - (fxStore.at[key] || 0) < SERIES_TTL[interval]) { fxStat('hits'); return Promise.resolve({ candles: have, source: fxStore.price['F:src:' + key] || 'yahoo' }); }
+  if (futInflight[key]) return futInflight[key];
+  futInflight[key] = (async () => {
+    const f = FUT_ROOTS[root], yi = Y_IV[interval];
+    let fresh = null, source = 'yahoo';
+    try {
+      const r = await yGet(f.y, yi[0], yi[1]);
+      fresh = yCandles(r, interval);
+      if (interval === '4h') fresh = to4h(fresh);
+      const mp = Number((r.meta || {}).regularMarketPrice);
+      if (mp > 0) fxStore.price['F:' + root] = { v: mp, at: (Number(r.meta.regularMarketTime) * 1000) || now };
+    } catch (e) {
+      // fallback: ETF on Twelve Data, scaled by the ETF/futures ratio (approximate)
+      try {
+        if (have && have.length && fxStore.price['F:src:' + key] !== 'etf') throw e; // keep real futures history rather than mixing in ETF data
+        const j = await tdGet('time_series', { symbol: f.etf, interval, outputsize: String(SERIES_MAX[interval]), order: 'asc', timezone: 'UTC' });
+        fresh = tdCandles(j.values).map((k) => ({ t: k.t, o: k.o * f.ratio, h: k.h * f.ratio, l: k.l * f.ratio, c: k.c * f.ratio }));
+        source = 'etf';
+      } catch (e2) {
+        if (have && have.length) { fxStat('stale'); fxStore.at[key] = now; return { candles: have, source: fxStore.price['F:src:' + key] || 'yahoo' }; }
+        throw e2.message === 'no key' || e2.message === 'budget' ? e : e2;
+      }
+    }
+    let merged = fresh;
+    if (source === 'yahoo' && have && have.length && fxStore.price['F:src:' + key] !== 'etf' && fresh.length) { const cut = fresh[0].t; merged = have.filter((k) => k.t < cut).concat(fresh); }
+    merged = merged.slice(-Math.max(SERIES_MAX[interval], interval === '1day' ? 2600 : 0));
+    if (merged.length < 20) { if (have && have.length) return { candles: have, source: 'yahoo' }; throw new Error('upstream'); }
+    fxStore.series[key] = merged; fxStore.at[key] = now; fxStore.price['F:src:' + key] = source; saveFxStore();
+    return { candles: merged, source };
+  })();
+  futInflight[key].then(() => { delete futInflight[key]; }, () => { delete futInflight[key]; });
+  return futInflight[key];
+}
+async function futData(root) {
+  const [wk, dy] = await Promise.all([getFutSeries(root, '1week'), getFutSeries(root, '1day')]);
+  const weeks = wk.candles.map((k) => { const d = new Date(k.t * 1000).toISOString().slice(0, 10); return { k: fxMonday(d), d, c: k.c }; });
+  const days = dy.candles.map((k) => ({ date: new Date(k.t * 1000).toISOString().slice(0, 10), rate: k.c }));
+  let price = days.length ? days[days.length - 1].rate : weeks[weeks.length - 1].c, priceAt = fxStore.at['F:' + root + ':1day'];
+  const p = fxStore.price['F:' + root];
+  if (dy.source === 'yahoo' && p && p.v > 0) { price = p.v; priceAt = p.at; }
+  const pd = new Date(priceAt || Date.now()).toISOString().slice(0, 10), last = weeks[weeks.length - 1];
+  if (last && last.k === fxMonday(pd)) weeks[weeks.length - 1] = { k: last.k, d: pd, c: price };
+  else if (last && last.k < fxMonday(pd)) weeks.push({ k: fxMonday(pd), d: pd, c: price });
+  return { source: dy.source, sym: root, weeks, days, price, priceAt };
+}
+async function futSimCandles(root, period, interval) {
+  const cfg = SIM_PERIODS[period], iv = interval || cfg.interval;
+  const s = await getFutSeries(root, iv), candles = s.candles, from = Math.floor(Date.now() / 1000) - cfg.days * 86400;
+  let start = candles.findIndex((k) => k.t >= from);
+  if (start < 0) start = Math.max(1, candles.length - 50); else if (start < 1) start = 1;
+  return { source: s.source === 'etf' ? 'etf' : 'yahoo', sym: root, period, interval: iv, start, candles, intervals: cfg.intervals };
+}
+
 // Google sign-in and per-user trade history for trading.aleiapps.com.
 // GOOGLE_CLIENT_ID comes from the environment. Trades live in trades.json next to this file (git-ignored, like scores.json).
 const TRADES_DB = process.env.TRADING_DATA_FILE || path.join(DIR, 'trades.json');
@@ -1191,6 +1293,15 @@ const server = http.createServer((req, res) => {
       if (FX_PAIRS.indexOf(pair) < 0 || !SIM_PERIODS[period] || (iv && SIM_PERIODS[period].intervals.indexOf(iv) < 0)) return send(res, 400, { error: 'bad pair, period or timeframe' });
       return simCandles(pair, period, iv).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
     }
+    if (req.method === 'GET' && (url.pathname === '/api/fut' || url.pathname === '/api/fut/candles')) {
+      const root = String(url.searchParams.get('sym') || '').toUpperCase();
+      if (!FUT_ROOTS[root]) return send(res, 400, { error: 'bad symbol' });
+      const fail = () => send(res, 503, { error: 'unavailable' });
+      if (url.pathname === '/api/fut') return futData(root).then((d) => send(res, 200, d), fail);
+      const period = String(url.searchParams.get('period') || ''), iv = String(url.searchParams.get('interval') || '');
+      if (!SIM_PERIODS[period] || (iv && SIM_PERIODS[period].intervals.indexOf(iv) < 0)) return send(res, 400, { error: 'bad period or timeframe' });
+      return futSimCandles(root, period, iv).then((d) => send(res, 200, d), fail);
+    }
     if (req.method === 'GET' && url.pathname === '/api/fx/status') {
       const iso = (t) => (t ? new Date(t).toISOString() : null);
       const now = Date.now();
@@ -1207,7 +1318,8 @@ const server = http.createServer((req, res) => {
           storedSeries: Object.keys(fxStore.series).length,
           storedCandles: Object.keys(fxStore.series).reduce((a, k) => a + fxStore.series[k].length, 0),
         },
-        cachedPairs: Array.from(new Set(Object.keys(fxStore.series).map((k) => k.split(':')[0]))),
+        cachedPairs: Array.from(new Set(Object.keys(fxStore.series).filter((k) => k.indexOf('F:') !== 0).map((k) => k.split(':')[0]))),
+        futures: { lastYahooSuccess: iso(yLast.ok), lastYahooError: iso(yLast.err) },
       });
     }
     if (req.method === 'GET' && url.pathname === '/api/fx') {
