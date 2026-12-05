@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.38, non-official release"><b id="verTxt">Beta version 1.0.38</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.40, non-official release"><b id="verTxt">Beta version 1.0.40</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -323,7 +323,7 @@ var SK=[
  {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:500,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
  {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:500,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
  {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:500,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
- {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:2000,kind:"god",rarity:"godlike",abTxt:"The first Godlike bird. A calm, bearded cat wrapped in divine light."}
+ {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:2000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."}
 ];
 var S={dDone:[],country:"",countryAt:0,acc:{head:"",face:"",neck:""},ownedA:[],best:0,bestDate:"",coins:0,owned:["classic"],skin:"classic",ownedB:["meadow"],biome:"meadow",sound:true,theme:""};
 try{var r=JSON.parse(localStorage.getItem("flappy-v1")||"null");if(r&&typeof r==="object")S=Object.assign(S,r);}catch(e){}
@@ -366,11 +366,11 @@ var phase="ready",by=GY*0.45,vy=0,pipes=[],score=0,off=0,t=0,overT=0,last=0,froz
 var vs=null,vsRng=null,vsStarted={};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;return((t2^t2>>>14)>>>0)/4294967296;};}
 function rnd(){return vs&&vsRng?vsRng():Math.random();}
-var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,BOOST=10,abReady=true,abProg=0,boostT=0,graceT=0;
+var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,BOOST=10,abReady=true,abProg=0,boostT=0,graceT=0,godOn=false;
 function abKind(){return skin(S.skin).ab||"";}
 function need(){return vs?VSNEED:ABNEED;}
 function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||batsLeft>0)return;abProg+=n;if(abProg>=need()){abReady=true;abProg=0;pops.push({x:BX+30,y:by-30,txt:"Ready!",life:1.2,c:"#7dffb0"});}}
-function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
+function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="god"){abReady=false;abProg=0;boostT=BOOST;godOn=true;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
 var DEBUFFS={
  1:[{n:"Heavy Wings",g:1.25,f:1,s:1,w:0,fog:0},{n:"Thin Mist",g:1,f:1,s:1,w:0,fog:0.45},{n:"Tired Flaps",g:1,f:0.88,s:1,w:0,fog:0}],
  2:[{n:"Light Breeze",g:1,f:1,s:1,w:0.9,fog:0},{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:1.15},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0},{n:"Narrow Gap",g:1,f:1,s:1,w:0,fog:0,gap:0.74}],
@@ -433,7 +433,7 @@ var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
 var dist=0;
-function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
+function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;godOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
@@ -527,7 +527,7 @@ function update(dt){
   if(frozen>0){frozen-=dt;vy=0;return;}
   if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+dbGap(dbTier);}}
   if(dbAnn>0)dbAnn-=dt;
-  var sp=SPD*(boostT>0?1.5:1)*dbMul("s");
+  var bm=boostT>0?(godOn?3:1.5):1,sp=SPD*bm*dbMul("s");
   dist+=sp*dt;
   if(graceT>0)graceT-=dt;
   if(colT>0){colT-=dt;if(colT<=0){colT=0;graceT=0.7;}}
@@ -536,7 +536,8 @@ function update(dt){
     var tgt=null;for(var bi=0;bi<pipes.length;bi++){if(!pipes[bi].fall&&!pipes[bi].eat&&pipes[bi].x+PW+R>BX){tgt=pipes[bi].gy;break;}}
     if(tgt===null)tgt=GY*0.45;
     by+=(tgt-by)*Math.min(1,6*dt);vy=0;
-    if(boostT<=0){boostT=0;graceT=0.7;vy=0;}
+    if(godOn)pipes.forEach(function(p){if(!p.fall&&!p.eat&&p.x<W-10)p.fall=0.0001;});
+    if(boostT<=0){boostT=0;godOn=false;graceT=0.7;vy=0;}
   }else{vy+=GRAV*dbMul("g")*dt;var wn=dbMul("w");if(wn)vy+=wn*260*Math.sin((vs?dbWT:t)*2.3)*Math.cos((vs?dbWT:t)*0.7+1)*dt*3;by+=vy*dt;}
   off=(off+sp*dt)%24;
   for(var i=0;i<pipes.length;i++){pipes[i].x-=sp*dt;if(pipes[i].fall)pipes[i].fall+=dt;if(pipes[i].eat)pipes[i].eat+=dt;}
@@ -566,7 +567,7 @@ function update(dt){
     var p=pipes[j];
     if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
   }
-  if(vs&&vs.ai)aiBotTick(dt,sp/(boostT>0?1.5:1));
+  if(vs&&vs.ai)aiBotTick(dt,sp/bm);
   if(by<R){by=R;if(vy<0)vy=0;}
   if(by+R>=GY){by=GY-R;if(boostT>0||graceT>0||colT>0){vy=-FLAP*0.5;}else{die();return;}}
   if(boostT>0||graceT>0||colT>0)return;
@@ -689,9 +690,10 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
   if(sk.kind==="god"){
     var gl=sk.rarity==="godlike";
     if(gl){
-      var pu=0.85+0.15*Math.sin(t*3);
+      var gm=boostT>0&&drawingMain&&godOn,pu=(0.85+0.15*Math.sin(t*3))*(gm?1.35:1);
       var ag=c.createRadialGradient(0,0,r*0.5,0,0,r*2.4);ag.addColorStop(0,"rgba(255,244,190,"+(0.55*pu)+")");ag.addColorStop(1,"rgba(255,244,190,0)");
       c.fillStyle=ag;c.beginPath();c.arc(0,0,r*2.4,0,6.2832);c.fill();
+      if(gm){for(var tl=0;tl<6;tl++){var ty=(tl-2.5)*r*0.32,tlen=r*(2.6+Math.random()*1.6);var lg=c.createLinearGradient(-tlen,0,0,0);lg.addColorStop(0,"rgba(255,244,190,0)");lg.addColorStop(1,"rgba(255,244,190,.85)");c.fillStyle=lg;c.fillRect(-tlen,ty-r*0.05,tlen,r*0.1);}}
       c.save();c.rotate(t*0.5);c.fillStyle="rgba(255,236,150,.35)";
       for(var ri=0;ri<8;ri++){c.rotate(0.7854);c.beginPath();c.moveTo(r*1.2,-r*0.07);c.lineTo(r*2.5,0);c.lineTo(r*1.2,r*0.07);c.fill();}
       c.restore();
@@ -915,6 +917,10 @@ function abUI(){
     if(boostT>0){txt="Boosting "+boostT.toFixed(1)+"s";cls="act";b.disabled=true;}
     else if(abReady){txt="Booster";cls="rdy";b.disabled=false;}
     else{txt="Booster "+abProg+"/"+need();cls="chg";b.disabled=true;}
+  }else if(k==="god"){
+    if(boostT>0){txt="Godmode "+boostT.toFixed(1)+"s";cls="act";b.disabled=true;}
+    else if(abReady){txt="Godmode";cls="rdy";b.disabled=false;}
+    else{txt="Godmode "+abProg+"/"+need();cls="chg";b.disabled=true;}
   }else if(k==="bats"){
     if(batsLeft>0){txt="Bats: "+batsLeft+" left";cls="act";b.disabled=true;}
     else if(abReady){txt="Bats";cls="rdy";b.disabled=false;}
@@ -943,7 +949,7 @@ function draw(){
   x.fillStyle=B.tuft;
   for(var gx=-off;gx<W;gx+=24)x.fillRect(gx,GY,12,12);
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
-  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"&&!(vs.ai&&vs.mineDead)){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.35:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{vs.oppDs=(vs.oppDs===undefined?(vs.oppDist||0):vs.oppDs+((vs.oppDist||0)-vs.oppDs)*0.35);gdx=vs.oppDs-dist;}if(gdx>-60&&gdx<W+60){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
+  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"&&!(vs.ai&&vs.mineDead)){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
@@ -958,7 +964,7 @@ function draw(){
   }
   if(phase!=="ready")label(String(score),56,90);
   if(phase==="play"&&frozen>0)label("Get ready "+Math.ceil(frozen),30,200);
-  if(boostT>0)label("BOOST "+boostT.toFixed(1)+"s",24,150);
+  if(boostT>0)label((godOn?"GODMODE ":"BOOST ")+boostT.toFixed(1)+"s",24,150);
   if(colT>0)label("COLLAPSE "+colT.toFixed(1)+"s",24,150);
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
@@ -1787,14 +1793,14 @@ function pollChat(){
 }
 
 function vsReport(){
-  if(!vs||vs.ai)return;var did=vs.did;S.vsDid=did;S.vsScore=score;save();
+  if(!vs||vs.ai||vs.busy)return;vs.busy=1;var did=vs.did;S.vsDid=did;S.vsScore=score;save();
   fetch("/api/versus/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:did,score:score,dead:vs.mineDead,y:Math.round(by),d:Math.round(dist),bo:boostT>0?1:0,p:pipes.filter(function(q){return q.x>-90&&q.x<W+20;}).map(function(q){return [Math.round(q.x),Math.round(q.gy),q.eat?-(+q.eat).toFixed(2):q.fall?+(+q.fall).toFixed(2):0];})})}).then(function(r){return r.ok?r.json():null;}).then(function(j){
     if(!j||!vs||vs.did!==did)return;
-    vs.oppScore=j.opp.score;vs.oppDead=j.opp.dead;if(j.opp.y)vs.oppY=j.opp.y;if(typeof j.opp.d==="number")vs.oppDist=j.opp.d;
+    vs.oppScore=j.opp.score;vs.oppDead=j.opp.dead;if(j.opp.y)vs.oppY=j.opp.y;if(typeof j.opp.d==="number"){var nw=performance.now();if(vs.oppAt&&j.opp.d>vs.oppDist&&nw>vs.oppAt){var v=(j.opp.d-vs.oppDist)/(nw-vs.oppAt);vs.oppVel=vs.oppVel?vs.oppVel*0.5+v*0.5:v;}vs.oppDist=j.opp.d;vs.oppAt=nw;}
     if(j.status==="done"){vs.finished=true;if(phase==="play"){phase="over";overT=0;overReady=false;hud();}doSync();}
-  }).catch(function(){});
+  }).catch(function(){}).then(function(){if(vs&&vs.did===did)vs.busy=0;});
 }
-setInterval(function(){if(vs&&!vs.finished&&(phase==="play"||phase==="over"))vsReport();},150);
+setInterval(function(){if(vs&&!vs.finished&&(phase==="play"||phase==="over"))vsReport();},70);
 function startVersus(d){
   vsStarted[d.did]=1;
   if(S.vsDid===d.did){duelPost("/api/versus/progress",{did:d.did,score:S.vsScore||0,dead:true});return;}
@@ -1848,7 +1854,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.38",verShown="";
+var GAME_VERSION="1.0.40",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
