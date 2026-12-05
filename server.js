@@ -443,7 +443,7 @@ function cleanTrade(b) {
   return {
     pair, dir, entry, stop: num(b.stop), target: num(b.target), lots: num(b.lots), account: num(b.account),
     setup: String(b.setup || '').slice(0, 80), week: String(b.week || '').slice(0, 10),
-    result: T_RESULTS.indexOf(b.result) > -1 ? b.result : 'open', exit: num(b.exit), note: String(b.note || '').slice(0, 300),
+    result: T_RESULTS.indexOf(b.result) > -1 ? b.result : 'open', exit: num(b.exit), pnl: num(b.pnl), note: String(b.note || '').slice(0, 300),
   };
 }
 async function tradingApi(req, res, url) {
@@ -490,7 +490,9 @@ async function tradingApi(req, res, url) {
   if (req.method === 'POST') {
     return json((b) => {
       if (b.result !== undefined) { if (T_RESULTS.indexOf(b.result) < 0) return send(res, 400, { error: 'bad result' }); t.result = b.result; }
-      if (b.exit !== undefined) t.exit = num(b.exit);
+      if (b.entry !== undefined) { const e = num(b.entry); if (!(e > 0)) return send(res, 400, { error: 'bad entry' }); t.entry = e; }
+      if (b.exit !== undefined) { const x = b.exit === null || b.exit === '' ? null : num(b.exit); if (x !== null && !(x > 0)) return send(res, 400, { error: 'bad exit' }); t.exit = x; }
+      if (b.pnl !== undefined) { const v = b.pnl === null || b.pnl === '' ? null : num(b.pnl); if (v !== null && Math.abs(v) > 1e9) return send(res, 400, { error: 'bad pnl' }); t.pnl = v; }
       if (b.note !== undefined) t.note = String(b.note || '').slice(0, 300);
       t.updated = new Date().toISOString(); saveTrades(); send(res, 200, { trade: t });
     });
