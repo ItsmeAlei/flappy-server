@@ -289,7 +289,39 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.71';
+const GAME_VERSION = '1.0.72';
+// aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
+let sitePatchCache = { m: 0, list: [] };
+function gamePatches() {
+  try {
+    const f = path.join(DIR, 'index.html'), m = fs.statSync(f).mtimeMs;
+    if (sitePatchCache.m === m) return sitePatchCache.list;
+    const t = fs.readFileSync(f, 'utf8'), a = t.indexOf('var PATCH=['), b = t.indexOf('\n];', a);
+    const list = Function('return ' + t.slice(a + 10, b + 2))();
+    sitePatchCache = { m, list };
+    return list;
+  } catch (e) { return sitePatchCache.list; }
+}
+function escH(v) { return String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function renderSite(html) {
+  const list = gamePatches();
+  const num = (v) => parseInt(String(v).split('.').pop(), 10) || 0;
+  const latest = list.reduce((mx, p) => Math.max(mx, num(p[0])), 0);
+  const M = Math.floor(latest / 10) * 10;
+  if (M < 70) return html;
+  html = html.replace(/BETA 1\.0\.\d+/g, 'BETA 1.0.' + M);
+  let rows = '';
+  const block = (lo, hi) => {
+    const notes = [];
+    list.forEach((p) => { const n = num(p[0]); if (n >= lo && n <= hi) (p[1] || []).forEach((x) => notes.push(x)); });
+    if (!notes.length) return;
+    const shown = notes.slice(0, 8).map((x) => String(x).replace(/\.$/, ''));
+    rows += '<li><time>Beta 1.0.' + lo + ' to 1.0.' + hi + '</time><b>' + (hi - lo + 1) + ' updates</b><span>' + escH(shown.join('. ') + (notes.length > 8 ? '. And more.' : '.')) + '</span></li>\n        ';
+  };
+  for (let e = M; e >= 70; e -= 10) block(e - 9, e);
+  block(56, 60);
+  return html.replace('<ol class="log" reversed>', '<ol class="log" reversed>\n        ' + rows);
+}
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -1222,7 +1254,7 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'index.html'), (err, buf) => {
         if (err) return send(res, 500, 'site is missing', 'text/plain');
-        send(res, 200, buf.toString('utf8'), 'text/html; charset=utf-8');
+        send(res, 200, renderSite(buf.toString('utf8')), 'text/html; charset=utf-8');
       });
     }
     return send(res, 404, 'Not found', 'text/plain');
