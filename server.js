@@ -293,7 +293,7 @@ function readBody(req, cb, max) {
 // Free tier: 800 credits/day, 8/minute. We cache per pair and keep our own budget well under both limits.
 const FX_PAIRS = ['EURUSD','GBPUSD','USDJPY','USDCHF','AUDUSD','USDCAD','NZDUSD','EURGBP','EURJPY','EURCHF','EURAUD','EURCAD','EURNZD','GBPJPY','GBPCHF','GBPAUD','GBPCAD','GBPNZD','AUDJPY','AUDCHF','AUDCAD','AUDNZD','CADJPY','CADCHF','CHFJPY','NZDJPY','NZDCHF','NZDCAD'];
 const FX_SERIES_TTL = 6 * 3600 * 1000, FX_PRICE_TTL = 2 * 60 * 1000, FX_PER_MIN = 7, FX_PER_DAY = 750;
-const fxCache = {}, fxCalls = [], fxDay = { d: '', n: 0 };
+const fxCache = {}, fxCalls = [], fxDay = { d: '', n: 0 }, fxLast = { ok: 0, err: 0, why: '' };
 function fxBudget() {
   const now = Date.now(), d = new Date().toISOString().slice(0, 10);
   if (fxDay.d !== d) { fxDay.d = d; fxDay.n = 0; }
@@ -312,8 +312,8 @@ function tdGet(endpoint, params) {
       r.on('data', (c) => { size += c.length; if (size > 2e6) req.destroy(); else chunks.push(c); });
       r.on('end', () => {
         let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
-        if (!j || j.status === 'error' || j.code) return reject(new Error((j && j.message) || 'bad response'));
-        resolve(j);
+        if (!j || j.status === 'error' || j.code) { fxLast.err = Date.now(); fxLast.why = j && j.code === 429 ? 'rate limited' : (j && (j.code === 401 || j.code === 403)) ? 'key rejected' : 'upstream error'; return reject(new Error((j && j.message) || 'bad response')); }
+        fxLast.ok = Date.now(); resolve(j);
       });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
@@ -352,6 +352,18 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
   if (host === 'trading.aleiapps.com') {
+    if (req.method === 'GET' && url.pathname === '/api/fx/status') {
+      const iso = (t) => (t ? new Date(t).toISOString() : null);
+      const now = Date.now();
+      return send(res, 200, {
+        keySet: !!process.env.TWELVEDATA_API_KEY,
+        lastSuccess: iso(fxLast.ok), lastError: iso(fxLast.err), lastErrorReason: fxLast.why || null,
+        callsToday: fxDay.d === new Date().toISOString().slice(0, 10) ? fxDay.n : 0,
+        callsLastMinute: fxCalls.filter((t) => now - t <= 60000).length,
+        limits: { perMinute: FX_PER_MIN, perDay: FX_PER_DAY },
+        cachedPairs: Object.keys(fxCache).filter((k) => fxCache[k].weeks),
+      });
+    }
     if (req.method === 'GET' && url.pathname === '/api/fx') {
       const pair = String(url.searchParams.get('pair') || '').toUpperCase();
       if (FX_PAIRS.indexOf(pair) < 0) return send(res, 400, { error: 'bad pair' });
