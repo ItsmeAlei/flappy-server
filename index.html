@@ -19,6 +19,11 @@ canvas{width:100%;height:100%;display:block}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
 #betaTag{position:absolute;bottom:4px;left:8px;display:flex;flex-direction:row;align-items:baseline;gap:4px;line-height:1.2;font-size:9px;color:#fff;background:rgba(18,28,40,.5);border-radius:6px;padding:2px 6px;pointer-events:auto;cursor:pointer;text-align:left;border:0;font-family:inherit}
+#bioRow{position:absolute;left:8px;right:8px;top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5}
+#game.ready:not(.vs):not(.playing) #bioRow{display:flex}
+#bioRow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(18,28,40,.62);border:2px solid transparent;border-radius:999px;padding:5px 11px;cursor:pointer}
+#bioRow button[aria-selected="true"]{background:#2f7de1;border-color:#fff}
+#bioRow button.lk{opacity:.75}
 #bellBtn{position:absolute;top:70px;right:12px;padding:11px 12px;font-weight:700}
 #bellBtn #bellBadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e63946;color:#fff;font-size:12px;line-height:20px;text-align:center;padding:0 5px}
 #bellBtn #bellBadge[hidden]{display:none}
@@ -197,7 +202,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.61, non-official release"><b id="verTxt">Beta version 1.0.61</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.62, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -208,6 +213,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="big" id="menuBtn" hidden>Back to main menu</button>
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
+  <div id="bioRow" role="tablist" aria-label="Biomes"></div>
   <button class="pill" id="bellBtn" aria-label="Open notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.83V3.5a1.5 1.5 0 0 0-3 0v.67A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="bellBadge" hidden></span></button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
   <button class="pill" id="loginBtn" aria-label="Log in with Google" hidden>Log in</button>
@@ -469,11 +475,23 @@ function fmtDate(iso){
   if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";
   return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 }
+function renderBioRow(){
+  var r=$("bioRow");if(!r||phase!=="ready"||vs)return;r.textContent="";
+  BIOMES.forEach(function(b){
+    var own=S.ownedB.indexOf(b.id)>-1,bt=document.createElement("button");bt.setAttribute("role","tab");bt.setAttribute("aria-selected",S.biome===b.id?"true":"false");
+    bt.textContent=(own?"":"\uD83D\uDD12 ")+b.name;if(!own)bt.className="lk";
+    bt.addEventListener("click",function(e){e.stopPropagation();
+      if(own){S.biome=b.id;save();renderBioRow();}else{stTab="biomes";openStore();}});
+    r.appendChild(bt);
+  });
+}
+$("bioRow").addEventListener("pointerdown",function(e){e.stopPropagation();});
+$("bioRow").addEventListener("touchstart",function(e){e.stopPropagation();},{passive:true});
 function hud(){
   $("coinN").textContent=S.coins;$("bestN").textContent=S.best;$("bestD").textContent=fmtDate(S.bestDate);$("mCoins").textContent=S.coins;
   var playing=phase==="play";
   storeBtn.hidden=playing;coinsBtn.disabled=playing;$("setBtn").hidden=playing;$("game").classList.toggle("playing",playing);
-  $("game").classList.toggle("vs",!!vs);$("reviveBtn").hidden=phase!=="over"||!!vs;$("reviveBtn").disabled=!overReady||S.coins<REVIVE;
+  $("game").classList.toggle("vs",!!vs);$("game").classList.toggle("ready",phase==="ready");renderBioRow();$("reviveBtn").hidden=phase!=="over"||!!vs;$("reviveBtn").disabled=!overReady||S.coins<REVIVE;
   $("menuBtn").hidden=phase!=="over"||!!vs;$("menuBtn").disabled=!overReady;
 }
 function flap(){
@@ -1971,8 +1989,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.61",verShown="";
+var GAME_VERSION="1.0.62",verShown="";
 var PATCH=[
+["1.0.62",["Biome tabs under Tap to flap: switch between the biomes you own, or tap a locked one to open the Store"]],
 ["1.0.61",["You can now change your name and country every 10 minutes"]],
 ["1.0.60",["Coins leaderboard tab shows the richest players","Removed the testing coins button"]],
 ["1.0.59",["New bell icon with notifications: see when your item is listed on the Market and when someone buys it","Do Not Disturb no longer blocks buying your market listings"]],
