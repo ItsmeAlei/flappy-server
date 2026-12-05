@@ -19,6 +19,14 @@ canvas{width:100%;height:100%;display:block}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
 #betaTag{position:absolute;top:70px;right:12px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;font-size:11px;color:#fff;background:rgba(18,28,40,.55);border-radius:10px;padding:4px 10px;pointer-events:auto;cursor:pointer;text-align:right;border:0;font-family:inherit}
+#bellBtn{position:absolute;top:60px;left:168px;padding:11px 12px;font-weight:700}
+#bellBtn #bellBadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e63946;color:#fff;font-size:12px;line-height:20px;text-align:center;padding:0 5px}
+#bellBtn #bellBadge[hidden]{display:none}
+#game.playing #bellBtn,#game.vs #bellBtn{display:none!important}
+#ntModal{position:absolute;inset:0;background:rgba(8,14,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+#ntModal[hidden]{display:none}
+.nt{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line,#d9e3ee);font-size:14px;line-height:1.4}.nt:first-child{border-top:0}
+.nt .d{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:#ccc}.nt.new .d{background:#e63946}.nt small{display:block;opacity:.6;font-size:12px}
 #pnModal{position:absolute;inset:0;background:rgba(8,14,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
 #pnModal[hidden]{display:none}
 #pnBody h3{margin:14px 0 4px;font-size:15px}#pnBody ul{margin:0;padding-left:18px;font-size:13px;line-height:1.45}#pnBody small{opacity:.7}
@@ -187,8 +195,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
+  <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.58, non-official release"><b id="verTxt">Beta version 1.0.58</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.59, non-official release"><b id="verTxt">Beta version 1.0.59</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -199,6 +208,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="big" id="menuBtn" hidden>Back to main menu</button>
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
+  <button class="pill" id="bellBtn" aria-label="Open notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.83V3.5a1.5 1.5 0 0 0-3 0v.67A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="bellBadge" hidden></span></button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
   <button class="pill" id="loginBtn" aria-label="Log in with Google" hidden>Log in</button>
   <div id="chatToasts"></div>
@@ -228,7 +238,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <p class="hint" id="nameHint"></p>
       <div class="row"><span>Glow effects</span><div class="seg"><button id="glOn" aria-pressed="true">On</button><button id="glOff" aria-pressed="false">Off</button></div></div>
       <div class="row"><span>Do not disturb</span><div class="seg"><button id="dndOn" aria-pressed="false">On</button><button id="dndOff" aria-pressed="true">Off</button></div></div>
-      <p class="hint">When on, other players cannot duel you, race you or buy your market listings.</p>
+      <p class="hint">When on, other players cannot duel or race you. Your market listings can still be bought.</p>
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
       <p class="hint" id="cHint">You can only change your country once every 3 days.</p>
@@ -468,7 +478,7 @@ function hud(){
 }
 function flap(){
   if(vs&&phase!=="play")return;
-  if(!modal.hidden||!$("setModal").hidden||!$("lbModal").hidden||!$("nameModal").hidden||!$("costModal").hidden||!$("cModal").hidden||!$("iModal").hidden||!$("oModal").hidden||!$("dModal").hidden||!$("pnModal").hidden||frozen>0)return;
+  if(!modal.hidden||!$("setModal").hidden||!$("lbModal").hidden||!$("nameModal").hidden||!$("costModal").hidden||!$("cModal").hidden||!$("iModal").hidden||!$("oModal").hidden||!$("dModal").hidden||!$("pnModal").hidden||!$("ntModal").hidden||frozen>0)return;
   if(phase==="ready"){phase="play";vy=-FLAP;SND.flap();hud();}
   else if(phase==="play"){vy=-FLAP*dbMul("f");SND.flap();}
   else if(phase==="over"&&overT>0.5){reset();phase="play";vy=0;frozen=1;hud();}
@@ -1964,8 +1974,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.58",verShown="";
+var GAME_VERSION="1.0.59",verShown="";
 var PATCH=[
+["1.0.59",["New bell icon with notifications: see when your item is listed on the Market and when someone buys it","Do Not Disturb no longer blocks buying your market listings"]],
 ["1.0.58",["New rare bird: Horse, with the Gallop skill (1.5 seconds of invulnerability every 12th pipe)","New Godlike bird: Titan, with Titan Form (10 seconds as a giant at double speed, invulnerable, smashing every pipe for bonus coins)"]],
 ["1.0.57",["The game now keeps running when you switch tabs or minimise the browser, so races, duels and the AI keep going"]],
 ["1.0.56",["All legendary birds are now unkillable while their ability is active, including Bats until the swarm finishes"]],
@@ -2009,6 +2020,17 @@ var macks=[];
 function itemName(it){var a=accDef(it.id);return a?a.name:"item";}
 function giveItem(it){if(S.ownedA.indexOf(it.id)<0)S.ownedA.push(it.id);else S.inv["acc_"+it.id]=(S.inv["acc_"+it.id]||0)+1;}
 function mDoneHas(k){return (S.mDone||[]).indexOf(k)>-1;}
+function addNote(txt){if(!S.notes)S.notes=[];S.notes.unshift({t:Date.now(),txt:txt,n:1});if(S.notes.length>60)S.notes.length=60;save();bellSync();}
+function bellSync(){var n=0;(S.notes||[]).forEach(function(q){if(q.n)n++;});var b=$("bellBadge");if(b){b.hidden=!n;b.textContent=n>9?"9+":String(n);}}
+function ago(t){var s=Math.floor((Date.now()-t)/1000);if(s<60)return "just now";if(s<3600)return Math.floor(s/60)+" min ago";if(s<86400)return Math.floor(s/3600)+" h ago";return Math.floor(s/86400)+" d ago";}
+function openNotes(){
+  if(phase==="play")return;var b=$("ntBody");b.textContent="";var list=S.notes||[];
+  if(!list.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No notifications yet. You will see here when your items are listed on the Market or when someone buys them.";b.appendChild(e);}
+  list.forEach(function(q){var r=document.createElement("div");r.className="nt"+(q.n?" new":"");var d=document.createElement("span");d.className="d";var w=document.createElement("div");w.textContent=q.txt;var sm=document.createElement("small");sm.textContent=ago(q.t);w.appendChild(sm);r.appendChild(d);r.appendChild(w);b.appendChild(r);});
+  $("ntModal").hidden=false;list.forEach(function(q){q.n=0;});save();bellSync();
+}
+function closeNotes(){$("ntModal").hidden=true;}
+(function(){var bb=$("bellBtn");bb.addEventListener("click",openNotes);$("ntClose").addEventListener("click",closeNotes);$("ntClear").addEventListener("click",function(){S.notes=[];save();bellSync();openNotes();});$("ntModal").addEventListener("pointerdown",function(e){if(e.target===$("ntModal"))closeNotes();});bellSync();})();
 function mDoneAdd(k){if(!S.mDone)S.mDone=[];S.mDone.push(k);if(S.mDone.length>300)S.mDone.shift();}
 function applyBuy(lid,item,price,tax){
   if(mDoneHas("b"+lid))return false;mDoneAdd("b"+lid);
@@ -2021,6 +2043,7 @@ function handleMarket(mk){
     if(!macks.some(function(m){return m.lid===s.lid&&m.role==="sell";}))macks.push({lid:s.lid,role:"sell"});
     if(mDoneHas("s"+s.lid))return;mDoneAdd("s"+s.lid);
     S.coins+=s.price;save();hud();SND.buy();
+    addNote((s.buyer||"A player")+" bought your "+(s.item?itemName(s.item):"item")+" for "+s.price+" coins.");
     queueDuel({did:"m"+s.lid,status:"sold"},function(){showInfo("Item sold!","Someone bought your listing. You received "+s.price+" coins.");});
   });
   (mk.buys||[]).forEach(function(b){
@@ -2201,7 +2224,7 @@ function mkListGo(){
   if(!mkTake(m.k,m.id)){$("dMsg").textContent="You no longer have that item.";return;}
   save();$("dA").disabled=true;
   duelPost("/api/market/list",{item:{k:m.k,id:m.id},price:price}).then(function(x){
-    if(x.s===200){mkView="mine";stTab="market";dClose();$("msg").textContent="Listed for "+price+" coins.";renderStore();}
+    if(x.s===200){addNote("Your "+itemName({id:m.id})+" is now on the Market for "+price+" coins.");mkView="mine";stTab="market";dClose();$("msg").textContent="Listed for "+price+" coins.";renderStore();}
     else{mkRestore(m.k,m.id);save();$("dMsg").textContent=x.j.error==="too many listings"?"You can only have 10 active listings.":"Could not list it. Try again.";$("dA").disabled=false;}
   },function(){mkRestore(m.k,m.id);save();$("dMsg").textContent="Can\u2019t reach the server.";$("dA").disabled=false;});
 }

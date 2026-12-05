@@ -206,7 +206,7 @@ function syncFor(id) {
   Object.keys(listings).forEach((k) => {
     const l = listings[k];
     if (l.status !== 'sold') return;
-    if (l.seller === id && !l.sellerClaimed) mk.sales.push({ lid: l.lid, price: l.price });
+    if (l.seller === id && !l.sellerClaimed) mk.sales.push({ lid: l.lid, price: l.price, item: l.item, buyer: (players[l.buyer] && players[l.buyer].name) || 'A player' });
     if (l.buyer === id && !l.buyerClaimed) mk.buys.push({ lid: l.lid, item: l.item, price: l.price, tax: taxOf(l.price) });
   });
   return { me, duels: out, market: mk };
@@ -270,7 +270,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.58';
+const GAME_VERSION = '1.0.59';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -783,7 +783,6 @@ const server = http.createServer((req, res) => {
       const l = listings[k];
       if (l.status !== 'active') return;
       if (l.seller === qid) { mine.push({ lid: l.lid, item: l.item, price: l.price, at: l.at }); return; }
-      if (lastSeen[l.seller] && lastSeen[l.seller].dnd) return;
       open.push({ lid: l.lid, item: l.item, price: l.price, tax: taxOf(l.price), at: l.at, seller: (players[l.seller] && players[l.seller].name) || 'Player' });
     });
     open.sort((a, b) => a.price - b.price || b.at - a.at);
@@ -821,7 +820,6 @@ const server = http.createServer((req, res) => {
       if (!l || l.status !== 'active') return send(res, 409, { error: 'gone' });
       if (l.seller === b.id) return send(res, 400, { error: 'own listing' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
-      if (lastSeen[l.seller] && lastSeen[l.seller].dnd) return send(res, 409, { error: 'dnd' });
       if (lastSeen[b.id].coins < l.price + taxOf(l.price)) return send(res, 400, { error: 'not enough coins' });
       l.status = 'sold'; l.buyer = b.id; l.doneAt = Date.now(); persist();
       send(res, 200, { ok: true, price: l.price, tax: taxOf(l.price), item: l.item });
