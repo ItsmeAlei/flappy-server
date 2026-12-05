@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.16, non-official release"><b id="verTxt">Beta version 1.0.16</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.17, non-official release"><b id="verTxt">Beta version 1.0.17</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -363,6 +363,22 @@ var DEBUFFS={
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
 var dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
 function dbMul(k){return dbCur&&dbT>0?(dbCur[k]||(k==="w"||k==="fog"?0:1)):(k==="w"||k==="fog"?0:1);}
+var dbWT=0;
+function dbGen(seed){
+  var rg=mulberry32((seed^0x5bd1e995)>>>0),s=[],at=15,last="";
+  while(at<900){
+    var tier=at>=80?3:at>=40?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==last;}),i=Math.floor(rg()*pool.length),d=pool[i];
+    var idx=DEBUFFS[tier].indexOf(d),len=DBTIER[tier].d;
+    s.push({at:at,end:at+len,tier:tier,idx:idx});last=d.n;at+=len+(tier===1?7:tier===2?5:4);
+  }
+  return s;
+}
+function dbSync(){
+  var el=(Date.now()-vs.startLocal)/1000;dbWT=el;
+  var cur=null;for(var i=0;i<vs.dbSched.length;i++){var e=vs.dbSched[i];if(el>=e.at&&el<e.end){cur=e;break;}if(e.at>el)break;}
+  if(cur){var nd=DEBUFFS[cur.tier][cur.idx];if(dbCur!==nd||dbTier!==cur.tier){dbCur=nd;dbTier=cur.tier;dbAnn=2;try{SND.debuff();}catch(e){}}dbT=cur.end-el;}
+  else{dbT=0;}
+}
 function dbCheck(){
   if(vs){return;}
   if(dbT>0)return;
@@ -468,7 +484,7 @@ function update(dt){
     return;
   }
   if(frozen>0){frozen-=dt;vy=0;return;}
-  if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+DBTIER[dbTier].gap;}}
+  if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+DBTIER[dbTier].gap;}}
   if(dbAnn>0)dbAnn-=dt;
   var sp=SPD*(boostT>0?1.5:1)*dbMul("s");
   if(graceT>0)graceT-=dt;
@@ -479,7 +495,7 @@ function update(dt){
     if(tgt===null)tgt=GY*0.45;
     by+=(tgt-by)*Math.min(1,6*dt);vy=0;
     if(boostT<=0){boostT=0;graceT=0.7;vy=0;}
-  }else{vy+=GRAV*dbMul("g")*dt;var wn=dbMul("w");if(wn)vy+=wn*260*Math.sin(t*2.3)*Math.cos(t*0.7+1)*dt*3;by+=vy*dt;}
+  }else{vy+=GRAV*dbMul("g")*dt;var wn=dbMul("w");if(wn)vy+=wn*260*Math.sin((vs?dbWT:t)*2.3)*Math.cos((vs?dbWT:t)*0.7+1)*dt*3;by+=vy*dt;}
   off=(off+sp*dt)%24;
   for(var i=0;i<pipes.length;i++){pipes[i].x-=sp*dt;if(pipes[i].fall)pipes[i].fall+=dt;if(pipes[i].eat)pipes[i].eat+=dt;}
   pipes=pipes.filter(function(p){return p.x+PW>-10&&!(p.fall>2.1)});
@@ -836,7 +852,7 @@ function draw(){
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
   if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.35:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX-55,vs.oppYs-55);x.restore();}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
-  if(dbT>0&&dbCur&&!vs&&phase==="play"){
+  if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
     if(fg>0){var fgr=x.createLinearGradient(BX+50,0,W,0);fgr.addColorStop(0,"rgba(225,232,240,0)");fgr.addColorStop(0.4,"rgba(225,232,240,"+Math.min(0.95,fg*0.85)+")");fgr.addColorStop(1,"rgba(225,232,240,"+Math.min(0.98,fg*1.05)+")");x.fillStyle=fgr;x.fillRect(BX+50,0,W-BX-50,GY);}
     if(dbCur.dark){var dg=x.createRadialGradient(BX,by,45,BX,by,190);dg.addColorStop(0,"rgba(0,0,0,0)");dg.addColorStop(1,"rgba(4,6,14,0.94)");x.fillStyle=dg;x.fillRect(0,0,W,H);}
@@ -853,7 +869,7 @@ function draw(){
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
   if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed)":""),16,130);}
-  if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
+  if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);label("Debuffs hit you both: starting 15s, harder after 40s and 80s",13,328);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
   if(vs&&phase==="over"){label("You crashed: "+score,34,190);label("Match over",20,236);}
   if(!vs&&phase==="ready"){label("Tap to flap",34,200);label("Space, click or tap",16,238);}
   if(!vs&&phase==="over"){
@@ -1463,7 +1479,7 @@ function startVersus(d){
   leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
   vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false};
-  vsRng=mulberry32(d.seed);hud();
+  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);dbReset();hud();
 }
 function showVersusResult(d){
   vs=null;reset();hud();
@@ -1509,7 +1525,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.16",verShown="";
+var GAME_VERSION="1.0.17",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
