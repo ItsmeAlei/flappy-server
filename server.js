@@ -289,10 +289,36 @@ function readBody(req, cb, max) {
   });
 }
 
+const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
+setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
   if (host === 'trading.aleiapps.com') {
+    if (req.method === 'POST' && url.pathname === '/api/try') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      const now = Date.now();
+      const rec = tradeTries[ip] || (tradeTries[ip] = { fails: 0, until: 0 });
+      if (now - (rec.t || 0) > TRADE_LOCK_MS && rec.until < now) rec.fails = 0;
+      rec.t = now;
+      if (rec.until > now) return send(res, 429, { error: 'locked', wait: Math.ceil((rec.until - now) / 1000) });
+      return readBody(req, (b) => {
+        let data = null;
+        try { data = JSON.parse(fs.readFileSync(path.join(DIR, 'site', 'trading', 'data.json'), 'utf8')); } catch (e) {}
+        if (!data) return send(res, 500, { error: 'missing' });
+        let ok = false;
+        try {
+          const proof = Buffer.from(String((b && b.proof) || ''), 'base64');
+          const got = crypto.createHash('sha256').update(proof).digest();
+          const want = Buffer.from(data.vh, 'hex');
+          ok = proof.length === 32 && got.length === want.length && crypto.timingSafeEqual(got, want);
+        } catch (e) { ok = false; }
+        if (ok) { rec.fails = 0; return send(res, 200, { iv: data.iv, ct: data.ct }); }
+        rec.fails++;
+        if (rec.fails >= TRADE_MAX_FAILS) { rec.fails = 0; rec.until = Date.now() + TRADE_LOCK_MS; return send(res, 429, { error: 'locked', wait: Math.ceil(TRADE_LOCK_MS / 1000) }); }
+        send(res, 401, { error: 'wrong', left: TRADE_MAX_FAILS - rec.fails });
+      });
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
