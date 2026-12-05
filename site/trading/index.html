@@ -37,10 +37,21 @@ async function attempt(pw){
   if(r.status!==200){e.textContent="Wrong password."+(typeof j.left==="number"?" "+j.left+" attempt"+(j.left===1?"":"s")+" left.":"");if(typeof j.left==="number"&&j.left<=0)lock(Date.now()+1800000);b.disabled=false;p.select();return;}
   var key=await crypto.subtle.importKey("raw",bits.slice(0,32),"AES-GCM",false,["decrypt"]);
   var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:d(j.iv)},key,d(j.ct));
+  window.__tk=u(bits.slice(0,32)); // lets the page remember this browser's Google account so the password isn't asked again
   var html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();
+}
+// Signed in with Google on an account that has used the password before? The server hands back the page key.
+async function viaSession(){
+  var r=await fetch("/api/unlock/session",{credentials:"same-origin"});if(r.status!==200)return false;
+  var j=await r.json();
+  var key=await crypto.subtle.importKey("raw",d(j.key),"AES-GCM",false,["decrypt"]);
+  var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:d(j.iv)},key,d(j.ct));
+  var html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();return true;
 }
 f.addEventListener("submit",function(ev){ev.preventDefault();if(!p.value||b.disabled)return;b.disabled=true;e.textContent="Checking...";
   attempt(p.value).catch(function(){e.textContent="Could not check the password. Try again.";b.disabled=false;});});
 if(!window.crypto||!crypto.subtle){e.textContent="This browser can't open the page (needs HTTPS).";}
+else{f.style.visibility="hidden";var shown=false,show=function(){if(!shown){shown=true;f.style.visibility="";p.focus();}};
+  setTimeout(show,4000);viaSession().then(function(ok){if(!ok)show();},show);}
 })();
 </script></body></html>
