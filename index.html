@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.40, non-official release"><b id="verTxt">Beta version 1.0.40</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.41, non-official release"><b id="verTxt">Beta version 1.0.41</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -380,7 +380,7 @@ var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJ
 var dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
 function dbMul(k){return dbCur&&dbT>0?(dbCur[k]||(k==="w"||k==="fog"?0:1)):(k==="w"||k==="fog"?0:1);}
 var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
-var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon. 1.25x coins."};
+var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins."};
 function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;S.coins+=w;runCoins+=w;}
 function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/(BHARD[S.biome]||1)));}
 function biomeDeb(tier){
@@ -423,8 +423,8 @@ function dbCheck(){
   if(vs){return;}
   if(dbT>0)return;
   if(score<dbNext)return;
-  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),bd=biomeDeb(tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
-  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;dbTier=tier;dbT=DBTIER[tier].d;dbAnn=2;
+  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),jg=S.biome==="jungle",mt=jg?Math.max(2,tier):tier,bd=(jg&&score<40)?null:biomeDeb(jg?mt:tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
+  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d;dbAnn=2;
   try{SND.debuff();}catch(e){}
 }
 function dbReset(){dbCur=null;dbT=0;dbTier=0;dbNext=20;dbAnn=0;dbLast="";}
@@ -1854,7 +1854,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.40",verShown="";
+var GAME_VERSION="1.0.41",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
