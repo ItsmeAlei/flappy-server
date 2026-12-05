@@ -35,3 +35,8 @@ Every time you run start.bat it downloads the newest game files first, then
 starts the server. To update the live game: close the server window and run
 start.bat again. scores.json is never uploaded or overwritten.
 If Git is missing or there is no internet, start.bat just runs what you have.
+
+TradeLocker (trading.aleiapps.com "Send to TradeLocker")
+- On the droplet: sudo bash setup-tradelocker.sh   (asks for demo/live, TradeLocker email, password, server, account number, and the Google email allowed to send orders)
+- Details are saved to /etc/flappy/tradelocker.env (root only), never to the repo. "sudo bash setup-tradelocker.sh remove" disconnects.
+- Every order needs a confirm tap on the page; the server re-checks 1% risk, ACG daily/max loss room and duplicates before sending.
