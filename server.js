@@ -816,6 +816,21 @@ async function tradingApi(req, res, url) {
     }
     return send(res, 405, { error: 'method' });
   }
+  if (p === '/api/tips') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    const tu = tradesDb.users[sub];
+    if (req.method === 'GET') return send(res, 200, { state: tu.tips || null });
+    if (req.method === 'POST') {
+      return json((b) => {
+        const st = b && b.state, ids = (a) => Array.isArray(a) && a.length <= 1000 && a.every((x) => Number.isInteger(x) && x >= 0 && x < 1000);
+        const later = st && st.later === undefined ? [] : st && st.later;
+        const laterOk = Array.isArray(later) && later.length <= 200 && later.every((x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && x[0] >= 0 && x[0] < 1000 && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 10);
+        if (!st || !ids(st.learned) || !ids(st.queue) || !laterOk || !(Number.isInteger(st.cycle) && st.cycle >= 0 && st.cycle < 1e6)) return send(res, 400, { error: 'bad state' });
+        tu.tips = { learned: st.learned, queue: st.queue, later, cycle: st.cycle, at: Date.now() }; saveTrades(); send(res, 200, { ok: true });
+      });
+    }
+    return send(res, 405, { error: 'method' });
+  }
   if (p.startsWith('/api/broker/')) return brokerApi(req, res, p, sub);
   if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
   if (!sub) return send(res, 401, { error: 'sign in first' });
@@ -905,7 +920,7 @@ const server = http.createServer((req, res) => {
         send(res, 401, { error: 'wrong', left: TRADE_MAX_FAILS - rec.fails });
       });
     }
-    if (/^\/api\/(auth\/|me$|trades|sim$|unlock\/|broker\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
