@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.64, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.65, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -405,7 +405,7 @@ var DEBUFFS={
 };
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
 var dbCur2=null,dbT2=0,dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
-var BNARROW={meadow:0,desert:5,snow:8,lava:11,jungle:14};
+var BNARROW={meadow:5,desert:10,snow:13,lava:16,jungle:19};
 function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
 var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
@@ -1990,8 +1990,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.64",verShown="";
+var GAME_VERSION="1.0.65",verShown="";
 var PATCH=[
+["1.0.65",["All biomes are now 5% harder: pipe gaps are 5% narrower and pipes spawn 5% more often"]],
 ["1.0.64",["Fixed biome tabs showing on top of the Store, Inventory and other menus"]],
 ["1.0.63",["Coins are now stored on the server and can no longer be edited locally","Every player now appears on the Coins leaderboard"]],
 ["1.0.62",["Biome tabs under Tap to flap: switch between the biomes you own, or tap a locked one to open the Store"]],
