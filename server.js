@@ -570,6 +570,40 @@ async function futSimCandles(root, period, interval) {
   return { source: s.source === 'etf' ? 'etf' : 'yahoo', sym: root, period, interval: iv, start, candles, intervals: cfg.intervals };
 }
 
+// ---- High-impact news for the trading page ----
+// History and replays: a built-in list of events that are scheduled ahead of time (FOMC and ECB decision dates from the
+// central banks' published calendars, US jobs report dates estimated with the BLS rule), so nothing from the future leaks in.
+// Current week: Forex Factory's free weekly calendar feed (all currencies, high impact only), cached for an hour.
+const NEWS_SCHED = '2021-01-21EURE 2021-01-27USDF 2021-02-05USDN 2021-03-05USDN 2021-03-11EURE 2021-03-17USDF 2021-04-02USDN 2021-04-22EURE 2021-04-28USDF 2021-05-07USDN 2021-06-04USDN 2021-06-10EURE 2021-06-16USDF 2021-07-02USDN 2021-07-22EURE 2021-07-28USDF 2021-08-06USDN 2021-09-03USDN 2021-09-09EURE 2021-09-22USDF 2021-10-08USDN 2021-10-28EURE 2021-11-03USDF 2021-11-05USDN 2021-12-03USDN 2021-12-15USDF 2021-12-16EURE 2022-01-07USDN 2022-01-26USDF 2022-02-03EURE 2022-02-04USDN 2022-03-04USDN 2022-03-10EURE 2022-03-16USDF 2022-04-01USDN 2022-04-14EURE 2022-05-04USDF 2022-05-06USDN 2022-06-03USDN 2022-06-09EURE 2022-06-15USDF 2022-07-08USDN 2022-07-21EURE 2022-07-27USDF 2022-08-05USDN 2022-09-02USDN 2022-09-08EURE 2022-09-21USDF 2022-10-07USDN 2022-10-27EURE 2022-11-02USDF 2022-11-04USDN 2022-12-02USDN 2022-12-14USDF 2022-12-15EURE 2023-01-06USDN 2023-02-01USDF 2023-02-02EURE 2023-02-03USDN 2023-03-10USDN 2023-03-16EURE 2023-03-22USDF 2023-04-07USDN 2023-05-03USDF 2023-05-04EURE 2023-05-05USDN 2023-06-02USDN 2023-06-14USDF 2023-06-15EURE 2023-07-07USDN 2023-07-26USDF 2023-07-27EURE 2023-08-04USDN 2023-09-01USDN 2023-09-14EURE 2023-09-20USDF 2023-10-06USDN 2023-10-26EURE 2023-11-01USDF 2023-11-03USDN 2023-12-08USDN 2023-12-13USDF 2023-12-14EURE 2024-01-05USDN 2024-01-25EURE 2024-01-31USDF 2024-02-02USDN 2024-03-07EURE 2024-03-08USDN 2024-03-20USDF 2024-04-05USDN 2024-04-11EURE 2024-05-01USDF 2024-05-03USDN 2024-06-06EURE 2024-06-07USDN 2024-06-12USDF 2024-07-05USDN 2024-07-18EURE 2024-07-31USDF 2024-08-02USDN 2024-09-06USDN 2024-09-12EURE 2024-09-18USDF 2024-10-04USDN 2024-10-17EURE 2024-11-01USDN 2024-11-07USDF 2024-12-06USDN 2024-12-12EURE 2024-12-18USDF 2025-01-03USDN 2025-01-29USDF 2025-01-30EURE 2025-02-07USDN 2025-03-06EURE 2025-03-07USDN 2025-03-19USDF 2025-04-04USDN 2025-04-17EURE 2025-05-02USDN 2025-05-07USDF 2025-06-05EURE 2025-06-06USDN 2025-06-18USDF 2025-07-03USDN 2025-07-24EURE 2025-07-30USDF 2025-08-01USDN 2025-09-05USDN 2025-09-11EURE 2025-09-17USDF 2025-10-03USDN 2025-10-29USDF 2025-10-30EURE 2025-11-07USDN 2025-12-05USDN 2025-12-10USDF 2025-12-18EURE 2026-01-02USDN 2026-01-28USDF 2026-02-05EURE 2026-02-06USDN 2026-03-06USDN 2026-03-18USDF 2026-03-19EURE 2026-04-03USDN 2026-04-29USDF 2026-04-30EURE 2026-05-08USDN 2026-06-05USDN 2026-06-11EURE 2026-06-17USDF 2026-07-03USDN 2026-07-23EURE 2026-07-29USDF 2026-08-07USDN 2026-09-04USDN 2026-09-10EURE 2026-09-16USDF 2026-10-02USDN 2026-10-28USDF 2026-10-29EURE 2026-11-06USDN 2026-12-04USDN 2026-12-09USDF 2026-12-17EURE 2027-01-02USDN 2027-01-27USDF 2027-02-04EURE 2027-02-05USDN 2027-03-05USDN 2027-03-17USDF 2027-03-18EURE 2027-04-02USDN 2027-04-28USDF 2027-04-29EURE 2027-05-07USDN 2027-06-04USDN 2027-06-09USDF 2027-06-10EURE 2027-07-02USDN 2027-07-22EURE 2027-07-28USDF 2027-08-06USDN 2027-09-03USDN 2027-09-09EURE 2027-09-15USDF 2027-10-08USDN 2027-10-27USDF 2027-10-28EURE 2027-11-05USDN 2027-11-17USDF 2027-12-03USDN 2027-12-16EURE 2028-01-07USDN'.split(' ').map((x) => ({ date: x.slice(0, 10), ccy: x.slice(10, 13), title: { F: 'FOMC rate decision', E: 'ECB rate decision', N: 'US jobs report (NFP, date estimated)' }[x[13]], time: null, src: 'scheduled' }));
+let ffCache = { at: 0, events: null };
+function ffWeek() {
+  if (ffCache.events && Date.now() - ffCache.at < 3600000) return Promise.resolve(ffCache.events);
+  return new Promise((resolve) => {
+    const req = https.get(process.env.FF_URL || 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', { timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; trading-page/1.0)' } }, (r) => {
+      const chunks = []; let size = 0;
+      r.on('data', (c) => { size += c.length; if (size > 2e6) req.destroy(); else chunks.push(c); });
+      r.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+        if (r.statusCode !== 200 || !Array.isArray(j)) return resolve(ffCache.events);
+        const ev = j.filter((x) => x && x.impact === 'High' && /^[A-Z]{3}$/.test(x.country || '') && x.date).map((x) => {
+          const t = Date.parse(x.date); return { date: new Date(t).toISOString().slice(0, 10), time: isFinite(t) ? new Date(t).toISOString() : null, ccy: x.country, title: String(x.title || '').slice(0, 80), src: 'forexfactory' };
+        });
+        ffCache = { at: Date.now(), events: ev }; resolve(ev);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', () => resolve(ffCache.events));
+  });
+}
+async function newsBetween(from, to, ccys) {
+  let ff = null; const today = new Date().toISOString().slice(0, 10);
+  if (to >= fxMonday(today) && from <= today) ff = await ffWeek(); // the live feed only covers the current week
+  const ffDays = new Set((ff || []).map((x) => x.date)), out = [];
+  NEWS_SCHED.forEach((x) => { if (x.date >= from && x.date <= to && ccys.indexOf(x.ccy) > -1 && !(ff && ffDays.size && x.date >= fxMonday(today) && x.date < fxMonday(new Date(Date.parse(today) + 7 * 86400000).toISOString()))) out.push(x); });
+  (ff || []).forEach((x) => { if (x.date >= from && x.date <= to && ccys.indexOf(x.ccy) > -1) out.push(x); });
+  return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+}
+
 // Google sign-in and per-user trade history for trading.aleiapps.com.
 // GOOGLE_CLIENT_ID comes from the environment. Trades live in trades.json next to this file (git-ignored, like scores.json).
 const TRADES_DB = process.env.TRADING_DATA_FILE || path.join(DIR, 'trades.json');
@@ -1342,6 +1376,12 @@ const server = http.createServer((req, res) => {
       const pair = String(url.searchParams.get('pair') || '').toUpperCase();
       if (FX_PAIRS.indexOf(pair) < 0) return send(res, 400, { error: 'bad pair' });
       return fxData(pair).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/news') {
+      const from = String(url.searchParams.get('from') || ''), to = String(url.searchParams.get('to') || '');
+      const ccys = String(url.searchParams.get('ccy') || '').toUpperCase().split(',').filter((c) => /^[A-Z]{3}$/.test(c)).slice(0, 4);
+      if (!/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to) || to < from || !ccys.length) return send(res, 400, { error: 'bad request' });
+      return newsBetween(from, to, ccys).then((events) => send(res, 200, { events, liveFeed: !!ffCache.events }), () => send(res, 200, { events: [] }));
     }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
