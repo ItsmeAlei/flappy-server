@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.42, non-official release"><b id="verTxt">Beta version 1.0.42</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.43, non-official release"><b id="verTxt">Beta version 1.0.43</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -314,12 +314,12 @@ var SK=[
  {id:"purple",name:"Purple",body:"#8e44d6",wing:"#c39bf0",cost:50,rarity:"common"},
  {id:"black",name:"Black",body:"#232323",wing:"#5a5a5a",cost:50,rarity:"common"},
  {id:"green",name:"Green",body:"#3fbf4f",wing:"#9be6a0",cost:50,rarity:"common"},
- {id:"cow",name:"Cow",body:"#f6f6f2",wing:"#dcdcd6",cost:100,kind:"cow",rarity:"rare"},
- {id:"chicken",name:"Chicken",body:"#fbf7ef",wing:"#e8dcc6",cost:100,kind:"chicken",rarity:"rare"},
- {id:"cat",name:"Orange cat",body:"#f2a14b",wing:"#f8c98e",cost:100,kind:"cat",rarity:"rare"},
- {id:"turtle",name:"Turtle",body:"#5fae4e",wing:"#8fd17c",cost:100,kind:"turtle",rarity:"rare"},
- {id:"panda",name:"Panda",body:"#f8f8f8",wing:"#222222",cost:100,kind:"panda",rarity:"rare"},
- {id:"shades",name:"Cool cat",body:"#a39587",wing:"#bfb3a6",cost:100,kind:"shades",rarity:"rare"},
+ {id:"cow",name:"Cow",body:"#f6f6f2",wing:"#dcdcd6",cost:100,kind:"cow",rarity:"rare",ps:"luck",abTxt:"Passive: Lucky Moo. Each pipe you pass has a 20% chance to drop 1 bonus coin."},
+ {id:"chicken",name:"Chicken",body:"#fbf7ef",wing:"#e8dcc6",cost:100,kind:"chicken",rarity:"rare",ps:"egg",abTxt:"Passive: Egg Shield. Once per run, the first hit cracks the egg instead and you fly on."},
+ {id:"cat",name:"Orange cat",body:"#f2a14b",wing:"#f8c98e",cost:100,kind:"cat",rarity:"rare",ps:"lives",abTxt:"Passive: Nine Lives. Every fatal hit has a 15% chance to be shrugged off."},
+ {id:"turtle",name:"Turtle",body:"#5fae4e",wing:"#8fd17c",cost:100,kind:"turtle",rarity:"rare",ps:"shell",abTxt:"Passive: Hard Shell. Debuffs wear off 30% faster."},
+ {id:"panda",name:"Panda",body:"#f8f8f8",wing:"#222222",cost:100,kind:"panda",rarity:"rare",ps:"bamboo",abTxt:"Passive: Bamboo Bonus. Each pipe you pass has a 10% chance to drop 3 bonus coins."},
+ {id:"shades",name:"Cool cat",body:"#a39587",wing:"#bfb3a6",cost:100,kind:"shades",rarity:"rare",ps:"cool",abTxt:"Passive: Cool Focus. 25% of pipes spawn with a 12% wider gap."},
  {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:500,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
  {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:500,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
  {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:500,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
@@ -367,6 +367,8 @@ var vs=null,vsRng=null,vsStarted={};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;return((t2^t2>>>14)>>>0)/4294967296;};}
 function rnd(){return vs&&vsRng?vsRng():Math.random();}
 var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,BOOST=10,abReady=true,abProg=0,boostT=0,graceT=0,godOn=false;
+function psKind(){return vs?"":(skin(S.skin).ps||"");}
+var shUsed=false;
 function abKind(){return skin(S.skin).ab||"";}
 function need(){return vs?VSNEED:ABNEED;}
 function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||batsLeft>0)return;abProg+=n;if(abProg>=need()){abReady=true;abProg=0;pops.push({x:BX+30,y:by-30,txt:"Ready!",life:1.2,c:"#7dffb0"});}}
@@ -424,7 +426,7 @@ function dbCheck(){
   if(dbT>0)return;
   if(score<dbNext)return;
   var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),jg=S.biome==="jungle",mt=jg?Math.max(2,tier):tier,bd=(jg&&score<40)?null:biomeDeb(jg?mt:tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
-  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d;dbAnn=2;
+  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d*(psKind()==="shell"?0.7:1);dbAnn=2;
   dbCur2=null;dbT2=0;if(tier>=2&&score>=60){var p2=DEBUFFS[2].filter(function(d){return d!==dbCur&&d.n!==dbCur.n;});if(p2.length){dbCur2=p2[Math.floor(Math.random()*p2.length)];dbT2=dbT;}}
   try{SND.debuff();}catch(e){}
 }
@@ -434,7 +436,7 @@ var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
 var dist=0;
-function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;godOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
+function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];shUsed=false;abReady=true;abProg=0;boostT=0;godOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
@@ -462,6 +464,7 @@ function flap(){
   else if(phase==="over"&&overT>0.5){reset();phase="play";vy=0;frozen=1;hud();}
 }
 function die(){
+  var pk=psKind();if(pk==="egg"&&!shUsed||pk==="lives"&&Math.random()<0.15){if(pk==="egg")shUsed=true;graceT=1;vy=-FLAP*0.6;pops.push({x:BX+30,y:by-30,txt:pk==="egg"?"Egg cracked!":"Nine Lives!",life:1.2,c:"#7dffb0"});try{SND.boost();}catch(e){}return;}
   if(vs){phase="over";overT=0;overReady=false;SND.die();vs.mineDead=true;if(vs.ai){vs.finished=true;hud();setTimeout(function(){aiVsEnd(false);},900);return;}vsReport();hud();return;}
   phase="over";overT=0;overReady=false;SND.die();
   if(score>S.best){S.best=score;S.bestDate=new Date().toISOString();}
@@ -545,7 +548,7 @@ function update(dt){
   pipes=pipes.filter(function(p){return p.x+PW>-10&&!(p.fall>2.1)});
   var l=pipes[pipes.length-1];
   if(!l||W-l.x>=SPACE*dbMul("sp")){
-    var gpn=GAP*dbMul("gap"),lo=gpn/2+50,hi=GY-gpn/2-50;
+    var gpn=GAP*dbMul("gap")*(psKind()==="cool"&&Math.random()<0.25?1.12:1),lo=gpn/2+50,hi=GY-gpn/2-50;
     var ngy=lo+rnd()*(hi-lo);
     if(l&&!vs&&Math.random()<0.6){
       var tr=pickTier(),cy=(l.gy+ngy)/2+(Math.random()-0.5)*110;
@@ -566,7 +569,7 @@ function update(dt){
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bn=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bn){S.coins+=bn;runCoins+=bn;pops.push({x:BX+30,y:by-30,txt:"+"+bn,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
   }
   if(vs&&vs.ai)aiBotTick(dt,sp/bm);
   if(by<R){by=R;if(vy<0)vy=0;}
@@ -1856,7 +1859,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.42",verShown="";
+var GAME_VERSION="1.0.43",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
