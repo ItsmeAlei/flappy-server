@@ -1281,6 +1281,22 @@ async function tradingApi(req, res, url) {
   return send(res, 405, { error: 'method' });
 }
 
+// ---- Who's online on trading.aleiapps.com: anonymous per-tab ids that ping every 30s; counted if seen in the last 70s ----
+const ONLINE_WINDOW = 70000, onlineSeen = new Map(), onlineByIp = new Map();
+function onlineCount() {
+  const now = Date.now();
+  for (const [id, v] of onlineSeen) if (now - v.at > ONLINE_WINDOW) { onlineSeen.delete(id); const n = (onlineByIp.get(v.ip) || 1) - 1; if (n > 0) onlineByIp.set(v.ip, n); else onlineByIp.delete(v.ip); }
+  return onlineSeen.size;
+}
+function onlinePing(id, ip, bye) {
+  const cur = onlineSeen.get(id);
+  if (bye) { if (cur) { onlineSeen.delete(id); const n = (onlineByIp.get(cur.ip) || 1) - 1; if (n > 0) onlineByIp.set(cur.ip, n); else onlineByIp.delete(cur.ip); } return onlineCount(); }
+  onlineCount();
+  if (cur) cur.at = Date.now();
+  else if (onlineSeen.size < 20000 && (onlineByIp.get(ip) || 0) < 20) { onlineSeen.set(id, { at: Date.now(), ip }); onlineByIp.set(ip, (onlineByIp.get(ip) || 0) + 1); }
+  return onlineSeen.size;
+}
+
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
 setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
@@ -1326,6 +1342,14 @@ const server = http.createServer((req, res) => {
       const pair = String(url.searchParams.get('pair') || '').toUpperCase();
       if (FX_PAIRS.indexOf(pair) < 0) return send(res, 400, { error: 'bad pair' });
       return fxData(pair).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/online') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      return readBody(req, (b) => {
+        const id = String((b && b.id) || '');
+        if (!/^[a-z0-9]{16,40}$/.test(id)) return send(res, 400, { error: 'bad request' });
+        send(res, 200, { n: onlinePing(id, ip, !!(b && b.bye)) });
+      }, 256);
     }
     if (req.method === 'POST' && url.pathname === '/api/try') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
