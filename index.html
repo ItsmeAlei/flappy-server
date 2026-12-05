@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.76, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.77, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1988,8 +1988,8 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
-  if(dMode==="aivsover"){aiVsOpen(Math.min(dCur.wager||0,S.coins,AIT[aiTier].max));return;}
-  if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIT[aiTier].max);if(w0<1){dClose();return;}aiOpen2(w0);return;}
+  if(dMode==="aivsover"){var wv=Math.min(dCur.wager||0,S.coins,AIT[aiTier].max);if((dCur.wager||0)>wv){aiVsOpen(wv);return;}aiVsStart(wv);return;}
+  if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIT[aiTier].max);if(w0<1){dClose();return;}if((dCur.wager||10)>w0){aiOpen2(w0);return;}aiRun(w0);return;}
   if(dMode==="rematch"){
     var o=dCur.other,w=dCur.wager;
     var rmode=dCur.mode||"coinflip";
@@ -2140,8 +2140,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.76",verShown="";
+var GAME_VERSION="1.0.77",verShown="";
 var PATCH=[
+["1.0.77",["Pressing Again or Rematch after an AI duel now starts the next one right away with the same bet"]],
 ["1.0.76",["Fixed impossible pipe layouts: when pipes spawn close together the gaps are now wider and never too far apart to reach"]],
 ["1.0.75",["Mummies in the Desert now appear less often"]],
 ["1.0.74",["Nuclear biome: random hazard signs and leaking vats, plus a broken nuclear facility in the background with a glowing green river. Lava seams now scroll with the ground"]],
