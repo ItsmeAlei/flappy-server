@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.52, non-official release"><b id="verTxt">Beta version 1.0.52</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.53, non-official release"><b id="verTxt">Beta version 1.0.53</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -243,6 +243,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
         <button role="tab" data-t="skins" aria-selected="true">Skins</button>
         <button role="tab" data-t="biomes" aria-selected="false">Biomes</button>
         <button role="tab" data-t="market" aria-selected="false">Market</button>
+        <button role="tab" data-t="inv" aria-selected="false">Inventory</button>
       </div>
       <div id="items"></div>
       <p id="msg"></p>
@@ -1914,12 +1915,13 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.52",verShown="";
+var GAME_VERSION="1.0.53",verShown="";
 var PATCH=[
-["1.0.52",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
-["1.0.52",["Fixed the stacked debuff banner running off the screen"]],
-["1.0.52",["Dark mode now shows a moon and twinkling stars in every biome"]],
-["1.0.52",["Tap the version tag to read patch notes"]],
+["1.0.53",["New Inventory tab in the Store: list your drops and accessories on the Market from there","Sellable items now only appear in the Store Inventory tab"]],
+["1.0.53",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
+["1.0.53",["Fixed the stacked debuff banner running off the screen"]],
+["1.0.53",["Dark mode now shows a moon and twinkling stars in every biome"]],
+["1.0.53",["Tap the version tag to read patch notes"]],
 ["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
 ["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
 ["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
@@ -2021,12 +2023,6 @@ function renderInv(){
     var cur=S.biome===it.id;
     iRow(box,pc,it.name,cur?"In use":"Owned",cur?"In use":"Use",function(){S.biome=it.id;save();hud();renderInv();},cur);
   });
-  iHead(box,"Drops");
-  var any=false;
-  DROPS.forEach(function(d){var n=S.inv[d.id]||0;if(n<1)return;any=true;
-    var pc=document.createElement("canvas");pc.width=64;pc.height=64;var c=pc.getContext("2d");if(d.acc){var oa={};oa[d.slot]=d.acc;drawBird(c,30,38,16,0,SK[0],oa);}else{c.fillStyle=d.color||"#ccc";c.beginPath();c.arc(32,32,18,0,6.2832);c.fill();}
-    iRow(box,pc,d.name+" ×"+n,"Sell it in Store > Market","","");});
-  if(!any){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="No drops yet. Past 20 points, accessories can drop while you fly.";box.appendChild(e2);}
 }
 function openInv(){if(phase==="play")return;renderInv();iModal.hidden=false;}
 function closeInv(){iModal.hidden=true;if(document.activeElement)document.activeElement.blur();}
@@ -2065,10 +2061,10 @@ function accDrop(){
 if(!S.inv||typeof S.inv!=="object")S.inv={};
 function dropDef(id){for(var i=0;i<DROPS.length;i++)if(DROPS[i].id===id)return DROPS[i];return null;}
 function giveDrop(id,n){if(!dropDef(id))return;S.inv[id]=(S.inv[id]||0)+(n||1);save();}
-var mkView="shop",mkData=null,mkBusy=false;
+var mkView="players",mkData=null,mkBusy=false;
 function mkTabs(box){
   var bar=document.createElement("div");bar.style.cssText="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap";
-  [["shop","Shop"],["players","Players"],["mine","My listings"]].forEach(function(t){
+  [["players","Players"],["mine","My listings"]].forEach(function(t){
     var bt=document.createElement("button");bt.className="tog";bt.textContent=t[1];bt.setAttribute("data-mk",t[0]);bt.setAttribute("aria-pressed",mkView===t[0]?"true":"false");bar.appendChild(bt);
   });
   box.appendChild(bar);
@@ -2082,11 +2078,10 @@ function mkRow(box,id,title,sub,btns){
 function mkBtn(txt,attr,val,dis){var b=document.createElement("button");b.textContent=txt;b.setAttribute(attr,val);b.disabled=!!dis;return b;}
 function renderMarket(box){
   mkTabs(box);
-  if(mkView==="shop"){renderShop(box);return;}
   var hold=document.createElement("div");box.appendChild(hold);
   hold.innerHTML='<p class="lbempty">Loading...</p>';
   fetch("/api/market?id="+encodeURIComponent(myId)).then(function(r){return r.json();}).then(function(d){
-    mkData=d;if(stTab!=="market"||mkView==="shop"||!hold.isConnected)return;hold.textContent="";
+    mkData=d;if(stTab!=="market"||!hold.isConnected)return;hold.textContent="";
     if(mkView==="players"){
       var tip=document.createElement("p");tip.className="lbempty";tip.style.margin="0 0 8px";tip.textContent="Items other players listed. Buyers pay a 5% tax on top of the price.";hold.appendChild(tip);
       if(!d.listings.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No listings from other players right now.";hold.appendChild(e);}
@@ -2094,7 +2089,7 @@ function renderMarket(box){
         mkRow(hold,l.item.id,itemName(l.item),"by "+l.seller+" \u00b7 "+l.price+" + "+l.tax+" tax = "+total+" coins",[mkBtn("Buy "+total,"data-buy",l.lid,S.coins<total)]);});
     }else{
       var tip2=document.createElement("p");tip2.className="lbempty";tip2.style.margin="0 0 8px";tip2.textContent="Your active listings. Remove one to get the item back.";hold.appendChild(tip2);
-      if(!d.mine.length){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="You have nothing listed. List an item from the Shop tab.";hold.appendChild(e2);}
+      if(!d.mine.length){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="You have nothing listed. List an item from the Inventory tab.";hold.appendChild(e2);}
       d.mine.forEach(function(l){mkRow(hold,l.item.id,itemName(l.item),"Listed for "+l.price+" coins",[mkBtn("Remove","data-unlist",l.lid)]);});
     }
   }).catch(function(){hold.innerHTML='<p class="lbempty">Could not reach the market. Try again.</p>';});
@@ -2116,7 +2111,7 @@ function renderShop(box){
     row.appendChild(pc);row.appendChild(nm);row.appendChild(bx);
     box.appendChild(row);
   });
-  if(!any){var p=document.createElement("p");p.className="lbempty";p.textContent="No drops yet. Past 20 points, accessories can drop while you fly. Extra copies show up here to sell or list.";box.appendChild(p);}
+  if(!any){var p=document.createElement("p");p.className="lbempty";p.textContent="Nothing to list yet. Past 20 points, accessories can drop while you fly. Drops and accessories you own show up here to list on the Market.";box.appendChild(p);}
   var ownedAcc=ACC.filter(function(a){return S.ownedA.indexOf(a.id)>-1;});
   if(ownedAcc.length){
     var hd=document.createElement("div");hd.className="rhead";hd.style.color="#8b97a6";hd.textContent="List an accessory you own";box.appendChild(hd);
@@ -2142,7 +2137,7 @@ function mkListGo(){
   if(!mkTake(m.k,m.id)){$("dMsg").textContent="You no longer have that item.";return;}
   save();$("dA").disabled=true;
   duelPost("/api/market/list",{item:{k:m.k,id:m.id},price:price}).then(function(x){
-    if(x.s===200){mkView="mine";dClose();$("msg").textContent="Listed for "+price+" coins.";renderStore();}
+    if(x.s===200){mkView="mine";stTab="market";dClose();$("msg").textContent="Listed for "+price+" coins.";renderStore();}
     else{mkRestore(m.k,m.id);save();$("dMsg").textContent=x.j.error==="too many listings"?"You can only have 10 active listings.":"Could not list it. Try again.";$("dA").disabled=false;}
   },function(){mkRestore(m.k,m.id);save();$("dMsg").textContent="Can\u2019t reach the server.";$("dA").disabled=false;});
 }
@@ -2167,6 +2162,7 @@ function renderStore(){
   box.innerHTML="";
   Array.prototype.forEach.call($("stTabs").children,function(t){t.setAttribute("aria-selected",t.getAttribute("data-t")===stTab?"true":"false");});
   if(stTab==="market"){renderMarket(box);$("mCoins").textContent=S.coins;return;}
+  if(stTab==="inv"){renderShop(box);$("mCoins").textContent=S.coins;return;}
   if(stTab==="acc"){renderAcc(box);$("mCoins").textContent=S.coins;return;}
   var lastR="";
   list.forEach(function(it){
@@ -2203,7 +2199,7 @@ $("items").addEventListener("click",function(e){
     else{S.acc[it.slot]=it.id;$("msg").textContent="Wearing "+it.name+".";}
     save();hud();renderStore();return;
   }
-  if(stTab==="market"){
+  if(stTab==="market"||stTab==="inv"){
     var mkv=b.getAttribute("data-mk");if(mkv){mkView=mkv;renderStore();return;}
     var lst=b.getAttribute("data-list");if(lst){var pp=lst.split(":");mkOpenList(pp[0],pp[1]);return;}
     var bl=b.getAttribute("data-buy");
