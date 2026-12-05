@@ -599,8 +599,18 @@ async function tlQuoteToUsd(pair, px) {
   if (FX_PAIRS.indexOf(q + 'USD') > -1) return (await tlQuote(q + 'USD')).mid;
   return 1 / (await tlQuote('USD' + q)).mid;
 }
-const T_RULES = { pro10: { daily: 0.05, max: 0.10 }, pro8: { daily: 0.04, max: 0.08 }, pro6: { daily: 0.03, max: 0.06 }, one: { daily: 0.04, max: 0.06 } };
-const T_SIZES = [5000, 10000, 25000, 50000, 100000, 200000], T_RISK = 0.01, LOT = 100000;
+// The5ers forex programs (checked against third-party summaries of the5ers.com plan pages, Sep to Nov 2026).
+// daily: fraction of the account size (null = no daily limit), max: static max loss. Must match PROGRAMS on the page.
+const T_PROGRAMS = {
+  hs: { sizes: [2500, 5000, 10000, 25000, 50000, 100000], daily: (z) => (z >= 50000 ? 0.04 : 0.05), max: (z) => (z >= 50000 ? 0.08 : 0.10) },
+  pg: { sizes: [5000, 10000, 20000, 50000], daily: () => 0.03, max: () => 0.06 },
+  hg: { sizes: [5000, 10000, 20000], daily: () => 0.03, max: () => 0.06 },
+  bc: { sizes: [20000, 100000, 250000], daily: () => null, max: () => 0.05 },
+  bcf: { sizes: [20000, 100000, 250000], daily: () => 0.03, max: () => 0.04 },
+};
+const T_RISK = 0.01, LOT = 100000;
+
+// ---- TradeLocker adapter (kept for accounts on TradeLocker) ----
 async function tlSnapshot(fresh) {
   if (!fresh && tl.status && Date.now() - tl.statusAt < 5000) return tl.status;
   const cfg = await tlConfig(), instr = await tlInstruments();
@@ -619,7 +629,6 @@ async function tlSnapshot(fresh) {
   return tl.status;
 }
 async function tlStopsFor(positions) {
-  // stop and target prices come from the open orders that protect each position
   const cfg = await tlConfig();
   const j = await tlApi('GET', '/trade/accounts/' + tl.account.id + '/orders');
   const cols = tlCols(cfg, 'ordersConfig'), byId = {};
@@ -629,132 +638,389 @@ async function tlStopsFor(positions) {
     p.stop = s ? Number(s.stopPrice || s.price) || null : null; p.target = t ? Number(t.price || t.stopPrice) || null : null;
   });
 }
-const tlRecent = {}; // nonce -> result, and pair -> last send time
-let tlBusy = false;
-function tlAllowed(sub) {
-  const c = tlConf(), u = tradesDb.users[sub];
-  return !!(c.ready && u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
+const TL = {
+  name: 'TradeLocker',
+  conf: tlConf,
+  async snapshot(fresh) { const s = await tlSnapshot(fresh); const positions = s.positions.map((x) => Object.assign({}, x)); await tlStopsFor(positions).catch(() => {}); return { account: s.account, positions }; },
+  quote: tlQuote,
+  quoteToUsd: tlQuoteToUsd,
+  async place(o) {
+    const ins = (await tlInstruments()).byPair[o.pair];
+    if (!ins || !ins.trade) throw new TLError(o.pair + ' is not tradable on this account');
+    const r = await tlApi('POST', '/trade/accounts/' + tl.account.id + '/orders', {
+      tradableInstrumentId: ins.id, routeId: ins.trade, qty: String(o.lots), side: o.side, type: 'market', validity: 'IOC', price: 0,
+      stopLoss: o.stop, stopLossType: 'absolute', takeProfit: o.target, takeProfitType: 'absolute',
+    });
+    const orderId = String(((r.d || {}).orderId) || '');
+    if (!orderId) throw new TLError('The broker did not confirm the order. Check TradeLocker before trying again.');
+    let pos = null;
+    for (let i = 0; i < 4 && !pos; i++) {
+      await new Promise((ok) => setTimeout(ok, i ? 800 : 300));
+      const s2 = await tlSnapshot(true).catch(() => null);
+      pos = s2 && s2.positions.find((x) => x.pair === o.pair && x.side === o.side);
+    }
+    return { orderId, positionId: pos ? pos.id : null, entry: pos ? pos.entry : null };
+  },
+  async closed(waiting) {
+    const cfg = await tlConfig();
+    const from = Math.min.apply(null, waiting.map((t) => Date.parse(t.created))) - 60000;
+    const j = await tlApi('GET', '/trade/accounts/' + tl.account.id + '/ordersHistory?from=' + from + '&to=' + (Date.now() + 60000));
+    const cols = tlCols(cfg, 'ordersHistoryConfig'), hist = ((j.d || {}).ordersHistory || []).map((row) => tlZip(cols, row)), out = {};
+    for (const t of waiting) {
+      const fills = hist.filter((o) => String(o.positionId) === t.broker.positionId && /fill/i.test(String(o.status)) && String(o.id) !== t.broker.orderId && Number(o.avgPrice) > 0)
+        .sort((a, b) => Number(b.lastModified || b.createdDate) - Number(a.lastModified || a.createdDate));
+      if (!fills.length) continue;
+      const exit = Number(fills[0].avgPrice), sgn = t.dir === 'long' ? 1 : -1;
+      let usd = 1; try { usd = await tlQuoteToUsd(t.pair, exit); } catch (e) {}
+      out[t.id] = { exit, pnl: Math.round((exit - t.entry) * sgn * (t.lots || 0) * LOT * usd * 100) / 100, estimated: true };
+    }
+    return out;
+  },
+};
+
+// ---- cTrader Open API adapter (The5ers on cTrader) ----
+// JSON over WebSocket to demo/live.ctraderapi.com:5036. Credentials come from the droplet environment
+// (setup-ctrader.sh writes them to root-only /etc/flappy/ctrader.env): CT_ENV (demo|live), CT_CLIENT_ID_B64, CT_CLIENT_SECRET_B64,
+// CT_ACCESS_TOKEN_B64, CT_REFRESH_TOKEN_B64, CT_ACCOUNT (the account number shown in cTrader), CT_ALLOW (Google emails).
+// Refreshed tokens are kept in ctrader-tokens.json next to server.js (git-ignored, mode 600).
+const tls = require('tls'), net = require('net');
+const CT_TOKENS_FILE = process.env.CT_TOKEN_FILE || path.join(DIR, 'ctrader-tokens.json');
+function ctConf() {
+  const env = String(process.env.CT_ENV || '').trim().toLowerCase();
+  const c = { env, demo: env !== 'live', clientId: B64(process.env.CT_CLIENT_ID_B64), secret: B64(process.env.CT_CLIENT_SECRET_B64),
+    access: B64(process.env.CT_ACCESS_TOKEN_B64), refresh: B64(process.env.CT_REFRESH_TOKEN_B64), account: String(process.env.CT_ACCOUNT || '').replace(/\D/g, ''),
+    allow: String(process.env.CT_ALLOW || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean), url: process.env.CT_WS_URL || '' };
+  c.ready = (env === 'demo' || env === 'live') && !!c.clientId && !!c.secret && !!c.access && c.allow.length > 0;
+  return c;
 }
-// Sync: trades placed from the page that are no longer open on the broker get their exit and P&L filled in.
-async function tlSyncClosed(u, positions) {
-  const open = {}; positions.forEach((p) => { open[p.id] = true; });
-  const waiting = u.trades.filter((t) => t.broker && t.broker.positionId && t.result === 'open' && !open[t.broker.positionId] && Date.now() - Date.parse(t.created) > 5000);
-  if (!waiting.length) return false;
-  const cfg = await tlConfig();
-  const from = Math.min.apply(null, waiting.map((t) => Date.parse(t.created))) - 60000;
-  const j = await tlApi('GET', '/trade/accounts/' + tl.account.id + '/ordersHistory?from=' + from + '&to=' + (Date.now() + 60000));
-  const cols = tlCols(cfg, 'ordersHistoryConfig');
-  const hist = ((j.d || {}).ordersHistory || []).map((row) => tlZip(cols, row));
-  let changed = false;
-  for (const t of waiting) {
-    const fills = hist.filter((o) => String(o.positionId) === t.broker.positionId && /fill/i.test(String(o.status)) && String(o.id) !== t.broker.orderId && Number(o.avgPrice) > 0)
-      .sort((a, b) => Number(b.lastModified || b.createdDate) - Number(a.lastModified || a.createdDate));
-    if (!fills.length) continue;
-    const exit = Number(fills[0].avgPrice), sgn = t.dir === 'long' ? 1 : -1;
-    let usd = 1; try { usd = await tlQuoteToUsd(t.pair, exit); } catch (e) {}
-    const pnl = Math.round((exit - t.entry) * sgn * (t.lots || 0) * LOT * usd * 100) / 100;
-    t.exit = exit; t.pnl = pnl; t.result = pnl > 0 ? 'win' : pnl < 0 ? 'loss' : 'breakeven';
-    t.note = (t.note ? t.note + ' · ' : '') + 'Closed on TradeLocker; P&L estimated from fill prices, edit if your statement differs.';
-    t.updated = new Date().toISOString(); changed = true;
+// Minimal WebSocket client (RFC 6455, text frames) so the server keeps working on any Node version without packages.
+function wsConnect(url, onText, onClose) {
+  const u = new URL(url), secure = u.protocol === 'wss:', port = Number(u.port) || (secure ? 443 : 80);
+  return new Promise((resolve, reject) => {
+    const sock = secure ? tls.connect({ host: u.hostname, port, servername: u.hostname }) : net.connect({ host: u.hostname, port });
+    const key = crypto.randomBytes(16).toString('base64');
+    let buf = Buffer.alloc(0), open = false, frags = [], done = false;
+    const fail = (e) => { if (!open) { done = true; reject(e); } };
+    sock.setTimeout(30000, () => sock.destroy(new Error('socket timeout')));
+    sock.on('error', (e) => fail(new TLError('cannot reach cTrader')));
+    sock.on('close', () => { if (open) onClose(); else if (!done) fail(new TLError('cannot reach cTrader')); });
+    sock.on(secure ? 'secureConnect' : 'connect', () => {
+      sock.write('GET ' + (u.pathname || '/') + ' HTTP/1.1\r\nHost: ' + u.host + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ' + key + '\r\nSec-WebSocket-Version: 13\r\n\r\n');
+    });
+    const send = (op, data) => {
+      const len = data.length, mask = crypto.randomBytes(4);
+      const head = len < 126 ? Buffer.from([0x80 | op, 0x80 | len]) : len < 65536 ? Buffer.from([0x80 | op, 0x80 | 126, len >> 8, len & 255]) : Buffer.concat([Buffer.from([0x80 | op, 0x80 | 127, 0, 0, 0, 0]), (() => { const b = Buffer.alloc(4); b.writeUInt32BE(len); return b; })()]);
+      const body = Buffer.alloc(len); for (let i = 0; i < len; i++) body[i] = data[i] ^ mask[i & 3];
+      sock.write(Buffer.concat([head, mask, body]));
+    };
+    sock.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!open) {
+        const end = buf.indexOf('\r\n\r\n'); if (end < 0) return;
+        const head = buf.subarray(0, end).toString('latin1'); buf = buf.subarray(end + 4);
+        const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+        if (!/^HTTP\/1\.1 101/.test(head) || head.toLowerCase().indexOf(acc.toLowerCase()) < 0) { sock.destroy(); return fail(new TLError('cTrader refused the connection')); }
+        open = true; sock.setTimeout(0);
+        resolve({ send: (text) => send(1, Buffer.from(text, 'utf8')), close: () => { try { send(8, Buffer.alloc(0)); } catch (e) {} sock.end(); setTimeout(() => sock.destroy(), 1000).unref(); } });
+      }
+      while (buf.length >= 2) {
+        const fin = buf[0] & 0x80, op = buf[0] & 15, masked = buf[1] & 0x80; let len = buf[1] & 127, off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = buf.readUInt32BE(6); off = 10; }
+        if (masked) off += 4;
+        if (buf.length < off + len) return;
+        let data = buf.subarray(off, off + len);
+        if (masked) { const m = buf.subarray(off - 4, off); data = Buffer.from(data.map((b, i) => b ^ m[i & 3])); }
+        buf = buf.subarray(off + len);
+        if (op === 9) send(10, data);
+        else if (op === 8) { sock.end(); }
+        else if (op === 1 || op === 0 || op === 2) { frags.push(data); if (fin) { const text = Buffer.concat(frags).toString('utf8'); frags = []; try { onText(text); } catch (e) {} } }
+      }
+    });
+  });
+}
+const PT = { HEARTBEAT: 51, ERROR: 50, APP_AUTH: 2100, ACC_AUTH: 2102, NEW_ORDER: 2106, SYMBOLS: 2114, SYMBOL_BY_ID: 2116, TRADER: 2121, RECONCILE: 2124, EXEC: 2126,
+  SUB_SPOTS: 2127, SPOT: 2131, ORDER_ERROR: 2132, DEALS: 2133, OA_ERROR: 2142, TOKEN_INVALID: 2147, DISCONNECT: 2148, ACCOUNTS: 2149, REFRESH: 2173, PNL: 2187, DEALS_BY_POS: 2179 };
+const ct = { conn: null, connecting: null, pend: {}, seq: 0, spots: {}, syms: null, symAt: 0, info: {}, acctId: null, waiters: new Set(), hb: null, tokens: null, status: null, statusAt: 0 };
+function ctTokens() {
+  if (ct.tokens) return ct.tokens;
+  const c = ctConf(); let t = { access: c.access, refresh: c.refresh, at: 0, envAccess: c.access };
+  try { const f = JSON.parse(fs.readFileSync(CT_TOKENS_FILE, 'utf8')); if (f.envAccess === c.access && f.access) t = f; } catch (e) {} // a new token from setup wins over a saved one
+  ct.tokens = t; return t;
+}
+function ctSaveTokens() { try { fs.writeFileSync(CT_TOKENS_FILE, JSON.stringify(ct.tokens), { mode: 0o600 }); } catch (e) { console.error('could not save cTrader tokens:', e.message); } }
+function ctDrop() { if (ct.conn) { try { ct.conn.close(); } catch (e) {} } ct.conn = null; clearInterval(ct.hb); Object.values(ct.pend).forEach((p) => p.no(new TLError('cTrader connection closed'))); ct.pend = {}; ct.spots = {}; }
+function ctOnText(text) {
+  let m; try { m = JSON.parse(text); } catch (e) { return; }
+  const type = Number(m.payloadType), pl = m.payload || {};
+  if (type === PT.SPOT) { const k = String(pl.symbolId), s = ct.spots[k] || (ct.spots[k] = {}); if (pl.bid) s.bid = Number(pl.bid) / 1e5; if (pl.ask) s.ask = Number(pl.ask) / 1e5; s.at = Date.now(); }
+  if (type === PT.EXEC || type === PT.ORDER_ERROR) ct.waiters.forEach((w) => w(type, pl, m.clientMsgId));
+  if (type === PT.TOKEN_INVALID || type === PT.DISCONNECT) { ctDrop(); return; }
+  const p = m.clientMsgId && ct.pend[m.clientMsgId];
+  if (p && type !== PT.SPOT) {
+    delete ct.pend[m.clientMsgId]; clearTimeout(p.timer);
+    if (type === PT.OA_ERROR || type === PT.ERROR || type === PT.ORDER_ERROR) { const e = new TLError(String(pl.description || pl.errorCode || 'cTrader error').slice(0, 160), 400); e.ctCode = String(pl.errorCode || ''); p.no(e); }
+    else p.ok({ type, pl });
   }
+}
+function ctSend(type, payload, ms) {
+  if (!ct.conn) return Promise.reject(new TLError('cTrader connection closed'));
+  const id = 'm' + (++ct.seq);
+  return new Promise((ok, no) => {
+    const timer = setTimeout(() => { delete ct.pend[id]; no(new TLError('cTrader timeout')); }, ms || 15000);
+    ct.pend[id] = { ok, no, timer };
+    ct.conn.send(JSON.stringify({ clientMsgId: id, payloadType: type, payload: payload || {} }));
+  });
+}
+async function ctRefreshToken() {
+  const t = ctTokens(); if (!t.refresh) throw new TLError('cTrader token expired: run the setup again with a new token');
+  const r = await ctSend(PT.REFRESH, { refreshToken: t.refresh });
+  t.access = r.pl.accessToken; t.refresh = r.pl.refreshToken || t.refresh; t.at = Date.now(); ctSaveTokens();
+}
+async function ctConnect() {
+  if (ct.conn) return;
+  if (ct.connecting) return ct.connecting;
+  ct.connecting = (async () => {
+    const c = ctConf(); if (!c.ready) throw new TLError('not set up');
+    const url = c.url || ('wss://' + (c.demo ? 'demo' : 'live') + '.ctraderapi.com:5036');
+    ct.conn = await wsConnect(url, ctOnText, () => { ct.conn = null; clearInterval(ct.hb); Object.values(ct.pend).forEach((p) => p.no(new TLError('cTrader connection closed'))); ct.pend = {}; ct.spots = {}; });
+    ct.hb = setInterval(() => { try { ct.conn && ct.conn.send(JSON.stringify({ payloadType: PT.HEARTBEAT, payload: {} })); } catch (e) {} }, 10000); ct.hb.unref();
+    try {
+      await ctSend(PT.APP_AUTH, { clientId: c.clientId, clientSecret: c.secret }).catch((e) => { throw new TLError('cTrader app login failed: check the client ID and secret, and that the app is Active'); });
+      const t = ctTokens();
+      if (t.at && Date.now() - t.at > 20 * 86400000) await ctRefreshToken().catch(() => {});
+      const auth = async () => {
+        if (!ct.acctId) {
+          const r = await ctSend(PT.ACCOUNTS, { accessToken: t.access });
+          const list = (r.pl.ctidTraderAccount || []).filter((a) => !!a.isLive === !c.demo);
+          const pick = c.account ? list.find((a) => String(a.traderLogin) === c.account || String(a.ctidTraderAccountId) === c.account) : list[0];
+          if (!pick) throw new TLError(c.account ? 'account ' + c.account + ' not found on this cTrader login (' + (c.demo ? 'demo' : 'live') + ')' : 'no ' + (c.demo ? 'demo' : 'live') + ' accounts on this cTrader login');
+          ct.acctId = Number(pick.ctidTraderAccountId); ct.login = String(pick.traderLogin || ''); ct.broker = String(pick.brokerTitleShort || '');
+        }
+        await ctSend(PT.ACC_AUTH, { ctidTraderAccountId: ct.acctId, accessToken: t.access });
+      };
+      try { await auth(); }
+      catch (e) { if (!/token|auth/i.test((e.ctCode || '') + ' ' + e.message)) throw e; await ctRefreshToken(); await auth(); }
+      if (!t.at) { t.at = Date.now(); ctSaveTokens(); }
+    } catch (e) { ctDrop(); throw e; }
+  })().finally(() => { ct.connecting = null; });
+  return ct.connecting;
+}
+async function ctReq(type, payload, ms) { await ctConnect(); return ctSend(type, Object.assign({ ctidTraderAccountId: ct.acctId }, payload || {}), ms); }
+async function ctSymbols() {
+  if (ct.syms && Date.now() - ct.symAt < 86400000) return ct.syms;
+  const r = await ctReq(PT.SYMBOLS, {});
+  const byPair = {}, byId = {};
+  (r.pl.symbol || []).forEach((s) => {
+    const nm = String(s.symbolName || '').toUpperCase(), key = nm.replace(/[^A-Z]/g, '').slice(0, 6);
+    if (FX_PAIRS.indexOf(key) < 0 || s.enabled === false) return;
+    const it = { id: Number(s.symbolId), name: nm, pair: key }; byId[it.id] = it;
+    if (!byPair[key] || nm === key) byPair[key] = it;
+  });
+  ct.syms = { byPair, byId }; ct.symAt = Date.now(); return ct.syms;
+}
+async function ctInfo(ids) {
+  const need = ids.filter((id) => !ct.info[id]);
+  if (need.length) {
+    const r = await ctReq(PT.SYMBOL_BY_ID, { symbolId: need });
+    (r.pl.symbol || []).forEach((s) => { ct.info[Number(s.symbolId)] = { digits: Number(s.digits), pipPosition: Number(s.pipPosition), lotSize: Number(s.lotSize) || 10000000, minVolume: Number(s.minVolume) || 0, stepVolume: Number(s.stepVolume) || 1, maxVolume: Number(s.maxVolume) || 0 }; });
+  }
+  return ids.map((id) => ct.info[id]);
+}
+async function ctQuote(pair) {
+  const sym = (await ctSymbols()).byPair[pair]; if (!sym) throw new TLError(pair + ' is not tradable on this account');
+  const k = String(sym.id);
+  if (!ct.spots[k] || !ct.spots[k].bid || !ct.spots[k].ask) {
+    ct.spots[k] = ct.spots[k] || {};
+    await ctReq(PT.SUB_SPOTS, { symbolId: [sym.id] }).catch((e) => { if (!/ALREADY/i.test(e.ctCode || '')) throw e; });
+    for (let i = 0; i < 50 && !(ct.spots[k] && ct.spots[k].bid && ct.spots[k].ask); i++) await new Promise((ok) => setTimeout(ok, 100));
+  }
+  const s = ct.spots[k]; if (!s || !s.bid || !s.ask) throw new TLError('no price for ' + pair);
+  return { ap: s.ask, bp: s.bid, mid: (s.ask + s.bid) / 2 };
+}
+async function ctQuoteToUsd(pair, px) {
+  const q = pair.slice(3); if (q === 'USD') return 1;
+  if (pair.slice(0, 3) === 'USD') return 1 / px;
+  if (FX_PAIRS.indexOf(q + 'USD') > -1) return (await ctQuote(q + 'USD')).mid;
+  return 1 / (await ctQuote('USD' + q)).mid;
+}
+const money = (v, md) => Number(v || 0) / Math.pow(10, Number(md) || 2);
+const CT = {
+  name: 'cTrader',
+  conf: ctConf,
+  async snapshot(fresh) {
+    if (!fresh && ct.status && Date.now() - ct.statusAt < 5000) return ct.status;
+    const syms = await ctSymbols();
+    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+    const [tr, rc, pnl, deals] = await Promise.all([ctReq(PT.TRADER, {}), ctReq(PT.RECONCILE, {}), ctReq(PT.PNL, {}).catch(() => null), ctReq(PT.DEALS, { fromTimestamp: dayStart.getTime(), toTimestamp: Date.now() + 60000, maxRows: 1000 }).catch(() => null)]);
+    const trader = tr.pl.trader || {}, md = trader.moneyDigits, balance = money(trader.balance, md);
+    const upnl = {}; if (pnl) (pnl.pl.positionUnrealizedPnL || []).forEach((x) => { upnl[String(x.positionId)] = money(x.netUnrealizedPnL, pnl.pl.moneyDigits); });
+    const pos = rc.pl.position || [];
+    const infos = await ctInfo([...new Set(pos.map((p) => Number(p.tradeData.symbolId)))]).catch(() => []);
+    const positions = pos.map((p) => {
+      const sid = Number(p.tradeData.symbolId), s = syms.byId[sid], inf = ct.info[sid] || { lotSize: 10000000 };
+      return { id: String(p.positionId), pair: s ? s.pair : null, symbol: s ? s.name : String(sid), side: Number(p.tradeData.tradeSide) === 2 || p.tradeData.tradeSide === 'SELL' ? 'sell' : 'buy',
+        lots: Math.round(Number(p.tradeData.volume) / inf.lotSize * 100) / 100, entry: Number(p.price), pnl: upnl[String(p.positionId)] != null ? upnl[String(p.positionId)] : null,
+        stop: Number(p.stopLoss) || null, target: Number(p.takeProfit) || null, opened: Number(p.tradeData.openTimestamp) || null };
+    });
+    let todayNet = null;
+    if (deals) { todayNet = 0; (deals.pl.deal || []).forEach((d) => { const cp = d.closePositionDetail; if (cp) todayNet += money(Number(cp.grossProfit) + Number(cp.swap) + Number(cp.commission), cp.moneyDigits != null ? cp.moneyDigits : md); else if (d.commission) todayNet += money(d.commission, d.moneyDigits != null ? d.moneyDigits : md); }); todayNet = Math.round(todayNet * 100) / 100; }
+    const openPnl = Math.round(positions.reduce((a, x) => a + (x.pnl || 0), 0) * 100) / 100;
+    ct.status = { account: { name: (ct.broker ? ct.broker + ' ' : '') + (ctConf().demo ? 'demo' : 'live'), id: ct.login || String(ct.acctId), currency: 'USD', balance, equity: Math.round((balance + openPnl) * 100) / 100, todayNet, openPnl }, positions };
+    ct.statusAt = Date.now();
+    return ct.status;
+  },
+  quote: ctQuote,
+  quoteToUsd: ctQuoteToUsd,
+  async place(o) {
+    const sym = (await ctSymbols()).byPair[o.pair]; if (!sym) throw new TLError(o.pair + ' is not tradable on this account');
+    const [inf] = await ctInfo([sym.id]);
+    let volume = Math.round(o.lots * inf.lotSize); volume = Math.floor(volume / inf.stepVolume) * inf.stepVolume;
+    if (inf.minVolume && volume < inf.minVolume) throw new TLError('Lot size is below the minimum for ' + o.pair);
+    if (inf.maxVolume && volume > inf.maxVolume) throw new TLError('Lot size is above the maximum for ' + o.pair);
+    const step = Math.pow(10, Math.max(0, 5 - inf.digits)), rel = (d) => Math.max(step, Math.round(Math.abs(d) * 1e5 / step) * step);
+    const side = o.side === 'buy' ? 1 : 2;
+    let filled = null, failed = null, wake = null;
+    const waiter = (type, pl) => {
+      const ord = pl.order || {}, mine = String(ord.clientOrderId || '') === o.nonce;
+      if (type === PT.EXEC && mine && Number(pl.executionType) === 3) { filled = { orderId: String(ord.orderId), positionId: String((pl.position || {}).positionId || ord.positionId || ''), entry: Number((pl.deal || {}).executionPrice || (pl.position || {}).price) || null }; wake && wake(); }
+      if (type === PT.EXEC && mine && Number(pl.executionType) === 7) { failed = new TLError('broker rejected: ' + String(pl.errorCode || 'order rejected')); wake && wake(); }
+    };
+    ct.waiters.add(waiter);
+    try {
+      await ctConnect();
+      await ctReq(PT.NEW_ORDER, { symbolId: sym.id, orderType: 1, tradeSide: side, volume, relativeStopLoss: rel(o.px - o.stop), relativeTakeProfit: rel(o.target - o.px),
+        label: 'aleiapps', comment: 'aleiapps trading page', clientOrderId: o.nonce }).catch((e) => { throw e.ctCode && !/rejected/.test(e.message) ? new TLError('broker rejected: ' + e.message) : e; });
+      if (!filled && !failed) await new Promise((ok) => { wake = ok; setTimeout(ok, 8000); });
+      if (failed) throw failed;
+      ct.statusAt = 0;
+      if (filled) return filled;
+      // no fill event yet: look for the position by its label
+      const s2 = await CT.snapshot(true).catch(() => null), p = s2 && s2.positions.find((x) => x.pair === o.pair && x.side === o.side);
+      if (p) return { orderId: '', positionId: p.id, entry: p.entry };
+      throw new TLError('The broker did not confirm the order. Check cTrader before trying again.');
+    } finally { ct.waiters.delete(waiter); }
+  },
+  async closed(waiting) {
+    const out = {};
+    for (const t of waiting) {
+      const r = await ctReq(PT.DEALS_BY_POS, { positionId: Number(t.broker.positionId), fromTimestamp: Date.parse(t.created) - 86400000, toTimestamp: Date.now() + 60000 });
+      const closes = (r.pl.deal || []).filter((d) => d.closePositionDetail && (Number(d.dealStatus) === 2 || d.dealStatus === 'FILLED'));
+      if (!closes.length) continue;
+      let pnl = 0; closes.forEach((d) => { const cp = d.closePositionDetail; pnl += money(Number(cp.grossProfit) + Number(cp.swap) + Number(cp.commission), cp.moneyDigits != null ? cp.moneyDigits : d.moneyDigits); });
+      closes.sort((a, b) => Number(b.executionTimestamp) - Number(a.executionTimestamp));
+      out[t.id] = { exit: Number(closes[0].executionPrice), pnl: Math.round(pnl * 100) / 100, estimated: false };
+    }
+    return out;
+  },
+};
+// cTrader wins when both are set up.
+function activeBroker() { if (ctConf().ready) return CT; if (tlConf().ready) return TL; return null; }
+
+const brokerRecent = {}; // nonce -> result, and pair -> last send time
+let brokerBusy = false;
+function brokerAllowed(sub) {
+  const B = activeBroker(), u = tradesDb.users[sub];
+  return !!(B && u && u.emailVerified && B.conf().allow.indexOf(String(u.email || '').toLowerCase()) > -1);
+}
+// Trades placed from the page that are no longer open on the broker get their exit and P&L filled in.
+async function brokerSyncClosed(B, u, positions) {
+  const open = {}; positions.forEach((p) => { open[p.id] = true; });
+  const waiting = u.trades.filter((t) => t.broker && t.broker.positionId && t.result === 'open' && t.broker.name === B.name && !open[t.broker.positionId] && Date.now() - Date.parse(t.created) > 5000);
+  if (!waiting.length) return false;
+  const res = await B.closed(waiting);
+  let changed = false;
+  waiting.forEach((t) => {
+    const r = res[t.id]; if (!r) return;
+    t.exit = r.exit; t.pnl = r.pnl; t.result = r.pnl > 0 ? 'win' : r.pnl < 0 ? 'loss' : 'breakeven';
+    t.note = (t.note ? t.note + ' · ' : '') + 'Closed on ' + B.name + (r.estimated ? '; P&L estimated from fill prices, edit if your statement differs.' : '.');
+    t.updated = new Date().toISOString(); changed = true;
+  });
   if (changed) saveTrades();
   return changed;
 }
 async function brokerApi(req, res, p, sub) {
-  const c = tlConf();
+  const B = activeBroker(), c = B ? B.conf() : null;
   if (req.method === 'GET' && p === '/api/broker/status') {
-    if (!sub || !tlAllowed(sub)) {
-      const u = sub && tradesDb.users[sub], relogin = !!(u && c.ready && u.emailVerified === undefined && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
-      return send(res, 200, { allowed: false, configured: c.ready, relogin });
+    if (!sub || !brokerAllowed(sub)) {
+      const u = sub && tradesDb.users[sub], relogin = !!(u && B && u.emailVerified === undefined && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
+      return send(res, 200, { allowed: false, configured: !!B, relogin, name: B ? B.name : null });
     }
+    const base = { allowed: true, configured: true, name: B.name, demo: c.demo, env: c.demo ? 'demo' : 'live' };
     try {
-      const s = await tlSnapshot(false);
-      const positions = s.positions.map((x) => Object.assign({}, x));
-      await tlStopsFor(positions).catch(() => {});
-      const u = tradesDb.users[sub], synced = await tlSyncClosed(u, positions).catch(() => false);
-      tl.lastErr = '';
-      return send(res, 200, { allowed: true, configured: true, demo: c.demo, env: c.demo ? 'demo' : 'live', account: s.account, positions, synced });
+      const s = await B.snapshot(false);
+      const synced = await brokerSyncClosed(B, tradesDb.users[sub], s.positions).catch(() => false);
+      return send(res, 200, Object.assign(base, { account: s.account, positions: s.positions, synced }));
     } catch (e) {
-      tl.lastErr = e.message;
-      return send(res, 200, { allowed: true, configured: true, demo: c.demo, env: c.demo ? 'demo' : 'live', error: e instanceof TLError ? e.message : 'broker error' });
+      return send(res, 200, Object.assign(base, { error: e instanceof TLError ? e.message : 'broker error' }));
     }
   }
   if (req.method === 'POST' && p === '/api/broker/order') {
     if (!sub) return send(res, 401, { error: 'sign in first' });
-    if (!tlAllowed(sub)) return send(res, 403, { error: 'not allowed' });
+    if (!brokerAllowed(sub)) return send(res, 403, { error: 'not allowed' });
     if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
     return readBody(req, async (b) => {
       b = b || {};
       const nonce = String(b.nonce || ''); if (!/^[a-z0-9]{12,40}$/i.test(nonce)) return send(res, 400, { error: 'bad request' });
       const now = Date.now();
-      Object.keys(tlRecent).forEach((k) => { if (now - tlRecent[k].at > 10 * 60000) delete tlRecent[k]; });
-      if (tlRecent['n:' + nonce]) return send(res, 409, { error: 'This order was already sent.', duplicate: true });
+      Object.keys(brokerRecent).forEach((k) => { if (now - brokerRecent[k].at > 10 * 60000) delete brokerRecent[k]; });
+      if (brokerRecent['n:' + nonce]) return send(res, 409, { error: 'This order was already sent.', duplicate: true });
       const pair = String(b.pair || '').toUpperCase(), dir = b.dir === 'long' ? 'long' : b.dir === 'short' ? 'short' : null;
-      const lots = Math.round(Number(b.lots) * 100) / 100, stop = Number(b.stop), target = Number(b.target), acctSize = Number(b.account), rules = T_RULES[b.rules];
+      const lots = Math.round(Number(b.lots) * 100) / 100, stop = Number(b.stop), target = Number(b.target), acctSize = Number(b.account), prog = T_PROGRAMS[b.rules];
       if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'bad pair or direction' });
       if (!(lots >= 0.01 && lots <= 100)) return send(res, 400, { error: 'bad lot size' });
       if (!(stop > 0) || !(target > 0)) return send(res, 400, { error: 'A stop and a target are required.' });
-      if (T_SIZES.indexOf(acctSize) < 0 || !rules) return send(res, 400, { error: 'bad account size or rules' });
-      if (tlBusy) return send(res, 409, { error: 'Another order is being sent. Wait a moment.' });
-      if (tlRecent['p:' + pair] && now - tlRecent['p:' + pair].at < 60000) return send(res, 409, { error: 'An order for ' + pair + ' was sent less than a minute ago.', duplicate: true });
-      tlBusy = true; tlRecent['n:' + nonce] = { at: now };
+      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: 'Pick a The5ers program and account size.' });
+      const rules = { daily: prog.daily(acctSize), max: prog.max(acctSize) };
+      if (brokerBusy) return send(res, 409, { error: 'Another order is being sent. Wait a moment.' });
+      if (brokerRecent['p:' + pair] && now - brokerRecent['p:' + pair].at < 60000) return send(res, 409, { error: 'An order for ' + pair + ' was sent less than a minute ago.', duplicate: true });
+      brokerBusy = true; brokerRecent['n:' + nonce] = { at: now };
       let sent = false;
       try {
-        const snap = await tlSnapshot(true), ins = (await tlInstruments()).byPair[pair];
-        if (!ins || !ins.trade) throw new TLError(pair + ' is not tradable on this account');
+        const snap = await B.snapshot(true);
         const side = dir === 'long' ? 'buy' : 'sell';
-        if (snap.positions.some((x) => x.pair === pair)) throw new TLError('You already have an open ' + pair + ' position. Manage it on TradeLocker first.');
-        const q = await tlQuote(pair), px = dir === 'long' ? q.ap : q.bp, sgn = dir === 'long' ? 1 : -1;
+        if (snap.positions.some((x) => x.pair === pair)) throw new TLError('You already have an open ' + pair + ' position. Manage it on ' + B.name + ' first.');
+        const q = await B.quote(pair), px = dir === 'long' ? q.ap : q.bp, sgn = dir === 'long' ? 1 : -1;
         if ((px - stop) * sgn <= 0) throw new TLError('The stop is on the wrong side of the current price (' + px + '). Pick the pair again for fresh levels.');
         if ((target - px) * sgn <= 0) throw new TLError('The target is on the wrong side of the current price (' + px + '). Pick the pair again for fresh levels.');
-        const usd = await tlQuoteToUsd(pair, px);
+        const usd = await B.quoteToUsd(pair, px);
         const risk = Math.abs(px - stop) * lots * LOT * usd;
         const limit = acctSize * T_RISK;
         if (risk > limit * 1.05) throw new TLError('This order risks $' + risk.toFixed(2) + ', more than 1% of $' + acctSize.toLocaleString('en-US') + ' ($' + limit.toFixed(2) + '). Lower the lot size.');
         // open risk of existing positions: up to their stop, or 1% each if they have none
-        const posCopy = snap.positions.map((x) => Object.assign({}, x)); await tlStopsFor(posCopy).catch(() => {});
         let openRisk = 0;
-        for (const x of posCopy) {
-          if (x.stop && x.pair) { let u2 = 1; try { u2 = await tlQuoteToUsd(x.pair, x.entry); } catch (e) {} const s2 = x.side === 'buy' ? 1 : -1; openRisk += Math.max(0, (x.entry - x.stop) * s2 * x.lots * LOT * u2); }
+        for (const x of snap.positions) {
+          if (x.stop && x.pair) { let u2 = 1; try { u2 = await B.quoteToUsd(x.pair, x.entry); } catch (e) {} const s2 = x.side === 'buy' ? 1 : -1; openRisk += Math.max(0, (x.entry - x.stop) * s2 * x.lots * LOT * u2); }
           else openRisk += limit;
         }
         const a = snap.account, todayLoss = Math.max(0, -(a.todayNet || 0)), openLoss = Math.max(0, -(a.openPnl || 0));
-        const dailyLeft = rules.daily * acctSize - todayLoss - Math.max(openRisk, openLoss);
-        if (risk > dailyLeft) throw new TLError('Not enough daily loss room: $' + Math.max(0, dailyLeft).toFixed(2) + ' left under the ' + Math.round(rules.daily * 100) + '% daily limit, this order risks $' + risk.toFixed(2) + '.');
+        if (rules.daily != null) {
+          const dailyLeft = rules.daily * acctSize - todayLoss - Math.max(openRisk, openLoss);
+          if (risk > dailyLeft) throw new TLError('Not enough daily loss room: $' + Math.max(0, dailyLeft).toFixed(2) + ' left under the ' + Math.round(rules.daily * 100) + '% daily limit, this order risks $' + risk.toFixed(2) + '.');
+        }
         const equity = a.balance != null ? a.balance + (a.openPnl || 0) : null;
         if (equity != null) {
           const maxLeft = equity - openRisk - acctSize * (1 - rules.max);
           if (risk > maxLeft) throw new TLError('Not enough max loss room: $' + Math.max(0, maxLeft).toFixed(2) + ' left above the ' + Math.round(rules.max * 100) + '% max loss line, this order risks $' + risk.toFixed(2) + '.');
         }
-        tlRecent['p:' + pair] = { at: Date.now() }; sent = true;
+        brokerRecent['p:' + pair] = { at: Date.now() }; sent = true;
         const dec = /JPY$/.test(pair) ? 3 : 5, r = (v) => Number(v.toFixed(dec));
-        const o = await tlApi('POST', '/trade/accounts/' + tl.account.id + '/orders', {
-          tradableInstrumentId: ins.id, routeId: ins.trade, qty: String(lots), side, type: 'market', validity: 'IOC', price: 0,
-          stopLoss: r(stop), stopLossType: 'absolute', takeProfit: r(target), takeProfitType: 'absolute',
-        });
-        const orderId = String(((o.d || {}).orderId) || '');
-        if (!orderId) throw new TLError('The broker did not confirm the order. Check TradeLocker before trying again.');
-        // find the new position for its fill price
-        let pos = null;
-        for (let i = 0; i < 4 && !pos; i++) {
-          await new Promise((ok) => setTimeout(ok, i ? 800 : 300));
-          const s2 = await tlSnapshot(true).catch(() => null);
-          pos = s2 && s2.positions.find((x) => x.pair === pair && x.side === side);
-        }
+        const f = await B.place({ pair, side, lots, stop: r(stop), target: r(target), px, nonce });
+        const entry = f.entry || px, st2 = f.entry ? r(f.entry - (px - stop)) : r(stop), tg2 = f.entry ? r(f.entry + (target - px)) : r(target);
         const u = tradesDb.users[sub];
-        const t = cleanTrade({ pair, dir, entry: pos ? pos.entry : px, stop: r(stop), target: r(target), lots, account: acctSize, setup: String(b.setup || 'Sent to TradeLocker').slice(0, 120), mode: 'live', week: b.week, note: 'Sent to TradeLocker (' + (c.demo ? 'demo' : 'live') + ')' });
+        const t = cleanTrade({ pair, dir, entry, stop: B === CT ? st2 : r(stop), target: B === CT ? tg2 : r(target), lots, account: acctSize, setup: String(b.setup || 'Sent to ' + B.name).slice(0, 120), mode: 'live', week: b.week, note: 'Sent to ' + B.name + ' (' + (c.demo ? 'demo' : 'live') + ')' });
         t.id = crypto.randomBytes(8).toString('hex'); t.created = new Date().toISOString();
-        t.broker = { orderId, positionId: pos ? pos.id : null, env: c.demo ? 'demo' : 'live' };
+        t.broker = { name: B.name, orderId: f.orderId, positionId: f.positionId || null, env: c.demo ? 'demo' : 'live' };
         if (u.trades.length < MAX_TRADES) { u.trades.unshift(t); saveTrades(); }
-        tlRecent['n:' + nonce].result = t;
-        return send(res, 200, { ok: true, trade: t, filled: !!pos, risk: Math.round(risk * 100) / 100 });
+        brokerRecent['n:' + nonce].result = t;
+        return send(res, 200, { ok: true, trade: t, filled: !!f.positionId, risk: Math.round(risk * 100) / 100 });
       } catch (e) {
         // if the order may have reached the broker (timeout, lost connection), keep the duplicate guards in place
-        const mayHaveGone = sent && !/rejected/.test(e.message);
-        if (!mayHaveGone) { delete tlRecent['p:' + pair]; delete tlRecent['n:' + nonce]; }
-        if (mayHaveGone && e instanceof TLError && !/did not confirm/.test(e.message)) e.message += '. The order may have gone through: check TradeLocker before sending again.';
+        const mayHaveGone = sent && !/rejected|below the minimum|above the maximum|not tradable/.test(e.message);
+        if (!mayHaveGone) { delete brokerRecent['p:' + pair]; delete brokerRecent['n:' + nonce]; }
+        if (mayHaveGone && e instanceof TLError && !/did not confirm/.test(e.message)) e.message += '. The order may have gone through: check ' + B.name + ' before sending again.';
         return send(res, e instanceof TLError ? 400 : 500, { error: e instanceof TLError ? e.message : 'server error' });
-      } finally { tlBusy = false; }
+      } finally { brokerBusy = false; }
     }, 4096);
   }
   return send(res, 404, { error: 'not found' });
