@@ -197,7 +197,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.60, non-official release"><b id="verTxt">Beta version 1.0.60</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.61, non-official release"><b id="verTxt">Beta version 1.0.61</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -242,7 +242,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <p class="hint">When on, other players cannot duel or race you. Your market listings can still be bought.</p>
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
-      <p class="hint" id="cHint">You can only change your country once every 3 days.</p>
+      <p class="hint" id="cHint">You can only change your country once every 10 minutes.</p>
     </div>
   </div>
   <div id="modal" hidden>
@@ -303,7 +303,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="cModal" hidden>
     <div class="panel" role="dialog" aria-label="Choose your country">
       <div class="ph"><h2>Your country</h2><button id="cClose" aria-label="Close">&#10005;</button></div>
-      <p class="cwarn" id="cWarn">Warning: you can only change your country once every 3 days.</p>
+      <p class="cwarn" id="cWarn">Warning: you can only change your country once every 10 minutes.</p>
       <input id="cSearch" placeholder="Search countries" autocomplete="off" spellcheck="false">
       <div id="cList"></div>
       <div class="nmbtns"><button id="cOk" class="tog" disabled>Confirm country</button></div>
@@ -1339,7 +1339,7 @@ function rejectName(inp,msg){
 function nameBtns(){var n=myName();$("lbNameBtn").disabled=cleanName($("lbName").value)===n||!cleanName($("lbName").value);$("setNameBtn").disabled=cleanName($("setName").value)===n||!cleanName($("setName").value);}
 function syncNameFields(){var n=myName();$("lbName").value=n;$("setName").value=n;nameBtns();if($("nameHint"))$("nameHint").textContent=nameHintTxt();}
 var NAMECOST=500,pendingName="";
-function nameHintTxt(){return (S.nameSet?"Changing your name costs "+NAMECOST+" coins.":"Your first name is free. After that, changes cost "+NAMECOST+" coins.")+" You can only change your name once every 5 minutes.";}
+function nameHintTxt(){return (S.nameSet?"Changing your name costs "+NAMECOST+" coins.":"Your first name is free. After that, changes cost "+NAMECOST+" coins.")+" You can only change your name once every 10 minutes.";}
 function secTxt(ms){var s=Math.max(1,Math.ceil(ms/1000)),m=Math.floor(s/60);return m>0?m+" min "+(s%60)+" s":s+" s";}
 var nameWait=0;
 function commitName(v,cost){
@@ -1369,7 +1369,7 @@ function saveName(v){
 function askPay(v){
   {
     pendingName=v;
-    $("costTxt").textContent="Change your name to \u201c"+v+"\u201d for "+NAMECOST+" coins? You have "+S.coins+". After this you can't change it again for 5 minutes.";
+    $("costTxt").textContent="Change your name to \u201c"+v+"\u201d for "+NAMECOST+" coins? You have "+S.coins+". After this you can't change it again for 10 minutes.";
     $("costModal").hidden=false;
     return "ask";
   }
@@ -1404,7 +1404,7 @@ function nameGo(inp){
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!btn.disabled)btn.click();});
   btn.addEventListener("click",function(){if(!btn.disabled)nameGo(inp);});
 });
-var CODES="ad ae af ag ai al am ao ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gb-eng gb-sct gb-wls gd ge gf gg gh gi gl gm gn gp gq gr gt gu gw gy hk hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug us uy uz va vc ve vg vi vn vu wf ws xk ye yt za zm zw".split(" "),CNAMES={"gb-eng":"England","gb-sct":"Scotland","gb-wls":"Wales","xk":"Kosovo"},CDAY=3*24*3600*1000,cUntil=0,cPick="";
+var CODES="ad ae af ag ai al am ao ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gb-eng gb-sct gb-wls gd ge gf gg gh gi gl gm gn gp gq gr gt gu gw gy hk hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug us uy uz va vc ve vg vi vn vu wf ws xk ye yt za zm zw".split(" "),CNAMES={"gb-eng":"England","gb-sct":"Scotland","gb-wls":"Wales","xk":"Kosovo"},CDAY=10*60*1000,cUntil=0,cPick="";
 var CDN=null;try{CDN=new Intl.DisplayNames(["en"],{type:"region"});}catch(e){}
 function cName(c){if(CNAMES[c])return CNAMES[c];try{return CDN?CDN.of(c.toUpperCase()):c.toUpperCase();}catch(e){return c.toUpperCase();}}
 var CLIST=CODES.map(function(c){return {c:c,n:cName(c)};}).sort(function(a,b){return a.n.localeCompare(b.n);});
@@ -1421,7 +1421,7 @@ function syncCountry(){
   if(S.country&&!cUntil&&S.countryAt)cUntil=S.countryAt+CDAY;
   var b=$("cBtn");b.textContent="";
   if(S.country){b.appendChild(flagEl(S.country));b.appendChild(document.createTextNode(" "+cName(S.country)));}else b.textContent="Select";
-  var cl=cCool();$("cHint").textContent=cl?"You can change your country again in "+leftTxt(cl)+".":"You can only change your country once every 3 days.";
+  var cl=cCool();$("cHint").textContent=cl?"You can change your country again in "+leftTxt(cl)+".":"You can only change your country once every 10 minutes.";
 }
 function renderCList(){
   var q=$("cSearch").value.trim().toLowerCase(),box=$("cList"),cl=cCool();box.textContent="";
@@ -1435,7 +1435,7 @@ function renderCList(){
 }
 function openCountry(){
   cPick="";$("cSearch").value="";$("cMsg").textContent="";$("cOk").disabled=true;
-  var cl=cCool();$("cWarn").textContent=cl?"You can change your country again in "+leftTxt(cl)+".":"Warning: you can only change your country once every 3 days. Pick carefully.";
+  var cl=cCool();$("cWarn").textContent=cl?"You can change your country again in "+leftTxt(cl)+".":"Warning: you can only change your country once every 10 minutes. Pick carefully.";
   renderCList();$("cModal").hidden=false;
 }
 $("cBtn").addEventListener("click",openCountry);
@@ -1971,8 +1971,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.60",verShown="";
+var GAME_VERSION="1.0.61",verShown="";
 var PATCH=[
+["1.0.61",["You can now change your name and country every 10 minutes"]],
 ["1.0.60",["Coins leaderboard tab shows the richest players","Removed the testing coins button"]],
 ["1.0.59",["New bell icon with notifications: see when your item is listed on the Market and when someone buys it","Do Not Disturb no longer blocks buying your market listings"]],
 ["1.0.58",["New rare bird: Horse, with the Gallop skill (1.5 seconds of invulnerability every 12th pipe)","New Godlike bird: Titan, with Titan Form (10 seconds as a giant at double speed, invulnerable, smashing every pipe for bonus coins)"]],
