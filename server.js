@@ -261,7 +261,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.28';
+const GAME_VERSION = '1.0.29';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
