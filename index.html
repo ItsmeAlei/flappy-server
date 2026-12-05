@@ -18,7 +18,10 @@ canvas{width:100%;height:100%;display:block}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:8px;font:inherit;font-size:16px;color:#fff;background:rgba(18,28,40,.72);border:0;border-radius:999px;padding:8px 14px;cursor:pointer}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
-#betaTag{position:absolute;top:70px;right:12px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;font-size:11px;color:#fff;background:rgba(18,28,40,.55);border-radius:10px;padding:4px 10px;pointer-events:none;text-align:right}
+#betaTag{position:absolute;top:70px;right:12px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;font-size:11px;color:#fff;background:rgba(18,28,40,.55);border-radius:10px;padding:4px 10px;pointer-events:auto;cursor:pointer;text-align:right;border:0;font-family:inherit}
+#pnModal{position:absolute;inset:0;background:rgba(8,14,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+#pnModal[hidden]{display:none}
+#pnBody h3{margin:14px 0 4px;font-size:15px}#pnBody ul{margin:0;padding-left:18px;font-size:13px;line-height:1.45}#pnBody small{opacity:.7}
 #betaTag b{font-size:12px}
 #verBar{position:fixed;left:8px;right:8px;top:8px;z-index:60;background:#b45309;color:#fff;font:600 13px/1.35 system-ui,sans-serif;padding:8px 12px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center}
 #verBar[hidden],#verBar button[hidden]{display:none}
@@ -184,7 +187,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.48, non-official release"><b id="verTxt">Beta version 1.0.48</b><span>(non-official release)</span></div>
+  <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.49, non-official release"><b id="verTxt">Beta version 1.0.49</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -460,7 +464,7 @@ function hud(){
 }
 function flap(){
   if(vs&&phase!=="play")return;
-  if(!modal.hidden||!$("setModal").hidden||!$("lbModal").hidden||!$("nameModal").hidden||!$("costModal").hidden||!$("cModal").hidden||!$("iModal").hidden||!$("oModal").hidden||!$("dModal").hidden||frozen>0)return;
+  if(!modal.hidden||!$("setModal").hidden||!$("lbModal").hidden||!$("nameModal").hidden||!$("costModal").hidden||!$("cModal").hidden||!$("iModal").hidden||!$("oModal").hidden||!$("dModal").hidden||!$("pnModal").hidden||frozen>0)return;
   if(phase==="ready"){phase="play";vy=-FLAP;SND.flap();hud();}
   else if(phase==="play"){vy=-FLAP*dbMul("f");SND.flap();}
   else if(phase==="over"&&overT>0.5){reset();phase="play";vy=0;frozen=1;hud();}
@@ -1885,7 +1889,28 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.48",verShown="";
+var GAME_VERSION="1.0.49",verShown="";
+var PATCH=[
+["1.0.49",["Tap the version tag to read patch notes"]],
+["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
+["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
+["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
+["1.0.45",["AI duel win chances: Common 30%, Rare 15%, Legendary 5%, Godlike 1%"]],
+["1.0.44",["Duel AI tiers: Rare (max 50), Legendary (max 100), Godlike (max 500)"]],
+["1.0.43",["Passive skills for rare birds: Lucky Moo, Bamboo Bonus, Egg Shield, Nine Lives, Hard Shell, Cool Focus"]],
+["1.0.42",["Major debuffs can stack past 60 points","New major debuff: Pipe Rush (pipes spawn more often)"]],
+["1.0.41",["Monsoon is now a major debuff and only appears past 40 points"]],
+["1.0.40",["Smoother Versus: faster updates and motion prediction","Opponents who get ahead or fall behind leave your screen"]],
+["1.0.39",["God Cat now has Godmode: 10 seconds of triple-speed flight, invulnerable, destroying every pipe in any biome"]],
+["1.0.38",["Accessories drop past 20 points at random (under 20%), duplicates allowed","Accessories tab removed from the Store"]],
+["1.0.37",["Market: list items at any price, remove your listings, 5% buyer tax","Do Not Disturb setting","Sell accessories from your inventory"]],
+["1.0.30s",["Godlike tier and God Cat","Narrow Gap debuff","Google login, cloud save and account switching","Duel AI and Versus AI","Aleiapps company website"]]
+];
+function openPatch(){var b=$("pnBody");b.textContent="";var v=document.createElement("small");v.textContent="Current version "+GAME_VERSION;b.appendChild(v);
+  PATCH.forEach(function(p){var h=document.createElement("h3");h.textContent=p[0];b.appendChild(h);var u=document.createElement("ul");p[1].forEach(function(t){var li=document.createElement("li");li.textContent=t;u.appendChild(li);});b.appendChild(u);});
+  $("pnModal").hidden=false;}
+function closePatch(){$("pnModal").hidden=true;}
+(function(){var bt=$("betaTag");bt.addEventListener("click",function(e){e.stopPropagation();if(phase!=="play")openPatch();});bt.addEventListener("pointerdown",function(e){e.stopPropagation();});bt.addEventListener("keydown",function(e){if(e.key==="Enter"&&phase!=="play")openPatch();});$("pnClose").addEventListener("click",closePatch);$("pnModal").addEventListener("pointerdown",function(e){if(e.target===$("pnModal"))closePatch();});})();
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
