@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.23, non-official release"><b id="verTxt">Beta version 1.0.23</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.25, non-official release"><b id="verTxt">Beta version 1.0.25</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -417,7 +417,8 @@ function triggerCollapse(){abReady=false;abProg=0;colT=COLDUR;graceT=0;vy=-FLAP*
 var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
-function reset(){phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
+var dist=0;
+function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
@@ -445,7 +446,7 @@ function flap(){
   else if(phase==="over"&&overT>0.5){reset();phase="play";vy=0;frozen=1;hud();}
 }
 function die(){
-  if(vs){phase="over";overT=0;overReady=false;SND.die();vs.mineDead=true;vsReport();hud();return;}
+  if(vs){phase="over";overT=0;overReady=false;SND.die();vs.mineDead=true;if(vs.ai){vs.finished=true;hud();setTimeout(function(){aiVsEnd(false);},900);return;}vsReport();hud();return;}
   phase="over";overT=0;overReady=false;SND.die();
   if(score>S.best){S.best=score;S.bestDate=new Date().toISOString();}
   if(score>0){recordPeriods(score);postScore(score);}
@@ -512,6 +513,7 @@ function update(dt){
   if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+dbGap(dbTier);}}
   if(dbAnn>0)dbAnn-=dt;
   var sp=SPD*(boostT>0?1.5:1)*dbMul("s");
+  dist+=sp*dt;
   if(graceT>0)graceT-=dt;
   if(colT>0){colT-=dt;if(colT<=0){colT=0;graceT=0.7;}}
   if(boostT>0){
@@ -549,6 +551,7 @@ function update(dt){
     var p=pipes[j];
     if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();}
   }
+  if(vs&&vs.ai)aiBotTick();
   if(by<R){by=R;if(vy<0)vy=0;}
   if(by+R>=GY){by=GY-R;if(boostT>0||graceT>0||colT>0){vy=-FLAP*0.5;}else{die();return;}}
   if(boostT>0||graceT>0||colT>0)return;
@@ -875,7 +878,7 @@ function draw(){
   x.fillStyle=B.tuft;
   for(var gx=-off;gx<W;gx+=24)x.fillRect(gx,GY,12,12);
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
-  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.35:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX-55,vs.oppYs-55);x.restore();}
+  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"&&!(vs.ai&&vs.mineDead)){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.35:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(!vs.ai){vs.oppDs=(vs.oppDs===undefined?(vs.oppDist||0):vs.oppDs+((vs.oppDist||0)-vs.oppDs)*0.35);gdx=vs.oppDs-dist;}if(gdx>-60&&gdx<W+60){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
@@ -1239,7 +1242,7 @@ function aiAvatar(){var cv=document.createElement("canvas");cv.width=60;cv.heigh
 function aiRow(box){
   var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar());
   var nm=document.createElement("span");nm.className="on";nm.textContent="AI Bot";row.appendChild(nm);
-  var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",aiOpen);row.appendChild(b);box.appendChild(row);
+  var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",aiOpen);var vb=document.createElement("button");vb.textContent="Versus";vb.addEventListener("click",function(){aiVsOpen(0);});row.appendChild(vb);row.appendChild(b);box.appendChild(row);
 }
 var AIMAX=20;
 function aiOpen(){
@@ -1251,6 +1254,47 @@ function aiOpen(){
   var ch=document.createElement("div");ch.className="chips";
   [5,10,AIMAX].forEach(function(v){var c=document.createElement("button");c.textContent=String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
   b.appendChild(ch);dBtn("Duel the AI","Cancel");
+}
+function aiVsOpen(w){
+  closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Versus the AI");
+  var b=$("dBody");b.textContent="";$("dMsg").textContent="";
+  var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
+  t.textContent="Race the AI on the same course. If you crash first you lose; if you outlast the AI you win. The AI gets harder the better your best score is. Bet 0 to "+AIMAX+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
+  var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="0";inp.max=String(AIMAX);inp.step="1";inp.value=String(Math.min(w,S.coins,AIMAX));b.appendChild(inp);
+  var ch=document.createElement("div");ch.className="chips";
+  [0,5,10,AIMAX].forEach(function(v){var c=document.createElement("button");c.textContent=v===0?"Free":String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
+  b.appendChild(ch);dBtn("Start race","Cancel");
+}
+function aiVsStart(w){
+  if(!(w>=0&&w<=AIMAX)){$("dMsg").textContent="Bet between 0 and "+AIMAX+" coins.";return;}
+  if(w>S.coins){$("dMsg").textContent="You only have "+S.coins+" coins.";return;}
+  [oModal,iModal,setModal,lbModal,modal,$("cModal")].forEach(function(m){m.hidden=true;});
+  dModal.hidden=true;dMode="";dCur=null;
+  var seed=Math.floor(Math.random()*4294967295)>>>0;
+  var tg=Math.max(6,Math.round((S.best||0)*(0.75+Math.random()*0.6)));
+  vs=null;reset();
+  vs={ai:true,did:"ai-"+Date.now(),other:{name:"AI Bot",skin:"classic",acc:{}},wager:w,seed:seed,startLocal:Date.now()+3000,oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,botTarget:tg};
+  vsRng=mulberry32(seed);vs.dbSched=dbGen(seed);vs.bid=BIOMES[Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
+}
+function aiBotTick(){
+  if(!vs||!vs.ai||vs.finished)return;
+  if(!vs.oppDead){
+    var tgt=GY*0.45;for(var i=0;i<pipes.length;i++){if(pipes[i].x+PW+R>BX){tgt=pipes[i].gy;break;}}
+    vs.oppY=vs.oppY?vs.oppY+(tgt-vs.oppY)*0.12:by;vs.oppScore=score;vs.oppDist=dist;
+    if(score>=vs.botTarget&&!vs.mineDead){vs.oppDead=true;vs.finished=true;phase="over";overT=0;overReady=false;hud();setTimeout(function(){aiVsEnd(true);},900);}
+  }
+}
+function aiVsEnd(won){
+  if(!vs||!vs.ai)return;var w=vs.wager,my=score,bot=vs.botTarget;
+  vs=null;reset();hud();
+  if(w>0){if(won)S.coins+=w;else S.coins=Math.max(0,S.coins-w);save();hud();}
+  dRevealing=false;dMode="aivsover";dCur={ai:true,wager:w,vsmode:true};dOpen("Versus result");
+  var b=$("dBody");b.textContent="";
+  var t=document.createElement("p");t.className="lbempty";t.style.cssText="margin:6px 0;text-align:center;font-size:18px";t.textContent=won?"The AI crashed at "+bot+". You: "+my:"You crashed at "+my+". The AI was still flying.";b.appendChild(t);
+  var res=document.createElement("div");res.className="dres "+(won?"dwin":"dlose");
+  res.textContent=won?"You win!"+(w>0?" +"+w+" coins":""):"You lose."+(w>0?" -"+w+" coins":"");b.appendChild(res);
+  if(won)SND.buy();else SND.die();
+  $("dMsg").textContent="";$("dA").disabled=false;$("dA").textContent="Close";$("dB").hidden=false;$("dB").disabled=w>S.coins;$("dB").textContent="Rematch"+(w>0?" ("+w+")":"");
 }
 function aiOpen2(w){dMode="aiwager";var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";t.textContent="Another round? Pick your bet (1 to "+AIMAX+"). You have "+S.coins+" coins.";b.appendChild(t);var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="1";inp.max=String(AIMAX);inp.value=String(w);b.appendChild(inp);$("dMsg").textContent="";dBtn("Duel the AI","Cancel");}
 function aiRun(w){
@@ -1423,7 +1467,8 @@ function showWaiting(p,wager,mode){
 }
 $("dA").addEventListener("click",function(){
   if(dMode==="aiwager"){aiRun(Math.floor(Number($("wagerIn").value)));return;}
-  if(dMode==="aiover"){dClose();return;}
+  if(dMode==="aiover"||dMode==="aivsover"){dClose();return;}
+  if(dMode==="aivswager"){aiVsStart(Math.floor(Number($("wagerIn").value)));return;}
   if(dMode==="wager"){
     var w=Math.floor(Number($("wagerIn").value));
     var vsm=dCur.mode==="versus";
@@ -1446,6 +1491,7 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
+  if(dMode==="aivsover"){aiVsOpen(Math.min(dCur.wager||0,S.coins,AIMAX));return;}
   if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIMAX);if(w0<1){dClose();return;}aiOpen2(w0);return;}
   if(dMode==="rematch"){
     var o=dCur.other,w=dCur.wager;
@@ -1537,10 +1583,10 @@ function pollChat(){
 }
 
 function vsReport(){
-  if(!vs)return;var did=vs.did;S.vsDid=did;S.vsScore=score;save();
-  fetch("/api/versus/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:did,score:score,dead:vs.mineDead,y:Math.round(by),bo:boostT>0?1:0,p:pipes.filter(function(q){return q.x>-90&&q.x<W+20;}).map(function(q){return [Math.round(q.x),Math.round(q.gy),q.eat?-(+q.eat).toFixed(2):q.fall?+(+q.fall).toFixed(2):0];})})}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+  if(!vs||vs.ai)return;var did=vs.did;S.vsDid=did;S.vsScore=score;save();
+  fetch("/api/versus/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:did,score:score,dead:vs.mineDead,y:Math.round(by),d:Math.round(dist),bo:boostT>0?1:0,p:pipes.filter(function(q){return q.x>-90&&q.x<W+20;}).map(function(q){return [Math.round(q.x),Math.round(q.gy),q.eat?-(+q.eat).toFixed(2):q.fall?+(+q.fall).toFixed(2):0];})})}).then(function(r){return r.ok?r.json():null;}).then(function(j){
     if(!j||!vs||vs.did!==did)return;
-    vs.oppScore=j.opp.score;vs.oppDead=j.opp.dead;if(j.opp.y)vs.oppY=j.opp.y;
+    vs.oppScore=j.opp.score;vs.oppDead=j.opp.dead;if(j.opp.y)vs.oppY=j.opp.y;if(typeof j.opp.d==="number")vs.oppDist=j.opp.d;
     if(j.status==="done"){vs.finished=true;if(phase==="play"){phase="over";overT=0;overReady=false;hud();}doSync();}
   }).catch(function(){});
 }
@@ -1551,7 +1597,7 @@ function startVersus(d){
   [oModal,iModal,setModal,lbModal,modal,$("cModal")].forEach(function(m){m.hidden=true;});
   leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
-  vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false};
+  vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,oppDist:0,mineDead:false,finished:false};
   vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=BIOMES[Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
 }
 function showVersusResult(d){
@@ -1598,7 +1644,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.23",verShown="";
+var GAME_VERSION="1.0.25",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;

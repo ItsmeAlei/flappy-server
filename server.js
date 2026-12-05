@@ -233,7 +233,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.23';
+const GAME_VERSION = '1.0.25';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -463,11 +463,11 @@ const server = http.createServer((req, res) => {
         const sc = Math.max(prev.score, Math.min(10000, Math.max(0, Math.floor(Number(b.score) || 0))));
         const nm = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
         const pp = (Array.isArray(b.p) ? b.p : []).slice(0, 6).map((a) => (Array.isArray(a) ? [nm(a[0], -300, 700), nm(a[1], 0, 640), nm(a[2], -3, 3)] : [0, 0, 0]));
-        d.reports[b.id] = { score: sc, dead: prev.dead || !!b.dead, t: Date.now(), y: nm(b.y, 0, 640), p: pp, bo: !!b.bo };
+        d.reports[b.id] = { score: sc, dead: prev.dead || !!b.dead, t: Date.now(), y: nm(b.y, 0, 640), d: nm(b.d, 0, 10000000), p: pp, bo: !!b.bo };
         vsResolve(d);
       }
       const o = (d.reports && d.reports[oppId]) || { score: 0, dead: false };
-      send(res, 200, { status: d.status, opp: { score: o.score, dead: o.dead, y: o.y || 0 } });
+      send(res, 200, { status: d.status, opp: { score: o.score, dead: o.dead, y: o.y || 0, d: o.d || 0 } });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/duel/respond') {
