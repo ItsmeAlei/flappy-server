@@ -40,3 +40,9 @@ TradeLocker (trading.aleiapps.com "Send to TradeLocker")
 - On the droplet: sudo bash setup-tradelocker.sh   (asks for demo/live, TradeLocker email, password, server, account number, and the Google email allowed to send orders)
 - Details are saved to /etc/flappy/tradelocker.env (root only), never to the repo. "sudo bash setup-tradelocker.sh remove" disconnects.
 - Every order needs a confirm tap on the page; the server re-checks 1% risk, ACG daily/max loss room and duplicates before sending.
+
+cTrader (The5ers) — "Send to cTrader"
+- Register an app at openapi.ctrader.com (redirect URL can be https://example.com), wait until it shows Active, then use its Playground (scope: trading) to get an access token and refresh token.
+- On the droplet: sudo bash setup-ctrader.sh   (asks for demo/live, Client ID, Client Secret, access token, refresh token, account number, and the Google email allowed to send orders)
+- Saved to /etc/flappy/ctrader.env (root only). Refreshed tokens are kept in ctrader-tokens.json next to server.js (git-ignored). "sudo bash setup-ctrader.sh remove" disconnects.
+- If both cTrader and TradeLocker are set up, cTrader is used.
