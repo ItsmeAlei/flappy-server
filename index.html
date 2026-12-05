@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.36, non-official release"><b id="verTxt">Beta version 1.0.36</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.37, non-official release"><b id="verTxt">Beta version 1.0.37</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -222,6 +222,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <div class="row"><span>Appearance</span><div class="seg"><button id="thLight" aria-pressed="false">Light</button><button id="thDark" aria-pressed="false">Dark</button></div></div>
       <div class="row"><label for="setName">Name</label><div class="nwrap"><input id="setName" maxlength="15" autocomplete="off" spellcheck="false"><button class="nbtn" id="setNameBtn" disabled>Confirm</button></div></div>
       <p class="hint" id="nameHint"></p>
+      <div class="row"><span>Do not disturb</span><div class="seg"><button id="dndOn" aria-pressed="false">On</button><button id="dndOff" aria-pressed="true">Off</button></div></div>
+      <p class="hint">When on, other players cannot duel you, race you or buy your market listings.</p>
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
       <p class="hint" id="cHint">You can only change your country once every 3 days.</p>
@@ -231,7 +233,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="modal" hidden>
     <div class="panel" role="dialog" aria-label="Store">
       <div class="ph"><h2>Store</h2><button id="close" aria-label="Close store">✕</button></div>
-      <div class="bal"><span class="coin"></span><span><b id="mCoins">0</b> coins · you earn 1 coin per point</span></div>
+      <div class="bal"><span class="coin"></span><span><b id="mCoins">0</b> coins · you earn 1 coin per point · 5% tax on purchases</span></div>
       <div class="tabs" id="stTabs" role="tablist" aria-label="Store sections">
         <button role="tab" data-t="skins" aria-selected="true">Skins</button>
         <button role="tab" data-t="biomes" aria-selected="false">Biomes</button>
@@ -608,6 +610,7 @@ var ACC=[
  {id:"chain",slot:"neck",name:"Gold chain",cost:150}
 ];
 var ACCSLOT={head:"Head",face:"Face",neck:"Neck"};
+function tx(c){return Math.ceil(c*1.05);}
 function accDef(id){for(var i=0;i<ACC.length;i++)if(ACC[i].id===id)return ACC[i];return null;}
 function drawAcc(c,r,acc,big){
   if(!acc)return;
@@ -984,6 +987,7 @@ function curTheme(){return S.theme||(sysDark()?"dark":"light");}
 function applyTheme(){var th=curTheme();dark=th==="dark";document.documentElement.setAttribute("data-theme",th);}
 function syncSettings(){
   var on=!!S.sound,th=curTheme();
+  $("dndOn").setAttribute("aria-pressed",S.dnd?"true":"false");$("dndOff").setAttribute("aria-pressed",S.dnd?"false":"true");
   $("sndOn").setAttribute("aria-pressed",on?"true":"false");$("sndOff").setAttribute("aria-pressed",on?"false":"true");
   $("thLight").setAttribute("aria-pressed",th==="light"?"true":"false");
   $("thDark").setAttribute("aria-pressed",th==="dark"?"true":"false");
@@ -1031,6 +1035,8 @@ $("testCoins").addEventListener("click",function(){
   setTimeout(function(){b.textContent="+1000 coins";},2000);
 });
 $("sndOn").addEventListener("click",function(){if(S.sound)return;S.sound=true;save();syncSettings();SND.buy();});
+$("dndOn").addEventListener("click",function(){S.dnd=true;save();syncSettings();doSync();});
+$("dndOff").addEventListener("click",function(){S.dnd=false;save();syncSettings();doSync();});
 $("sndOff").addEventListener("click",function(){S.sound=false;save();syncSettings();});
 $("thLight").addEventListener("click",function(){S.theme="light";save();applyTheme();syncSettings();SND.light();});
 $("thDark").addEventListener("click",function(){S.theme="dark";save();applyTheme();syncSettings();SND.dark();});
@@ -1522,7 +1528,7 @@ function renderOnline(list,total){
   list.forEach(function(p){
     var row=document.createElement("div");row.className="orow";
     row.appendChild(avatarEl(p.skin,p.acc));
-    var nm=document.createElement("span");nm.className="on";if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.name));row.appendChild(nm);
+    var nm=document.createElement("span");nm.className="on";if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.name));if(p.dnd){var dn=document.createElement("small");dn.textContent="Do not disturb";nm.appendChild(dn);}row.appendChild(nm);
     var fb=document.createElement("button");fb.className="ghostb";fb.style.marginRight="0";
     var rel=p.rel||"";
     fb.textContent=rel==="friend"?"Friend \u2713":rel==="sent"?"Requested":rel==="incoming"?"Accept":"+ Friend";fb.disabled=rel==="friend"||rel==="sent";
@@ -1530,9 +1536,9 @@ function renderOnline(list,total){
       if(rel==="incoming")duelPost("/api/friend/respond",{pub:p.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
       else duelPost("/api/friend/request",{pub:p.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});
     });row.appendChild(fb);
-    var b=document.createElement("button");b.textContent=p.busy?"Busy":"Flip";b.disabled=p.busy||S.coins<1;
+    var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Flip";b.disabled=p.busy||p.dnd||S.coins<1;
     b.addEventListener("click",function(){openWager(p,"coinflip");});row.appendChild(b);
-    var v=document.createElement("button");v.textContent="Versus";v.disabled=p.busy;v.style.marginLeft="6px";
+    var v=document.createElement("button");v.textContent="Versus";v.disabled=p.busy||p.dnd;v.style.marginLeft="6px";
     v.addEventListener("click",function(){openWager(p,"versus");});row.appendChild(v);box.appendChild(row);
   });
 }
@@ -1644,7 +1650,7 @@ fModal.addEventListener("pointerdown",function(e){if(e.target===fModal)closeFrie
 $("oClose").addEventListener("click",closeOnline);
 oModal.addEventListener("pointerdown",function(e){if(e.target===oModal)closeOnline();});
 function duelPost(path,body){body.id=myId;return fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){var j={};try{j=JSON.parse(t);}catch(e){}return {s:r.status,j:j};});});}
-var DERR={"not enough coins":"Not enough coins.","target short":"They don\u2019t have enough coins for that bet. Try a smaller amount.","target offline":"That player just went offline.","already challenging":"You already have a challenge waiting.","busy":"That player is busy right now.","bad wager":"Enter a valid amount.","offline":"You look offline. Try again."};
+var DERR={"not enough coins":"Not enough coins.","target short":"They don\u2019t have enough coins for that bet. Try a smaller amount.","target offline":"That player just went offline.","already challenging":"You already have a challenge waiting.","busy":"That player is busy right now.","bad wager":"Enter a valid amount.","offline":"You look offline. Try again.","dnd":"That player has Do Not Disturb on."};
 function openWager(p,mode){
   mode=mode||"coinflip";var vsm=mode==="versus";
   dCur={other:p,mode:mode};dMode="wager";dOpen((vsm?"Versus ":"Coin flip ")+p.name);
@@ -1665,6 +1671,7 @@ $("dA").addEventListener("click",function(){
   if(dMode==="gswitch"||dMode==="glogout"){gLogout(dMode==="gswitch");return;}
   if(dMode==="aiwager"){aiRun(Math.floor(Number($("wagerIn").value)));return;}
   if(dMode==="aiover"||dMode==="aivsover"){dClose();return;}
+  if(dMode==="mklist"){mkListGo();return;}
   if(dMode==="aivswager"){aiVsStart(Math.floor(Number($("wagerIn").value)));return;}
   if(dMode==="wager"){
     var w=Math.floor(Number($("wagerIn").value));
@@ -1842,7 +1849,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.36",verShown="";
+var GAME_VERSION="1.0.37",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
@@ -1853,14 +1860,40 @@ function verCheck(sv){
 }
 $("verBtn").addEventListener("click",function(){location.reload(true);});
 $("verX").addEventListener("click",function(){$("verBar").hidden=true;});
+var macks=[];
+function itemName(it){var a=accDef(it.id);return a?a.name:"item";}
+function giveItem(it){if(S.ownedA.indexOf(it.id)<0)S.ownedA.push(it.id);else S.inv["acc_"+it.id]=(S.inv["acc_"+it.id]||0)+1;}
+function mDoneHas(k){return (S.mDone||[]).indexOf(k)>-1;}
+function mDoneAdd(k){if(!S.mDone)S.mDone=[];S.mDone.push(k);if(S.mDone.length>300)S.mDone.shift();}
+function applyBuy(lid,item,price,tax){
+  if(mDoneHas("b"+lid))return false;mDoneAdd("b"+lid);
+  S.coins=Math.max(0,S.coins-price-tax);giveItem(item);save();hud();return true;
+}
+function handleMarket(mk){
+  var keep=[];
+  (mk.sales||[]).forEach(function(s){
+    keep.push("sell"+s.lid);
+    if(!macks.some(function(m){return m.lid===s.lid&&m.role==="sell";}))macks.push({lid:s.lid,role:"sell"});
+    if(mDoneHas("s"+s.lid))return;mDoneAdd("s"+s.lid);
+    S.coins+=s.price;save();hud();SND.buy();
+    queueDuel({did:"m"+s.lid,status:"sold"},function(){showInfo("Item sold!","Someone bought your listing. You received "+s.price+" coins.");});
+  });
+  (mk.buys||[]).forEach(function(b){
+    keep.push("buy"+b.lid);
+    if(!macks.some(function(m){return m.lid===b.lid&&m.role==="buy";}))macks.push({lid:b.lid,role:"buy"});
+    if(applyBuy(b.lid,b.item,b.price,b.tax))queueDuel({did:"m"+b.lid,status:"bought"},function(){showInfo("Purchase complete",itemName(b.item)+" was added for "+(b.price+b.tax)+" coins.");});
+  });
+  macks=macks.filter(function(m){return keep.indexOf(m.role+m.lid)>-1;});
+}
 function doSync(){
   if(syncBusy||!myId)return;syncBusy=true;
   var send=acks.slice(0,50);
-  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,skin:S.skin,acc:S.acc,ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
+  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,skin:S.skin,acc:S.acc,dnd:!!S.dnd,mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
     syncBusy=false;if(!d)return;if(d.me)myPubId=d.me;
     if(typeof d.frReq==="number")setFrBadge(d.frReq);if(S.friends.length)migrateFriends();
     acks=acks.filter(function(a){return send.indexOf(a)<0||(d.duels||[]).some(function(x){return x.did===a;});});
     handleDuels(d.duels||[]);
+    handleMarket(d.market||{sales:[],buys:[]});
   }).catch(function(){syncBusy=false;});
 }
 setInterval(function(){if(document.visibilityState==="visible")doSync();},3000);
@@ -1953,7 +1986,41 @@ function accDrop(){
 if(!S.inv||typeof S.inv!=="object")S.inv={};
 function dropDef(id){for(var i=0;i<DROPS.length;i++)if(DROPS[i].id===id)return DROPS[i];return null;}
 function giveDrop(id,n){if(!dropDef(id))return;S.inv[id]=(S.inv[id]||0)+(n||1);save();}
+var mkView="shop",mkData=null,mkBusy=false;
+function mkTabs(box){
+  var bar=document.createElement("div");bar.style.cssText="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap";
+  [["shop","Shop"],["players","Players"],["mine","My listings"]].forEach(function(t){
+    var bt=document.createElement("button");bt.className="tog";bt.textContent=t[1];bt.setAttribute("data-mk",t[0]);bt.setAttribute("aria-pressed",mkView===t[0]?"true":"false");bar.appendChild(bt);
+  });
+  box.appendChild(bar);
+}
+function accPic(id){var pc=document.createElement("canvas");pc.width=64;pc.height=64;var a=accDef(id),o={};if(a){o[a.slot]=a.id;}drawBird(pc.getContext("2d"),30,38,16,0,SK[0],o);return pc;}
+function mkRow(box,id,title,sub,btns){
+  var row=document.createElement("div");row.className="item";row.appendChild(accPic(id));
+  var nm=document.createElement("div");nm.className="nm";nm.textContent=title;var sm=document.createElement("small");sm.textContent=sub;nm.appendChild(sm);row.appendChild(nm);
+  var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";btns.forEach(function(x){bx.appendChild(x);});row.appendChild(bx);box.appendChild(row);
+}
+function mkBtn(txt,attr,val,dis){var b=document.createElement("button");b.textContent=txt;b.setAttribute(attr,val);b.disabled=!!dis;return b;}
 function renderMarket(box){
+  mkTabs(box);
+  if(mkView==="shop"){renderShop(box);return;}
+  var hold=document.createElement("div");box.appendChild(hold);
+  hold.innerHTML='<p class="lbempty">Loading...</p>';
+  fetch("/api/market?id="+encodeURIComponent(myId)).then(function(r){return r.json();}).then(function(d){
+    mkData=d;if(stTab!=="market"||mkView==="shop"||!hold.isConnected)return;hold.textContent="";
+    if(mkView==="players"){
+      var tip=document.createElement("p");tip.className="lbempty";tip.style.margin="0 0 8px";tip.textContent="Items other players listed. Buyers pay a 5% tax on top of the price.";hold.appendChild(tip);
+      if(!d.listings.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No listings from other players right now.";hold.appendChild(e);}
+      d.listings.forEach(function(l){var total=l.price+l.tax;
+        mkRow(hold,l.item.id,itemName(l.item),"by "+l.seller+" \u00b7 "+l.price+" + "+l.tax+" tax = "+total+" coins",[mkBtn("Buy "+total,"data-buy",l.lid,S.coins<total)]);});
+    }else{
+      var tip2=document.createElement("p");tip2.className="lbempty";tip2.style.margin="0 0 8px";tip2.textContent="Your active listings. Remove one to get the item back.";hold.appendChild(tip2);
+      if(!d.mine.length){var e2=document.createElement("p");e2.className="lbempty";e2.textContent="You have nothing listed. List an item from the Shop tab.";hold.appendChild(e2);}
+      d.mine.forEach(function(l){mkRow(hold,l.item.id,itemName(l.item),"Listed for "+l.price+" coins",[mkBtn("Remove","data-unlist",l.lid)]);});
+    }
+  }).catch(function(){hold.innerHTML='<p class="lbempty">Could not reach the market. Try again.</p>';});
+}
+function renderShop(box){
   var any=false;
   DROPS.forEach(function(d){
     var n=S.inv[d.id]||0;if(n<1)return;any=true;
@@ -1964,13 +2031,43 @@ function renderMarket(box){
     var sm=document.createElement("small");sm.textContent="Sells for "+d.sell+" coins each"+(d.acc?(S.ownedA.indexOf(d.acc)>-1?" \u00b7 already owned":" \u00b7 or keep it to wear"):"");nm.appendChild(sm);
     var b=document.createElement("button");b.setAttribute("data-sell",d.id);b.textContent="Sell "+d.sell;
     var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";bx.appendChild(b);
+    if(d.acc){var lb=document.createElement("button");lb.setAttribute("data-list","drop:"+d.acc);lb.textContent="List";bx.appendChild(lb);}
     if(d.acc&&S.ownedA.indexOf(d.acc)<0){var kb=document.createElement("button");kb.setAttribute("data-keep",d.id);kb.textContent="Keep";bx.appendChild(kb);}
     if(n>1){var a=document.createElement("button");a.setAttribute("data-sellall",d.id);a.textContent="Sell all "+n*d.sell;bx.appendChild(a);}
     row.appendChild(pc);row.appendChild(nm);row.appendChild(bx);
     box.appendChild(row);
   });
   if(!any){var p=document.createElement("p");p.className="lbempty";p.textContent="No drops yet. Past 50 points, accessories can drop while you fly. Sell them here for coins or keep them to wear.";box.appendChild(p);}
+  var ownedAcc=ACC.filter(function(a){return S.ownedA.indexOf(a.id)>-1;});
+  if(ownedAcc.length){
+    var hd=document.createElement("div");hd.className="rhead";hd.style.color="#8b97a6";hd.textContent="List an accessory you own";box.appendChild(hd);
+    ownedAcc.forEach(function(a){mkRow(box,a.id,a.name,S.acc[a.slot]===a.id?"Worn \u00b7 listing takes it off":"Owned",[mkBtn("List","data-list","acc:"+a.id)]);});
+  }
 }
+function mkTake(k,id){
+  if(k==="acc"){var i=S.ownedA.indexOf(id);if(i<0)return false;S.ownedA.splice(i,1);var a=accDef(id);if(a&&S.acc[a.slot]===id)S.acc[a.slot]="";return true;}
+  var key="acc_"+id;if((S.inv[key]||0)<1)return false;S.inv[key]--;return true;
+}
+function mkRestore(k,id){if(k==="acc"){if(S.ownedA.indexOf(id)<0)S.ownedA.push(id);else S.inv["acc_"+id]=(S.inv["acc_"+id]||0)+1;}else S.inv["acc_"+id]=(S.inv["acc_"+id]||0)+1;}
+function mkOpenList(k,id){
+  var a=accDef(id);if(!a)return;dCur={mk:{k:k,id:id}};dMode="mklist";dOpen("List "+a.name);
+  var b=$("dBody");b.textContent="";
+  var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
+  t.textContent="Set any price you like. Buyers pay your price plus 5% tax and you receive the full price when it sells. The item is held while listed and returns if you remove the listing.";b.appendChild(t);
+  var inp=document.createElement("input");inp.id="mkPrice";inp.type="number";inp.min="1";inp.step="1";inp.value=String(Math.max(1,a.cost));b.appendChild(inp);
+  dBtn("List item","Cancel");
+}
+function mkListGo(){
+  var m=dCur&&dCur.mk;if(!m)return;var price=Math.floor(Number($("mkPrice").value));
+  if(!(price>=1&&price<=1000000000)){$("dMsg").textContent="Enter a price of at least 1 coin.";return;}
+  if(!mkTake(m.k,m.id)){$("dMsg").textContent="You no longer have that item.";return;}
+  save();$("dA").disabled=true;
+  duelPost("/api/market/list",{item:{k:m.k,id:m.id},price:price}).then(function(x){
+    if(x.s===200){mkView="mine";dClose();$("msg").textContent="Listed for "+price+" coins.";renderStore();}
+    else{mkRestore(m.k,m.id);save();$("dMsg").textContent=x.j.error==="too many listings"?"You can only have 10 active listings.":"Could not list it. Try again.";$("dA").disabled=false;}
+  },function(){mkRestore(m.k,m.id);save();$("dMsg").textContent="Can\u2019t reach the server.";$("dA").disabled=false;});
+}
+
 function renderAcc(box){
   var last="";
   ACC.forEach(function(it){
@@ -1980,9 +2077,9 @@ function renderAcc(box){
     var pc=document.createElement("canvas");pc.width=64;pc.height=64;var o={};o[it.slot]=it.id;
     drawBird(pc.getContext("2d"),30,38,16,0,SK[0],o);
     var nm=document.createElement("div");nm.className="nm";nm.textContent=it.name;
-    var sm=document.createElement("small");sm.textContent=owned?(on?"Worn":"Owned"):it.cost+" coins";nm.appendChild(sm);
+    var sm=document.createElement("small");sm.textContent=owned?(on?"Worn":"Owned"):tx(it.cost)+" coins";nm.appendChild(sm);
     var b=document.createElement("button");b.setAttribute("data-acc",it.id);
-    if(on)b.textContent="Remove";else if(owned)b.textContent="Wear";else{b.textContent="Buy "+it.cost;b.disabled=S.coins<it.cost;}
+    if(on)b.textContent="Remove";else if(owned)b.textContent="Wear";else{b.textContent="Buy "+tx(it.cost);b.disabled=S.coins<tx(it.cost);}
     row.appendChild(pc);row.appendChild(nm);row.appendChild(b);box.appendChild(row);
   });
 }
@@ -2002,13 +2099,13 @@ function renderStore(){
     if(isB)drawBiomePreview(pc.getContext("2d"),it);else drawBird(pc.getContext("2d"),32,32,16,0,it);
     var nm=document.createElement("div");nm.className="nm";
     nm.textContent=it.name;
-    var sm=document.createElement("small");sm.textContent=owned?"Owned":it.cost+" coins";nm.appendChild(sm);
+    var sm=document.createElement("small");sm.textContent=owned?"Owned":tx(it.cost)+" coins";nm.appendChild(sm);
     if(isB&&BINFO[it.id]){var s3=document.createElement("small");s3.style.cssText="margin-top:3px;color:#f5a623";s3.textContent=BINFO[it.id];nm.appendChild(s3);}
     if(it.abTxt){var s2=document.createElement("small");s2.style.cssText="margin-top:3px;color:#f5a623";s2.textContent=it.abTxt;nm.appendChild(s2);}
     var b=document.createElement("button");b.setAttribute("data-id",it.id);
     if(eq){b.textContent="Equipped";b.disabled=true;}
     else if(owned){b.textContent="Equip";}
-    else{b.textContent="Buy "+it.cost;b.disabled=S.coins<it.cost;}
+    else{b.textContent="Buy "+tx(it.cost);b.disabled=S.coins<tx(it.cost);}
     row.appendChild(pc);row.appendChild(nm);row.appendChild(b);box.appendChild(row);
   });
   $("mCoins").textContent=S.coins;
@@ -2021,13 +2118,26 @@ $("items").addEventListener("click",function(e){
     var it=accDef(b.getAttribute("data-acc"));if(!it)return;
     var owned=S.ownedA.indexOf(it.id)>-1;
     if(!owned){
-      if(S.coins<it.cost){$("msg").textContent="You need "+(it.cost-S.coins)+" more coins.";return;}
-      S.coins-=it.cost;S.ownedA.push(it.id);S.acc[it.slot]=it.id;SND.buy();$("msg").textContent=it.name+" bought and worn.";
+      if(S.coins<tx(it.cost)){$("msg").textContent="You need "+(tx(it.cost)-S.coins)+" more coins.";return;}
+      S.coins-=tx(it.cost);S.ownedA.push(it.id);S.acc[it.slot]=it.id;SND.buy();$("msg").textContent=it.name+" bought and worn.";
     }else if(S.acc[it.slot]===it.id){S.acc[it.slot]="";$("msg").textContent=it.name+" removed.";}
     else{S.acc[it.slot]=it.id;$("msg").textContent="Wearing "+it.name+".";}
     save();hud();renderStore();return;
   }
   if(stTab==="market"){
+    var mkv=b.getAttribute("data-mk");if(mkv){mkView=mkv;renderStore();return;}
+    var lst=b.getAttribute("data-list");if(lst){var pp=lst.split(":");mkOpenList(pp[0],pp[1]);return;}
+    var bl=b.getAttribute("data-buy");
+    if(bl){b.disabled=true;duelPost("/api/market/buy",{lid:bl}).then(function(x){
+      if(x.s===200){applyBuy(bl,x.j.item,x.j.price,x.j.tax);SND.buy();$("msg").textContent=itemName(x.j.item)+" bought for "+(x.j.price+x.j.tax)+" coins.";doSync();renderStore();}
+      else{$("msg").textContent=x.j.error==="gone"?"Someone else got it first.":x.j.error==="not enough coins"?"Not enough coins.":x.j.error==="dnd"?"That seller is unavailable right now.":"Could not buy it.";renderStore();}
+    }).catch(function(){$("msg").textContent="Can\u2019t reach the server.";renderStore();});return;}
+    var ul=b.getAttribute("data-unlist");
+    if(ul){b.disabled=true;duelPost("/api/market/remove",{lid:ul}).then(function(x){
+      if(x.s===200){mkRestore(x.j.item.k,x.j.item.id);save();hud();$("msg").textContent=itemName(x.j.item)+" removed from the market and returned to you.";}
+      else $("msg").textContent=x.j.error==="already sold"?"That one already sold.":"Could not remove it.";
+      renderStore();
+    }).catch(function(){$("msg").textContent="Can\u2019t reach the server.";renderStore();});return;}
     var kid=b.getAttribute("data-keep");
     if(kid){var kd=dropDef(kid);if(kd&&(S.inv[kid]||0)>0&&S.ownedA.indexOf(kd.acc)<0){S.inv[kid]--;S.ownedA.push(kd.acc);save();$("msg").textContent=kd.name+" added to your accessories.";renderStore();}return;}
     var sid=b.getAttribute("data-sell")||b.getAttribute("data-sellall"),d=dropDef(sid),have=S.inv[sid]||0;
@@ -2039,8 +2149,8 @@ $("items").addEventListener("click",function(e){
   var isB=stTab==="biomes",it=(isB?biome:skin)(b.getAttribute("data-id")),own=isB?S.ownedB:S.owned;
   function equip(){if(isB)S.biome=it.id;else S.skin=it.id;}
   if(own.indexOf(it.id)>-1){equip();$("msg").textContent=it.name+" equipped.";}
-  else if(S.coins>=it.cost){S.coins-=it.cost;own.push(it.id);equip();SND.buy();$("msg").textContent=it.name+" unlocked and equipped.";}
-  else{$("msg").textContent="You need "+(it.cost-S.coins)+" more coins.";}
+  else if(S.coins>=tx(it.cost)){S.coins-=tx(it.cost);own.push(it.id);equip();SND.buy();$("msg").textContent=it.name+" unlocked and equipped.";}
+  else{$("msg").textContent="You need "+(tx(it.cost)-S.coins)+" more coins.";}
   save();hud();renderStore();
 });
 $("stTabs").addEventListener("click",function(e){

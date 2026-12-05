@@ -24,8 +24,8 @@ function cleanAcc(a) {
 }
 const SKINS = ['classic', 'purple', 'black', 'green', 'cow', 'chicken', 'cat', 'turtle', 'panda', 'shades', 'alphacat', 'f22','shadowcat', 'godcat'];
 
-let players = {}, googleMap = {}, saves = {};
-try { const j = JSON.parse(fs.readFileSync(DB, 'utf8')); players = j.players || {}; googleMap = j.google || {}; saves = j.saves || {}; } catch (e) {}
+let players = {}, googleMap = {}, saves = {}, listings = {};
+try { const j = JSON.parse(fs.readFileSync(DB, 'utf8')); players = j.players || {}; googleMap = j.google || {}; saves = j.saves || {}; listings = j.listings || {}; } catch (e) {}
 let CONF = {};
 try { CONF = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')) || {}; } catch (e) {}
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || CONF.googleClientId || '').trim();
@@ -60,7 +60,7 @@ function persist() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     const tmp = DB + '.tmp';
-    fs.writeFile(tmp, JSON.stringify({ players, google: googleMap, saves }), (err) => {
+    fs.writeFile(tmp, JSON.stringify({ players, google: googleMap, saves, listings }), (err) => {
       if (!err) fs.rename(tmp, DB, () => {});
     });
   }, 300);
@@ -142,6 +142,9 @@ const regionOf = (c) => (c ? REGION_OF[c] || 'OTHER' : 'NONE');
 const lastSeen = {};   // id -> { t, coins, skin }
 const pubToId = {};
 const duels = {};
+const ACC_IDS = ['party', 'cap', 'tophat', 'crown', 'shades', 'nerd', 'stache', 'bowtie', 'scarf', 'chain'];
+const TAX_PCT = 5, MAX_PRICE = 1e9, MAX_ACTIVE = 10;
+const taxOf = (p) => Math.ceil(p * TAX_PCT / 100);
 const pubOf = (id) => crypto.createHash('sha256').update('flappy-pub:' + id).digest('hex').slice(0, 12);
 Object.keys(players).forEach((id) => { pubToId[pubOf(id)] = id; });
 function isOnline(id) { const l = lastSeen[id]; return !!l && Date.now() - l.t < ONLINE_TTL; }
@@ -200,7 +203,14 @@ function syncFor(id) {
       scores: d.status === 'done' && d.scores ? { me: d.scores[id], opp: d.scores[d.from === id ? d.to : d.from] } : null,
     });
   });
-  return { me, duels: out };
+  const mk = { sales: [], buys: [] };
+  Object.keys(listings).forEach((k) => {
+    const l = listings[k];
+    if (l.status !== 'sold') return;
+    if (l.seller === id && !l.sellerClaimed) mk.sales.push({ lid: l.lid, price: l.price });
+    if (l.buyer === id && !l.buyerClaimed) mk.buys.push({ lid: l.lid, item: l.item, price: l.price, tax: taxOf(l.price) });
+  });
+  return { me, duels: out, market: mk };
 }
 const validId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 
@@ -261,7 +271,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.36';
+const GAME_VERSION = '1.0.37';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -322,7 +332,12 @@ const server = http.createServer((req, res) => {
       const hadName = pl.name;
       adoptName(pl, b.id, b.name);
       if (pl.name !== hadName) persist();
-      lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc) };
+      lastSeen[b.id] = { t: Date.now(), coins, skin, acc: cleanAcc(b.acc), dnd: !!b.dnd };
+      if (Array.isArray(b.mack)) {
+        let ch = false;
+        b.mack.slice(0, 50).forEach((m) => { const l = listings[String((m && m.lid) || '')]; if (!l || l.status !== 'sold') return; if (m.role === 'sell' && l.seller === b.id) { l.sellerClaimed = true; ch = true; } if (m.role === 'buy' && l.buyer === b.id) { l.buyerClaimed = true; ch = true; } });
+        if (ch) persist();
+      }
       pubToId[pubOf(b.id)] = b.id;
       if (Array.isArray(b.ack)) {
         b.ack.slice(0, 50).forEach((did) => {
@@ -343,6 +358,7 @@ const server = http.createServer((req, res) => {
       const pp = publicPlayer(id);
       const busy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === id || duels[k].to === id));
       pp.busy = busy;
+      pp.dnd = !!(lastSeen[id] && lastSeen[id].dnd);
       pp.rel = relOf(qid, id);
       list.push(pp);
     });
@@ -424,6 +440,7 @@ const server = http.createServer((req, res) => {
       if (!(wager >= (mode === 'versus' ? 0 : 1) && wager <= MAX_WAGER)) return send(res, 400, { error: 'bad wager' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       if (!isOnline(to)) return send(res, 409, { error: 'target offline' });
+      if (lastSeen[to] && lastSeen[to].dnd) return send(res, 409, { error: 'dnd' });
       if (wager > 0 && lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
       if (wager > 0 && (!lastSeen[to] || lastSeen[to].coins < wager)) return send(res, 400, { error: 'target short' });
       const live = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'live');
@@ -434,6 +451,57 @@ const server = http.createServer((req, res) => {
       const did = crypto.randomBytes(6).toString('hex');
       duels[did] = { did, mode, from: b.id, to, wager, status: 'pending', at: Date.now(), seen: { from: false, to: false } };
       send(res, 200, { ok: true, did });
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/market') {
+    const qid = url.searchParams.get('id') || '';
+    const mine = [], open = [];
+    Object.keys(listings).forEach((k) => {
+      const l = listings[k];
+      if (l.status !== 'active') return;
+      if (l.seller === qid) { mine.push({ lid: l.lid, item: l.item, price: l.price, at: l.at }); return; }
+      if (lastSeen[l.seller] && lastSeen[l.seller].dnd) return;
+      open.push({ lid: l.lid, item: l.item, price: l.price, tax: taxOf(l.price), at: l.at, seller: (players[l.seller] && players[l.seller].name) || 'Player' });
+    });
+    open.sort((a, b) => a.price - b.price || b.at - a.at);
+    mine.sort((a, b) => b.at - a.at);
+    return send(res, 200, { listings: open.slice(0, 100), mine, taxPct: TAX_PCT });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/market/list') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const price = Math.floor(Number(b.price)), it = b.item || {};
+      if (!(price >= 1 && price <= MAX_PRICE)) return send(res, 400, { error: 'bad price' });
+      if ((it.k !== 'acc' && it.k !== 'drop') || ACC_IDS.indexOf(it.id) < 0) return send(res, 400, { error: 'bad item' });
+      if (!getPlayer(b.id)) return send(res, 503, { error: 'full' });
+      const act = Object.keys(listings).filter((k) => listings[k].status === 'active' && listings[k].seller === b.id).length;
+      if (act >= MAX_ACTIVE) return send(res, 409, { error: 'too many listings' });
+      const lid = crypto.randomBytes(6).toString('hex');
+      listings[lid] = { lid, seller: b.id, item: { k: it.k, id: it.id }, price, status: 'active', at: Date.now() };
+      persist(); send(res, 200, { ok: true, lid });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/market/remove') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const l = listings[String(b.lid || '')];
+      if (!l || l.seller !== b.id) return send(res, 404, { error: 'gone' });
+      if (l.status !== 'active') return send(res, 409, { error: 'already sold' });
+      l.status = 'removed'; l.doneAt = Date.now(); persist();
+      send(res, 200, { ok: true, item: l.item });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/market/buy') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const l = listings[String(b.lid || '')];
+      if (!l || l.status !== 'active') return send(res, 409, { error: 'gone' });
+      if (l.seller === b.id) return send(res, 400, { error: 'own listing' });
+      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
+      if (lastSeen[l.seller] && lastSeen[l.seller].dnd) return send(res, 409, { error: 'dnd' });
+      if (lastSeen[b.id].coins < l.price + taxOf(l.price)) return send(res, 400, { error: 'not enough coins' });
+      l.status = 'sold'; l.buyer = b.id; l.doneAt = Date.now(); persist();
+      send(res, 200, { ok: true, price: l.price, tax: taxOf(l.price), item: l.item });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/duel/chat') {
@@ -620,7 +688,7 @@ process.on('uncaughtException', (e) => { console.log('Recovered from an error: '
 process.on('unhandledRejection', (e) => { console.log('Recovered from an error: ' + e); });
 
 function bye() {
-  try { fs.writeFileSync(DB, JSON.stringify({ players, google: googleMap, saves })); } catch (e) {}
+  try { fs.writeFileSync(DB, JSON.stringify({ players, google: googleMap, saves, listings })); } catch (e) {}
   process.exit(0);
 }
 process.on('SIGINT', bye);
