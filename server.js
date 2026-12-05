@@ -289,12 +289,74 @@ function readBody(req, cb, max) {
   });
 }
 
+// Live FX prices for trading.aleiapps.com via Twelve Data. The key stays on the server (env TWELVEDATA_API_KEY).
+// Free tier: 800 credits/day, 8/minute. We cache per pair and keep our own budget well under both limits.
+const FX_PAIRS = ['EURUSD','GBPUSD','USDJPY','USDCHF','AUDUSD','USDCAD','NZDUSD','EURGBP','EURJPY','EURCHF','EURAUD','EURCAD','EURNZD','GBPJPY','GBPCHF','GBPAUD','GBPCAD','GBPNZD','AUDJPY','AUDCHF','AUDCAD','AUDNZD','CADJPY','CADCHF','CHFJPY','NZDJPY','NZDCHF','NZDCAD'];
+const FX_SERIES_TTL = 6 * 3600 * 1000, FX_PRICE_TTL = 2 * 60 * 1000, FX_PER_MIN = 7, FX_PER_DAY = 750;
+const fxCache = {}, fxCalls = [], fxDay = { d: '', n: 0 };
+function fxBudget() {
+  const now = Date.now(), d = new Date().toISOString().slice(0, 10);
+  if (fxDay.d !== d) { fxDay.d = d; fxDay.n = 0; }
+  while (fxCalls.length && now - fxCalls[0] > 60000) fxCalls.shift();
+  if (fxCalls.length >= FX_PER_MIN || fxDay.n >= FX_PER_DAY) return false;
+  fxCalls.push(now); fxDay.n++; return true;
+}
+function tdGet(endpoint, params) {
+  return new Promise((resolve, reject) => {
+    const key = process.env.TWELVEDATA_API_KEY;
+    if (!key) return reject(new Error('no key'));
+    if (!fxBudget()) return reject(new Error('budget'));
+    const q = new URLSearchParams(Object.assign({}, params, { apikey: key })).toString();
+    const req = https.get('https://api.twelvedata.com/' + endpoint + '?' + q, { timeout: 10000 }, (r) => {
+      const chunks = []; let size = 0;
+      r.on('data', (c) => { size += c.length; if (size > 2e6) req.destroy(); else chunks.push(c); });
+      r.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+        if (!j || j.status === 'error' || j.code) return reject(new Error((j && j.message) || 'bad response'));
+        resolve(j);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+function fxMonday(dateStr) { const t = new Date(dateStr.slice(0, 10) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); }
+async function fxData(pair) {
+  const c = fxCache[pair] || (fxCache[pair] = {});
+  const sym = pair.slice(0, 3) + '/' + pair.slice(3), now = Date.now();
+  if (!c.weeks || now - c.weeksAt > FX_SERIES_TTL) {
+    try {
+      const j = await tdGet('time_series', { symbol: sym, interval: '1week', outputsize: '600', order: 'asc' });
+      const weeks = (j.values || []).map((v) => ({ k: fxMonday(v.datetime), d: v.datetime.slice(0, 10), c: Number(v.close) })).filter((w) => w.c > 0);
+      if (weeks.length) { c.weeks = weeks; c.weeksAt = now; }
+    } catch (e) { if (!c.weeks) throw e; }
+  }
+  if (!c.price || now - c.priceAt > FX_PRICE_TTL) {
+    try {
+      const j = await tdGet('price', { symbol: sym });
+      const v = Number(j.price); if (v > 0) { c.price = v; c.priceAt = now; }
+    } catch (e) { /* keep the last price or the last weekly close */ }
+  }
+  const weeks = c.weeks.slice(), today = new Date().toISOString().slice(0, 10), k = fxMonday(today);
+  if (c.price) {
+    const pd = new Date(c.priceAt).toISOString().slice(0, 10), last = weeks[weeks.length - 1];
+    if (last.k === fxMonday(pd)) weeks[weeks.length - 1] = { k: last.k, d: pd, c: c.price };
+    else if (last.k < fxMonday(pd)) weeks.push({ k: fxMonday(pd), d: pd, c: c.price });
+  }
+  return { source: 'twelvedata', pair, weeks, price: weeks[weeks.length - 1].c, priceAt: c.priceAt || c.weeksAt, week: k };
+}
+
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
 setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
   if (host === 'trading.aleiapps.com') {
+    if (req.method === 'GET' && url.pathname === '/api/fx') {
+      const pair = String(url.searchParams.get('pair') || '').toUpperCase();
+      if (FX_PAIRS.indexOf(pair) < 0) return send(res, 400, { error: 'bad pair' });
+      return fxData(pair).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
+    }
     if (req.method === 'POST' && url.pathname === '/api/try') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       const now = Date.now();
