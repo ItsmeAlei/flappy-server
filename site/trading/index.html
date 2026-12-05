@@ -1,125 +1,31 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Aleiapps Trading: pick a forex pair.">
-<meta name="theme-color" content="#2f7de1">
-<title>Trading · Aleiapps</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2f7de1"><title>Aleiapps · Private</title>
 <style>
-/* Same palette, fonts and bar as aleiapps.com. */
-:root{
-  --bg:#f3f7fb; --surface:#ffffff; --ink:#0f1d2e; --muted:#566678; --line:#d9e3ee;
-  --sky:#2f7de1; --sky-soft:#e3eefc; --sun:#f5b800; --sun-ink:#2b2100; --hero:#dcebf8;
-  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
-  --body:'DM Sans','Segoe UI',system-ui,sans-serif;
-  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+:root{--bg:#f3f7fb;--surface:#fff;--ink:#0f1d2e;--muted:#566678;--line:#d9e3ee;--sky:#2f7de1;--sun:#f5b800}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1522;--surface:#122033;--ink:#eaf1f9;--muted:#9db0c4;--line:#223650;--sky:#5aa2ff;--sun:#ffc929}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px}
+form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px}
+h1{margin:0 0 4px;font-size:22px}p{margin:0 0 16px;color:var(--muted);font-size:15px}
+input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus{outline:3px solid var(--sun);outline-offset:1px}
+button{margin-top:12px;width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:12px;background:var(--sun);color:#2b2100;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}#e{min-height:22px;margin-top:10px;color:#d03b3b;font-size:14px}
+</style></head><body>
+<form id="f" autocomplete="off"><h1>Aleiapps Trading</h1><p>This page is private. Enter the password to continue.</p>
+<input id="p" type="password" placeholder="Password" aria-label="Password" autofocus><button id="b" type="submit">Unlock</button><div id="e" role="alert"></div></form>
+<script>
+(function(){
+var S="69C8B/Xk2UXQDiAnAjrn4g==",V="HMgFzqOtTdW7jEmJ",C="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",N=600000;
+function d(s){var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+async function open(pw){
+  var k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  var key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:d(S),iterations:N,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["decrypt"]);
+  var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:d(V)},key,d(C));
+  var html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0b1522; --surface:#122033; --ink:#eaf1f9; --muted:#9db0c4; --line:#223650;
-  --sky:#5aa2ff; --sky-soft:#162c47; --sun:#ffc929; --sun-ink:#2b2100; --hero:#10233a; color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1080px;margin:0 auto}
-h1{font-family:var(--display);line-height:1.08;margin:0;letter-spacing:-.02em}
-p{margin:0}
-a:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
-
-.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
-.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(16px,env(safe-area-inset-left,0px))}
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
-.brand i{width:26px;height:26px;border-radius:50%;background:var(--sun);position:relative;box-shadow:inset -4px -4px 0 rgba(0,0,0,.12)}
-.brand i::after{content:"";position:absolute;right:5px;top:7px;width:5px;height:5px;border-radius:50%;background:#111}
-.brand small{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sky)}
-
-.hero{background:var(--hero);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));border-bottom:1px solid var(--line)}
-.hero .wrap{padding:56px max(16px,env(safe-area-inset-left,0px)) 48px}
-.eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sky)}
-.hero h1{font-size:clamp(40px,6.4vw,64px);font-weight:800;margin:14px 0 0}
-
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:48px}
-.card{background:var(--surface);border:2px solid var(--ink);border-radius:18px;padding:28px;min-width:0;box-shadow:6px 6px 0 var(--ink)}
-.card label{display:block;font:700 22px var(--display);letter-spacing:-.02em;margin-bottom:14px}
-select{width:100%;font:500 17px var(--mono);color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:12px 14px;cursor:pointer}
-
-footer{margin:80px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;border-top:1px solid var(--line);background:var(--surface)}
-footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:28px max(16px,env(safe-area-inset-left,0px));color:var(--muted);font-size:14px}
-footer a{color:var(--muted)}
-
-@media (max-width:760px){.pick{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-
-<header class="bar">
-  <div class="wrap">
-    <a class="brand" href="https://aleiapps.com" aria-label="Aleiapps home"><i></i>Aleiapps <small>Trading</small></a>
-  </div>
-</header>
-
-<main>
-  <div class="hero">
-    <div class="wrap">
-      <p class="eyebrow">trading.aleiapps.com</p>
-      <h1>Pick a pair</h1>
-    </div>
-  </div>
-
-  <div class="wrap">
-    <div class="pick">
-      <div class="card">
-        <label for="major">Select major pairs</label>
-        <select id="major" name="major">
-          <option value="" selected disabled>Choose a major pair</option>
-          <option>EURUSD</option>
-          <option>GBPUSD</option>
-          <option>USDJPY</option>
-          <option>USDCHF</option>
-          <option>AUDUSD</option>
-          <option>USDCAD</option>
-          <option>NZDUSD</option>
-        </select>
-      </div>
-      <div class="card">
-        <label for="minor">Select minor pairs</label>
-        <select id="minor" name="minor">
-          <option value="" selected disabled>Choose a minor pair</option>
-          <option>EURGBP</option>
-          <option>EURJPY</option>
-          <option>EURCHF</option>
-          <option>EURAUD</option>
-          <option>EURCAD</option>
-          <option>EURNZD</option>
-          <option>GBPJPY</option>
-          <option>GBPCHF</option>
-          <option>GBPAUD</option>
-          <option>GBPCAD</option>
-          <option>GBPNZD</option>
-          <option>AUDJPY</option>
-          <option>AUDCHF</option>
-          <option>AUDCAD</option>
-          <option>AUDNZD</option>
-          <option>CADJPY</option>
-          <option>CADCHF</option>
-          <option>CHFJPY</option>
-          <option>NZDJPY</option>
-          <option>NZDCHF</option>
-          <option>NZDCAD</option>
-        </select>
-      </div>
-    </div>
-  </div>
-</main>
-
-<footer>
-  <div class="wrap">
-    <span>© Aleiapps</span>
-    <a href="https://aleiapps.com">aleiapps.com</a>
-  </div>
-</footer>
-
-</body>
-</html>
+var f=document.getElementById("f"),p=document.getElementById("p"),e=document.getElementById("e"),b=document.getElementById("b");
+f.addEventListener("submit",function(ev){ev.preventDefault();if(!p.value)return;b.disabled=true;e.textContent="";
+  open(p.value).then(null,function(){b.disabled=false;e.textContent="Wrong password.";p.select();});});
+if(!window.crypto||!crypto.subtle){e.textContent="This browser can't open the page (needs HTTPS).";}
+})();
+</script></body></html>
