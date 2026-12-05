@@ -60,7 +60,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ctoast small{display:block;opacity:.6;font-size:11px;margin-top:2px}
 #game.playing #chatToasts,#game.vs #chatToasts{display:none}
 #game.playing #loginBtn,#game.vs #loginBtn{display:none!important}
-#gbtn{display:flex;justify-content:center;min-height:44px;margin:10px 0}
+#gbtn{display:flex;justify-content:center;min-height:44px;margin:10px 0;color-scheme:light}
+#gbtn>div{border-radius:999px;overflow:hidden;background:transparent}
+#gbtn iframe{color-scheme:light;border-radius:999px;background:transparent}
 #frBtn{position:absolute;top:172px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
 #game.playing #frBtn,#game.vs #frBtn{display:none!important}
 #lbBtn{position:absolute;top:116px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
@@ -182,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.29, non-official release"><b id="verTxt">Beta version 1.0.28</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.30, non-official release"><b id="verTxt">Beta version 1.0.28</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -220,6 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <div class="row"><span>Appearance</span><div class="seg"><button id="thLight" aria-pressed="false">Light</button><button id="thDark" aria-pressed="false">Dark</button></div></div>
       <div class="row"><label for="setName">Name</label><div class="nwrap"><input id="setName" maxlength="15" autocomplete="off" spellcheck="false"><button class="nbtn" id="setNameBtn" disabled>Confirm</button></div></div>
       <p class="hint" id="nameHint"></p>
+      <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
       <p class="hint" id="cHint">You can only change your country once every 3 days.</p>
       <div class="row"><span>Testing</span><button id="testCoins" class="tog">+1000 coins</button></div>
@@ -967,7 +970,7 @@ var SND={
   dark:function(){tone(700,.1,"triangle",.16);tone(470,.12,"triangle",.16,null,.09);tone(300,.24,"triangle",.16,null,.19);}
 };
 var setModal=$("setModal");
-function openSettings(){if(phase==="play")return;syncSettings();syncNameFields();syncCountry();setModal.hidden=false;}
+function openSettings(){if(phase==="play")return;syncSettings();gSettings();syncNameFields();syncCountry();setModal.hidden=false;}
 function closeSettings(){setModal.hidden=true;if(document.activeElement)document.activeElement.blur();}
 $("setBtn").addEventListener("click",openSettings);
 $("setClose").addEventListener("click",closeSettings);
@@ -1021,7 +1024,7 @@ var gCid="",gSent="";
 var GKEYS=["coins","owned","skin","acc","ownedA","ownedB","biome","best","bestDate","name","sound","theme","coinFrac"];
 function gPick(){var o={};GKEYS.forEach(function(k){if(S[k]!==undefined)o[k]=S[k];});return o;}
 function gInit(){
-  api("/api/config").then(function(c){gCid=(c&&c.googleClientId)||"";gShow();}).catch(function(){});
+  api("/api/config").then(function(c){gCid=(c&&c.googleClientId)||"";gShow();var f="";try{f=sessionStorage.getItem("flappy-login")||"";sessionStorage.removeItem("flappy-login");}catch(e){}if(f&&gCid&&!S.gUser){$("nameModal").hidden=true;gOpen();}}).catch(function(){});
   setInterval(gSync,20000);
   document.addEventListener("visibilitychange",function(){if(document.hidden)gSync();});
 }
@@ -1058,6 +1061,24 @@ function gCb(resp){
   }).catch(function(){$("dMsg").textContent="Login failed. Try again.";});
 }
 $("loginBtn").addEventListener("click",gOpen);
+function gSettings(){var on=!!S.gUser;$("gRow").hidden=!on;if(on)$("gWho").textContent=String(S.gUser).length>22?String(S.gUser).slice(0,21)+"\u2026":S.gUser;}
+function gAsk(sw){
+  setModal.hidden=true;dCur=null;dMode=sw?"gswitch":"glogout";dOpen(sw?"Switch account":"Log out");
+  var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
+  t.textContent=(sw?"This signs you out and lets you pick a different Google account. ":"This signs you out on this device. ")+"Your progress is saved to "+S.gUser+" and comes back when you log in again.";b.appendChild(t);
+  dBtn(sw?"Switch":"Log out","Cancel");
+}
+function gLogout(sw){
+  $("dA").disabled=true;$("dMsg").textContent="Saving...";
+  var done=function(){
+    var keep={sound:S.sound,theme:S.theme};
+    try{localStorage.removeItem("flappy-pid");localStorage.setItem("flappy-v1",JSON.stringify(keep));if(sw)sessionStorage.setItem("flappy-login","1");}catch(e){}
+    location.reload();
+  };
+  postJSON("/api/google/save",{id:myId,save:gPick()}).then(done,done);
+}
+$("gSwitch").addEventListener("click",function(){gAsk(true);});
+$("gOut").addEventListener("click",function(){gAsk(false);});
 function myName(){if(S.name&&badName(S.name)){S.name="";}if(!S.name){S.name="Player"+(100+Math.floor(Math.random()*900));save();}return S.name;}
 function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});}
 function postJSON(path,body){return api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
@@ -1591,6 +1612,7 @@ function showWaiting(p,wager,mode){
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";$("dBody").appendChild(c);dBtn("Cancel challenge","");
 }
 $("dA").addEventListener("click",function(){
+  if(dMode==="gswitch"||dMode==="glogout"){gLogout(dMode==="gswitch");return;}
   if(dMode==="aiwager"){aiRun(Math.floor(Number($("wagerIn").value)));return;}
   if(dMode==="aiover"||dMode==="aivsover"){dClose();return;}
   if(dMode==="aivswager"){aiVsStart(Math.floor(Number($("wagerIn").value)));return;}
@@ -1770,7 +1792,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.29",verShown="";
+var GAME_VERSION="1.0.30",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
