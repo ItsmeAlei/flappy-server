@@ -292,6 +292,16 @@ function readBody(req, cb, max) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
+  if (host === 'trading.aleiapps.com') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
+        if (err) return send(res, 500, 'trading page is missing', 'text/plain');
+        send(res, 200, buf.toString('utf8'), 'text/html; charset=utf-8');
+      });
+    }
+    return send(res, 404, 'Not found', 'text/plain');
+  }
   if (host === 'aleiapps.com' || host === 'www.aleiapps.com') {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
