@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.54, non-official release"><b id="verTxt">Beta version 1.0.54</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.55, non-official release"><b id="verTxt">Beta version 1.0.55</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -672,8 +672,14 @@ function drawAcc(c,r,acc,big){
     rect("#3b82f6",nx-0.75,ny-0.12,1.5,0.3);rect("#2f6bd6",nx-0.35,ny+0.12,0.28,0.45);rect("#fff",nx-0.75,ny+0.0,1.5,0.06);
   }
   if(acc.neck==="chain"){
-    c.strokeStyle="#ffc933";c.lineWidth=r*0.13;c.lineCap="round";c.beginPath();c.arc(r*nx,r*(ny-0.55),r*0.7,0.55,2.6);c.stroke();dot("#ffc933",nx,ny+0.08,0.17);dot("#e29b0f",nx,ny+0.08,0.07);
+    var cxn=r*nx,cyn=r*(ny-0.7),crd=r*1.0;
+    c.lineCap="round";
+    c.strokeStyle="#7a4a00";c.lineWidth=r*0.34;c.beginPath();c.arc(cxn,cyn,crd,0.2,2.94);c.stroke();
+    c.strokeStyle="#ffc933";c.lineWidth=r*0.22;c.beginPath();c.arc(cxn,cyn,crd,0.2,2.94);c.stroke();
+    c.strokeStyle="#fff1a8";c.lineWidth=r*0.07;c.setLineDash([r*0.12,r*0.2]);c.beginPath();c.arc(cxn,cyn,crd,0.2,2.94);c.stroke();c.setLineDash([]);
+    dot("#7a4a00",nx,ny+0.32,0.36);dot("#ffc933",nx,ny+0.32,0.28);dot("#e29b0f",nx,ny+0.32,0.14);dot("#fff1a8",nx-0.07,ny+0.25,0.06);
   }
+
 }
 function glowOn(){return S.glow!==false;}
 function drawBird(c,cx,cy,r,ang,sk,acc){
@@ -1915,14 +1921,15 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.54",verShown="";
+var GAME_VERSION="1.0.55",verShown="";
 var PATCH=[
-["1.0.54",["Global accessory count: see how many of each accessory exist across all players, in Store > Inventory"]],
-["1.0.54",["New Inventory tab in the Store: list your drops and accessories on the Market from there","Sellable items now only appear in the Store Inventory tab"]],
-["1.0.54",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
-["1.0.54",["Fixed the stacked debuff banner running off the screen"]],
-["1.0.54",["Dark mode now shows a moon and twinkling stars in every biome"]],
-["1.0.54",["Tap the version tag to read patch notes"]],
+["1.0.55",["Gold chain is bigger, thicker and easier to see"]],
+["1.0.55",["Global accessory count: see how many of each accessory exist across all players, in Store > Inventory"]],
+["1.0.55",["New Inventory tab in the Store: list your drops and accessories on the Market from there","Sellable items now only appear in the Store Inventory tab"]],
+["1.0.55",["Alpha Mogger Cat now has the legendary glow","New Settings option: turn glow effects on or off"]],
+["1.0.55",["Fixed the stacked debuff banner running off the screen"]],
+["1.0.55",["Dark mode now shows a moon and twinkling stars in every biome"]],
+["1.0.55",["Tap the version tag to read patch notes"]],
 ["1.0.48",["Accessories can now only be sold through the Market","Removed the coin buyback for accessories"]],
 ["1.0.47",["Rare, Legendary and Godlike AI bots added to the online list, each with Versus and Duel","Bots use their powers in Versus: Egg Shield, Nine Lives, Booster, Bats, Pipe Collapse and Godmode","Fixed a freeze caused by the biome pipe update"]],
 ["1.0.46",["Each biome now has tighter and more frequent pipes: Desert 5%, Snow 8%, Lava 11%, Jungle 14%"]],
