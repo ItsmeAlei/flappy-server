@@ -652,7 +652,7 @@ async function tlQuoteToUsd(pair, px) {
   return 1 / (await tlQuote('USD' + q)).mid;
 }
 // The5ers forex programs (checked against third-party summaries of the5ers.com plan pages, Sep to Nov 2026).
-// daily: fraction of the account size (null = no daily limit), max: static max loss. Must match PROGRAMS on the page.
+// daily: fraction of the account size (null = no daily limit), max: static max loss. Must match the The5ers entries of PROGRAMS on the page (Lucid futures programs are page-only: no broker orders).
 const T_PROGRAMS = {
   hs: { sizes: [2500, 5000, 10000, 25000, 50000, 100000], daily: (z) => (z >= 50000 ? 0.04 : 0.05), max: (z) => (z >= 50000 ? 0.08 : 0.10) },
   pg: { sizes: [5000, 10000, 20000, 50000], daily: () => 0.03, max: () => 0.06 },
@@ -1022,7 +1022,7 @@ async function brokerApi(req, res, p, sub) {
       if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'bad pair or direction' });
       if (!(lots >= 0.01 && lots <= 100)) return send(res, 400, { error: 'bad lot size' });
       if (!(stop > 0) || !(target > 0)) return send(res, 400, { error: 'A stop and a target are required.' });
-      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: 'Pick a The5ers program and account size.' });
+      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: /^(lp|lf|ld|ldi)$/.test(String(b.rules)) ? 'Lucid Trading accounts trade futures, so sending orders only works with a The5ers program.' : 'Pick a The5ers program and account size.' });
       const rules = { daily: prog.daily(acctSize), max: prog.max(acctSize) };
       if (brokerBusy) return send(res, 409, { error: 'Another order is being sent. Wait a moment.' });
       if (brokerRecent['p:' + pair] && now - brokerRecent['p:' + pair].at < 60000) return send(res, 409, { error: 'An order for ' + pair + ' was sent less than a minute ago.', duplicate: true });
