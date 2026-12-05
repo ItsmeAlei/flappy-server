@@ -22,7 +22,7 @@ function cleanAcc(a) {
   if (a && typeof a === 'object') Object.keys(ACC_OK).forEach((k) => { if (ACC_OK[k].indexOf(a[k]) > -1) o[k] = a[k]; });
   return o;
 }
-const SKINS = ['classic', 'purple', 'black', 'green', 'cow', 'chicken', 'cat', 'turtle', 'panda', 'shades', 'alphacat', 'f22','shadowcat', 'godcat'];
+const SKINS = ['classic', 'purple', 'black', 'green', 'cow', 'chicken', 'cat', 'turtle', 'panda', 'shades', 'horse', 'alphacat', 'f22','shadowcat', 'godcat', 'titan'];
 
 let players = {}, googleMap = {}, saves = {}, listings = {};
 try { const j = JSON.parse(fs.readFileSync(DB, 'utf8')); players = j.players || {}; googleMap = j.google || {}; saves = j.saves || {}; listings = j.listings || {}; } catch (e) {}
@@ -270,7 +270,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.57';
+const GAME_VERSION = '1.0.58';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));

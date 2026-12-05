@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.57, non-official release"><b id="verTxt">Beta version 1.0.57</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.58, non-official release"><b id="verTxt">Beta version 1.0.58</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -326,10 +326,12 @@ var SK=[
  {id:"turtle",name:"Turtle",body:"#5fae4e",wing:"#8fd17c",cost:100,kind:"turtle",rarity:"rare",ps:"shell",abTxt:"Passive: Hard Shell. Debuffs wear off 30% faster."},
  {id:"panda",name:"Panda",body:"#f8f8f8",wing:"#222222",cost:100,kind:"panda",rarity:"rare",ps:"bamboo",abTxt:"Passive: Bamboo Bonus. Each pipe you pass has a 10% chance to drop 3 bonus coins."},
  {id:"shades",name:"Cool cat",body:"#a39587",wing:"#bfb3a6",cost:100,kind:"shades",rarity:"rare",ps:"cool",abTxt:"Passive: Cool Focus. 25% of pipes spawn with a 12% wider gap."},
+ {id:"horse",name:"Horse",body:"#9a5b2f",wing:"#c98a52",cost:100,kind:"horse",rarity:"rare",ps:"gallop",abTxt:"Passive: Gallop. Every 12th pipe you pass sends you galloping: 1.5 seconds of invulnerability."},
  {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:500,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
  {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:500,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
  {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:500,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
- {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:2000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."}
+ {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:2000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."},
+ {id:"titan",name:"Titan",body:"#566070",wing:"#8794a8",cost:2000,kind:"titan",rarity:"godlike",ab:"titan",abTxt:"Ability: Titan Form. Tap Titan Form to grow into a giant for 10 seconds at double speed. You cannot be hurt, every pipe you touch is smashed in any biome, and each pipe smashed pays 1 bonus coin. Recharges every 40 coins."},
 ];
 var S={dDone:[],country:"",countryAt:0,acc:{head:"",face:"",neck:""},ownedA:[],best:0,bestDate:"",coins:0,owned:["classic"],skin:"classic",ownedB:["meadow"],biome:"meadow",sound:true,theme:""};
 try{var r=JSON.parse(localStorage.getItem("flappy-v1")||"null");if(r&&typeof r==="object")S=Object.assign(S,r);}catch(e){}
@@ -372,13 +374,13 @@ var phase="ready",by=GY*0.45,vy=0,pipes=[],score=0,off=0,t=0,overT=0,last=0,froz
 var vs=null,vsRng=null,vsStarted={};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;return((t2^t2>>>14)>>>0)/4294967296;};}
 function rnd(){return vs&&vsRng?vsRng():Math.random();}
-var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,BOOST=10,abReady=true,abProg=0,boostT=0,graceT=0,godOn=false;
+var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,BOOST=10,abReady=true,abProg=0,boostT=0,graceT=0,godOn=false,titanOn=false;
 function psKind(){return vs?"":(skin(S.skin).ps||"");}
 var shUsed=false;
 function abKind(){return skin(S.skin).ab||"";}
 function need(){return vs?VSNEED:ABNEED;}
 function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||batsLeft>0)return;abProg+=n;if(abProg>=need()){abReady=true;abProg=0;pops.push({x:BX+30,y:by-30,txt:"Ready!",life:1.2,c:"#7dffb0"});}}
-function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="god"){abReady=false;abProg=0;boostT=BOOST;godOn=true;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
+function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="god"){abReady=false;abProg=0;boostT=BOOST;godOn=true;SND.boost();}else if(k==="titan"){abReady=false;abProg=0;boostT=BOOST;titanOn=true;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
 var DEBUFFS={
  1:[{n:"Heavy Wings",g:1.25,f:1,s:1,w:0,fog:0},{n:"Thin Mist",g:1,f:1,s:1,w:0,fog:0.45},{n:"Tired Flaps",g:1,f:0.88,s:1,w:0,fog:0}],
  2:[{n:"Light Breeze",g:1,f:1,s:1,w:0.9,fog:0},{n:"Speed Up",g:1,f:1,s:1.3,w:0,fog:0},{n:"Slippery Wings",g:1.15,f:0.82,s:1,w:0,fog:0},{n:"Thick Fog",g:1,f:1,s:1,w:0,fog:1.15},{n:"Crosswind",g:1,f:1,s:1.1,w:1,fog:0},{n:"Narrow Gap",g:1,f:1,s:1,w:0,fog:0,gap:0.74},{n:"Pipe Rush",g:1,f:1,s:1,w:0,fog:0,sp:0.68}],
@@ -444,7 +446,7 @@ var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
 var dist=0;
-function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];shUsed=false;abReady=true;abProg=0;boostT=0;godOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
+function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];shUsed=false;abReady=true;abProg=0;boostT=0;godOn=false;titanOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
@@ -539,7 +541,7 @@ function update(dt){
   if(frozen>0){frozen-=dt;vy=0;return;}
   if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT2>0)dbT2-=dt;if(dbT<=0){dbT=0;dbT2=0;dbCur2=null;dbNext=score+dbGap(dbTier);}}
   if(dbAnn>0)dbAnn-=dt;
-  var bm=boostT>0?(godOn?3:1.5):1,sp=SPD*bm*dbMul("s");
+  var bm=boostT>0?(godOn?3:titanOn?2:1.5):1,sp=SPD*bm*dbMul("s");
   dist+=sp*dt;
   if(graceT>0)graceT-=dt;
   if(colT>0){colT-=dt;if(colT<=0){colT=0;graceT=0.7;}}
@@ -549,7 +551,8 @@ function update(dt){
     if(tgt===null)tgt=GY*0.45;
     by+=(tgt-by)*Math.min(1,6*dt);vy=0;
     if(godOn)pipes.forEach(function(p){if(!p.fall&&!p.eat&&p.x<W-10)p.fall=0.0001;});
-    if(boostT<=0){boostT=0;godOn=false;graceT=0.7;vy=0;}
+    if(titanOn)pipes.forEach(function(p){if(!p.fall&&!p.eat&&p.x<BX+70){p.fall=0.0001;if(!vs){addCoins(1);pops.push({x:BX+40,y:by-40,txt:"+1",life:0.8,c:"#ffd24a"});}}});
+    if(boostT<=0){boostT=0;godOn=false;titanOn=false;graceT=0.7;vy=0;}
   }else{vy+=GRAV*dbMul("g")*dt;var wn=dbMul("w");if(wn)vy+=wn*260*Math.sin((vs?dbWT:t)*2.3)*Math.cos((vs?dbWT:t)*0.7+1)*dt*3;by+=vy*dt;}
   off=(off+sp*dt)%24;
   for(var i=0;i<pipes.length;i++){pipes[i].x-=sp*dt;if(pipes[i].fall)pipes[i].fall+=dt;if(pipes[i].eat)pipes[i].eat+=dt;}
@@ -577,7 +580,7 @@ function update(dt){
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bnc=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bnc){S.coins+=bnc;runCoins+=bnc;pops.push({x:BX+30,y:by-30,txt:"+"+bnc,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs&&psKind()==="gallop"&&score%12===0){graceT=Math.max(graceT,1.5);pops.push({x:BX+30,y:by-30,txt:"Gallop!",life:1.2,c:"#ffd24a"});}if(!vs)addCoins(1);if(!vs){var pk2=psKind(),bnc=pk2==="luck"&&Math.random()<0.2?1:pk2==="bamboo"&&Math.random()<0.1?3:0;if(bnc){S.coins+=bnc;runCoins+=bnc;pops.push({x:BX+30,y:by-30,txt:"+"+bnc,life:1,c:"#ffd24a"});}}earn(1);save();hud();SND.score();dbCheck();if(!vs&&score>=20&&score%5===0)accDrop();}
   }
   if(vs&&vs.ai)aiBotTick(dt,sp/bm);
   if(by<R){by=R;if(vy<0)vy=0;}
@@ -706,6 +709,22 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
     drawAcc(c,r,acc,true);
     c.restore();return;
   }
+  if(sk.kind==="titan"){
+    var tm=boostT>0&&drawingMain&&titanOn;if(tm)c.scale(2.2,2.2);
+    if(glowOn()){var tg=c.createRadialGradient(0,0,r*0.6,0,0,r*2.4);tg.addColorStop(0,"rgba(255,122,41,"+(tm?0.55:0.3)+")");tg.addColorStop(1,"rgba(255,122,41,0)");c.fillStyle=tg;c.beginPath();c.arc(0,0,r*2.4,0,6.2832);c.fill();}
+    c.fillStyle=sk.body;c.beginPath();c.ellipse(0,0,r*1.2,r*1.05,0,0,6.2832);c.fill();
+    c.fillStyle="#3b4351";c.beginPath();c.ellipse(-r*0.1,r*0.35,r*0.95,r*0.6,0,0,Math.PI);c.fill();
+    c.strokeStyle="#aab6c8";c.lineWidth=r*0.08;c.beginPath();c.arc(0,0,r*1.1,0.2,2.9);c.stroke();
+    c.fillStyle=sk.wing;c.beginPath();c.moveTo(-r*0.3,-r*0.1);c.lineTo(-r*1.5,-r*0.9);c.lineTo(-r*1.1,-r*0.2);c.lineTo(-r*1.7,-r*0.1);c.lineTo(-r*1.05,r*0.3);c.lineTo(-r*1.35,r*0.8);c.lineTo(-r*0.3,r*0.5);c.closePath();c.fill();
+    c.fillStyle="#2c3340";c.beginPath();c.moveTo(r*0.3,-r*0.85);c.lineTo(r*0.45,-r*1.75);c.lineTo(r*0.7,-r*0.9);c.closePath();c.fill();
+    c.beginPath();c.moveTo(-r*0.35,-r*0.8);c.lineTo(-r*0.45,-r*1.6);c.lineTo(-r*0.05,-r*0.95);c.closePath();c.fill();
+    c.fillStyle="#2c3340";c.fillRect(r*0.2,-r*0.62,r*1.0,r*0.42);
+    c.fillStyle="#ff7a29";c.shadowColor="#ff7a29";c.shadowBlur=glowOn()?r*0.5:0;c.fillRect(r*0.5,-r*0.5,r*0.6,r*0.16);c.shadowBlur=0;c.shadowColor="transparent";
+    c.fillStyle="#6b7686";c.beginPath();c.moveTo(r*1.0,-r*0.05);c.lineTo(r*1.75,r*0.2);c.lineTo(r*1.0,r*0.5);c.closePath();c.fill();
+    c.fillStyle="#8794a8";c.beginPath();c.arc(-r*0.1,r*0.0,r*0.28,0,6.2832);c.fill();
+    drawAcc(c,r,acc,false);
+    c.restore();return;
+  }
   if(sk.kind==="god"){
     var gl=sk.rarity==="godlike"&&glowOn();
     if(gl){
@@ -797,6 +816,10 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
     c.strokeStyle="#c79a62";c.lineWidth=r*0.1;c.lineCap="round";
     c.beginPath();c.moveTo(-r*0.4,-r*0.8);c.lineTo(-r*0.4,r*0.6);c.moveTo(-r*1.1,-r*0.1);c.lineTo(r*0.3,-r*0.1);c.moveTo(-r*0.8,-r*0.55);c.lineTo(-r*0.0,r*0.35);c.moveTo(-r*0.0,-r*0.55);c.lineTo(-r*0.8,r*0.35);c.stroke();
   }
+  if(sk.kind==="horse"){
+    TRI(sk.body,-r*0.0,-r*0.75,r*0.12,-r*1.5,r*0.42,-r*0.85);TRI(sk.body,r*0.4,-r*0.85,r*0.72,-r*1.5,r*0.9,-r*0.6);
+    E("#3d210d",-r*0.45,-r*0.75,r*0.4,r*0.3);E("#3d210d",-r*0.8,-r*0.3,r*0.28,r*0.34);E("#3d210d",r*0.15,-r*0.92,r*0.2,r*0.18);
+  }
   if(sk.kind==="panda"){
     E("#222",r*0.05,-r*0.95,r*0.3,r*0.3);E("#222",r*0.72,-r*0.9,r*0.28,r*0.28);
     c.save();c.translate(r*0.5,-r*0.3);c.rotate(-0.35);E("#222",0,0,r*0.5,r*0.36);c.restore();
@@ -831,6 +854,8 @@ function drawBird(c,cx,cy,r,ang,sk,acc){
     c.stroke();
   }else if(sk.kind==="turtle"){
     E("#7cc46a",r*1.05,r*0.1,r*0.42,r*0.34);E("#2b4d22",r*1.2,r*0.05,r*0.05,r*0.05);
+  }else if(sk.kind==="horse"){
+    E("#b87843",r*1.1,r*0.22,r*0.62,r*0.42);E("#3d210d",r*1.45,r*0.16,r*0.06,r*0.08);E("#3d210d",r*1.45,r*0.36,r*0.06,r*0.08);
   }else if(sk.kind==="panda"){
     E("#222",r*1.12,r*0.08,r*0.2,r*0.14);
   }else if(sk.kind==="cow"){
@@ -936,6 +961,10 @@ function abUI(){
     if(boostT>0){txt="Boosting "+boostT.toFixed(1)+"s";cls="act";b.disabled=true;}
     else if(abReady){txt="Booster";cls="rdy";b.disabled=false;}
     else{txt="Booster "+abProg+"/"+need();cls="chg";b.disabled=true;}
+  }else if(k==="titan"){
+    if(boostT>0){txt="Titan "+boostT.toFixed(1)+"s";cls="act";b.disabled=true;}
+    else if(abReady){txt="Titan Form";cls="rdy";b.disabled=false;}
+    else{txt="Titan Form "+abProg+"/"+need();cls="chg";b.disabled=true;}
   }else if(k==="god"){
     if(boostT>0){txt="Godmode "+boostT.toFixed(1)+"s";cls="act";b.disabled=true;}
     else if(abReady){txt="Godmode";cls="rdy";b.disabled=false;}
@@ -1004,7 +1033,7 @@ function draw(){
   }
   if(phase!=="ready")label(String(score),56,90);
   if(phase==="play"&&frozen>0)label("Get ready "+Math.ceil(frozen),30,200);
-  if(boostT>0)label((godOn?"GODMODE ":"BOOST ")+boostT.toFixed(1)+"s",24,150);
+  if(boostT>0)label((godOn?"GODMODE ":titanOn?"TITAN ":"BOOST ")+boostT.toFixed(1)+"s",24,150);
   if(colT>0)label("COLLAPSE "+colT.toFixed(1)+"s",24,150);
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
@@ -1935,8 +1964,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.57",verShown="";
+var GAME_VERSION="1.0.58",verShown="";
 var PATCH=[
+["1.0.58",["New rare bird: Horse, with the Gallop skill (1.5 seconds of invulnerability every 12th pipe)","New Godlike bird: Titan, with Titan Form (10 seconds as a giant at double speed, invulnerable, smashing every pipe for bonus coins)"]],
 ["1.0.57",["The game now keeps running when you switch tabs or minimise the browser, so races, duels and the AI keep going"]],
 ["1.0.56",["All legendary birds are now unkillable while their ability is active, including Bats until the swarm finishes"]],
 ["1.0.55",["Gold chain is bigger, thicker and easier to see"]],
