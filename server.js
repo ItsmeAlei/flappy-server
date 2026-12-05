@@ -29,7 +29,7 @@ try { const j = JSON.parse(fs.readFileSync(DB, 'utf8')); players = j.players || 
 let CONF = {};
 try { CONF = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')) || {}; } catch (e) {}
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || CONF.googleClientId || '').trim();
-const SAVE_KEYS = ['coins', 'owned', 'skin', 'acc', 'ownedA', 'ownedB', 'biome', 'best', 'bestDate', 'name', 'sound', 'theme', 'coinFrac'];
+const SAVE_KEYS = ['coins', 'owned', 'skin', 'acc', 'ownedA', 'ownedB', 'biome', 'best', 'bestDate', 'name', 'sound', 'theme', 'coinFrac', 'country', 'countryAt'];
 function cleanSave(o) {
   const out = {};
   if (!o || typeof o !== 'object') return out;
@@ -261,7 +261,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.30';
+const GAME_VERSION = '1.0.31';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -559,8 +559,10 @@ const server = http.createServer((req, res) => {
       if (pl.country && pl.countryAt && now < pl.countryAt + COUNTRY_COOLDOWN) {
         return send(res, 429, { error: 'cooldown', until: pl.countryAt + COUNTRY_COOLDOWN });
       }
-      pl.country = cc; pl.countryAt = now; persist();
-      send(res, 200, { ok: true, country: cc, until: now + COUNTRY_COOLDOWN });
+      const at = Number(b.at);
+      const restore = !pl.country && at > now - COUNTRY_COOLDOWN && at <= now;
+      pl.country = cc; pl.countryAt = restore ? at : now; persist();
+      send(res, 200, { ok: true, country: cc, until: pl.countryAt + COUNTRY_COOLDOWN });
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/name-free') {
