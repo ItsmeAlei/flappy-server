@@ -184,7 +184,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.47, non-official release"><b id="verTxt">Beta version 1.0.47</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.48, non-official release"><b id="verTxt">Beta version 1.0.48</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -384,7 +384,7 @@ var BNARROW={meadow:0,desert:5,snow:8,lava:11,jungle:14};
 function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
 var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
-var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. Pipes 5% tighter and more frequent. 1.1x coins.",snow:"Hazard: Snow Storm. Pipes 8% tighter and more frequent. 1.15x coins.",lava:"Hazard: Ash Storm. Pipes 11% tighter and more frequent. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). Pipes 14% tighter and more frequent. 1.25x coins."};
+var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins."};
 function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;S.coins+=w;runCoins+=w;}
 function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/(BHARD[S.biome]||1)));}
 function biomeDeb(tier){
@@ -1885,7 +1885,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.47",verShown="";
+var GAME_VERSION="1.0.48",verShown="";
 (function(){var vt=$("verTxt");if(vt)vt.textContent="Beta version "+GAME_VERSION;var bt=$("betaTag");if(bt)bt.setAttribute("aria-label","Beta version "+GAME_VERSION+", non-official release");})();
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
@@ -1956,23 +1956,11 @@ function renderInv(){
     iRow(box,pc,it.name,RARITY[it.rarity||"common"].label,eq?"Equipped":"Equip",function(){S.skin=it.id;save();hud();renderInv();},eq,it.rarity);
   });
   iHead(box,"Accessories");
-  if(!accs.length){var e=document.createElement("p");e.className="lbempty";e.textContent="None yet. Buy some in the Store.";box.appendChild(e);}
+  if(!accs.length){var e=document.createElement("p");e.className="lbempty";e.textContent="None yet. They drop past 20 points, or buy them on the Market.";box.appendChild(e);}
   accs.forEach(function(it){
     var pc=document.createElement("canvas");pc.width=64;pc.height=64;var o={};o[it.slot]=it.id;drawBird(pc.getContext("2d"),30,38,16,0,SK[0],o);
     var on=S.acc[it.slot]===it.id;
     iRow(box,pc,it.name,ACCSLOT[it.slot]+(on?" · worn":""),on?"Remove":"Wear",function(){S.acc[it.slot]=on?"":it.id;save();hud();renderInv();});
-    var row=box.lastChild,wb=row.querySelector("button"),price=Math.max(1,Math.round(it.cost/2));
-    var col=document.createElement("div");col.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";
-    row.insertBefore(col,wb);col.appendChild(wb);
-    var sb=document.createElement("button");sb.textContent="Sell "+price;sb.style.cssText="background:transparent;border:2px solid currentColor";
-    var armed=0;
-    sb.addEventListener("click",function(){
-      if(!armed){armed=1;sb.textContent="Sure? +"+price;setTimeout(function(){if(sb.isConnected){armed=0;sb.textContent="Sell "+price;}},3000);return;}
-      var i=S.ownedA.indexOf(it.id);if(i<0)return;
-      S.ownedA.splice(i,1);if(S.acc[it.slot]===it.id)S.acc[it.slot]="";
-      S.coins+=price;save();hud();SND.buy();renderInv();
-    });
-    col.appendChild(sb);
   });
   iHead(box,"Biomes");
   bios.forEach(function(it){
@@ -2066,12 +2054,12 @@ function renderShop(box){
     var pc=document.createElement("canvas");pc.width=64;pc.height=64;var c=pc.getContext("2d");
     if(d.acc){var oa={};oa[d.slot]=d.acc;drawBird(c,30,38,16,0,SK[0],oa);}else{c.fillStyle=d.color||"#ccc";c.beginPath();c.arc(32,32,18,0,6.2832);c.fill();}
     var nm=document.createElement("div");nm.className="nm";nm.textContent=d.name+(d.acc?" (accessory)":"")+" \u00d7"+n;
-    var sm=document.createElement("small");sm.textContent="Sells for "+d.sell+" coins each"+(d.acc?(S.ownedA.indexOf(d.acc)>-1?" \u00b7 already owned":" \u00b7 or keep it to wear"):"");nm.appendChild(sm);
-    var b=document.createElement("button");b.setAttribute("data-sell",d.id);b.textContent="Sell "+d.sell;
-    var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";bx.appendChild(b);
+    var sm=document.createElement("small");sm.textContent=d.acc?"Sold only on the Market"+(S.ownedA.indexOf(d.acc)>-1?" \u00b7 already owned":" \u00b7 or keep it to wear"):"Sells for "+d.sell+" coins each";nm.appendChild(sm);
+    var bx=document.createElement("div");bx.style.cssText="display:flex;flex-direction:column;gap:6px;margin-left:auto";
+    if(!d.acc){var b=document.createElement("button");b.setAttribute("data-sell",d.id);b.textContent="Sell "+d.sell;bx.appendChild(b);}
     if(d.acc){var lb=document.createElement("button");lb.setAttribute("data-list","drop:"+d.acc);lb.textContent="List";bx.appendChild(lb);}
     if(d.acc&&S.ownedA.indexOf(d.acc)<0){var kb=document.createElement("button");kb.setAttribute("data-keep",d.id);kb.textContent="Keep";bx.appendChild(kb);}
-    if(n>1){var a=document.createElement("button");a.setAttribute("data-sellall",d.id);a.textContent="Sell all "+n*d.sell;bx.appendChild(a);}
+    if(n>1&&!d.acc){var a=document.createElement("button");a.setAttribute("data-sellall",d.id);a.textContent="Sell all "+n*d.sell;bx.appendChild(a);}
     row.appendChild(pc);row.appendChild(nm);row.appendChild(bx);
     box.appendChild(row);
   });
