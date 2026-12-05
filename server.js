@@ -346,6 +346,33 @@ async function fxData(pair) {
   return { source: 'twelvedata', pair, weeks, price: weeks[weeks.length - 1].c, priceAt: c.priceAt || c.weeksAt, week: k };
 }
 
+// Candle history for the replay simulator. period -> candle size, how far back the replay starts, and cache time.
+const SIM_PERIODS = {
+  '1w': { interval: '15min', days: 7, size: 800, ttl: 15 * 60000 },
+  '1m': { interval: '1h', days: 30, size: 900, ttl: 30 * 60000 },
+  '3m': { interval: '4h', days: 91, size: 700, ttl: 60 * 60000 },
+  '6m': { interval: '4h', days: 182, size: 1300, ttl: 60 * 60000 },
+  '1y': { interval: '1day', days: 365, size: 400, ttl: 3 * 3600000 },
+};
+const simCache = {};
+async function simCandles(pair, period) {
+  const cfg = SIM_PERIODS[period], key = pair + ':' + period, now = Date.now();
+  const c = simCache[key];
+  if (!c || now - c.at > cfg.ttl) {
+    try {
+      const j = await tdGet('time_series', { symbol: pair.slice(0, 3) + '/' + pair.slice(3), interval: cfg.interval, outputsize: String(cfg.size), order: 'asc', timezone: 'UTC' });
+      const candles = (j.values || []).map((v) => ({
+        t: Math.floor(Date.parse(v.datetime.replace(' ', 'T') + (v.datetime.length > 10 ? 'Z' : 'T00:00:00Z')) / 1000),
+        o: Number(v.open), h: Number(v.high), l: Number(v.low), c: Number(v.close),
+      })).filter((k) => k.t > 0 && k.o > 0 && k.h > 0 && k.l > 0 && k.c > 0);
+      if (candles.length > 20) simCache[key] = { at: now, candles };
+    } catch (e) { if (!c) throw e; }
+  }
+  const candles = (simCache[key] || c).candles, from = Math.floor(now / 1000) - cfg.days * 86400;
+  let start = candles.findIndex((k) => k.t >= from); if (start < 1) start = Math.max(1, candles.length - 50);
+  return { source: 'twelvedata', pair, period, interval: cfg.interval, start, candles };
+}
+
 // Google sign-in and per-user trade history for trading.aleiapps.com.
 // GOOGLE_CLIENT_ID comes from the environment. Trades live in trades.json next to this file (git-ignored, like scores.json).
 const TRADES_DB = process.env.TRADING_DATA_FILE || path.join(DIR, 'trades.json');
@@ -478,6 +505,11 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
   if (host === 'trading.aleiapps.com') {
+    if (req.method === 'GET' && url.pathname === '/api/fx/candles') {
+      const pair = String(url.searchParams.get('pair') || '').toUpperCase(), period = String(url.searchParams.get('period') || '');
+      if (FX_PAIRS.indexOf(pair) < 0 || !SIM_PERIODS[period]) return send(res, 400, { error: 'bad pair or period' });
+      return simCandles(pair, period).then((d) => send(res, 200, d), (e) => send(res, 503, { error: 'unavailable', why: ['no key', 'budget'].indexOf(e.message) > -1 ? e.message : 'upstream' }));
+    }
     if (req.method === 'GET' && url.pathname === '/api/fx/status') {
       const iso = (t) => (t ? new Date(t).toISOString() : null);
       const now = Date.now();
