@@ -119,8 +119,7 @@ const ONLINE_TTL = 30 * 1000;
 const DUEL_TTL = 60 * 1000;
 const DUEL_KEEP = 24 * 3600 * 1000;
 const MAX_WAGER = 100000;
-const AI_MAX = 20;
-const AI_WIN_PCT = 30;
+const AI_TIERS = { common: { max: 20, win: 30 }, rare: { max: 50, win: 25 }, legendary: { max: 100, win: 20 }, godlike: { max: 500, win: 10 } };
 const CHAT_WINDOW = 15 * 60 * 1000;
 function cleanMsg(t) {
   const raw = String(t || '').replace(/[\u0000-\u001f\u007f<>&"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -271,7 +270,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.43';
+const GAME_VERSION = '1.0.44';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -423,10 +422,12 @@ const server = http.createServer((req, res) => {
     return readBody(req, (b) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
       const wager = Math.floor(Number(b.wager));
-      if (!(wager >= 1 && wager <= AI_MAX)) return send(res, 400, { error: 'bad wager' });
+      const tier = AI_TIERS[String(b.tier || 'common')];
+      if (!tier) return send(res, 400, { error: 'bad tier' });
+      if (!(wager >= 1 && wager <= tier.max)) return send(res, 400, { error: 'bad wager' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       if (lastSeen[b.id].coins < wager) return send(res, 400, { error: 'not enough coins' });
-      send(res, 200, { ok: true, won: crypto.randomInt(100) < AI_WIN_PCT, wager });
+      send(res, 200, { ok: true, won: crypto.randomInt(100) < tier.win, wager });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/duel/challenge') {
