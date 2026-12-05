@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Aleiapps is an independent studio making multiplayer browser games. Play Flappy now.">
+<meta name="theme-color" content="#2f7de1">
+<title>Aleiapps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: sticky bar, hero with a live self-playing mini game, one featured app, update log, about, privacy summary, footer. Sky-and-ink palette with the game's own yellow as the single warm accent. */
+:root{
+  --bg:#f3f7fb; --surface:#ffffff; --ink:#0f1d2e; --muted:#566678; --line:#d9e3ee;
+  --sky:#2f7de1; --sky-soft:#e3eefc; --sun:#f5b800; --sun-ink:#2b2100; --pipe:#3aa65a; --hero:#dcebf8;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'DM Sans','Segoe UI',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b1522; --surface:#122033; --ink:#eaf1f9; --muted:#9db0c4; --line:#223650;
+  --sky:#5aa2ff; --sky-soft:#162c47; --sun:#ffc929; --sun-ink:#2b2100; --pipe:#49b86a; --hero:#10233a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1522; --surface:#122033; --ink:#eaf1f9; --muted:#9db0c4; --line:#223650;
+  --sky:#5aa2ff; --sky-soft:#162c47; --sun:#ffc929; --sun-ink:#2b2100; --pipe:#49b86a; --hero:#10233a; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.02em}
+p{margin:0}
+a{color:var(--sky)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:8px}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
+.brand i{width:26px;height:26px;border-radius:50%;background:var(--sun);position:relative;box-shadow:inset -4px -4px 0 rgba(0,0,0,.12)}
+.brand i::after{content:"";position:absolute;right:5px;top:7px;width:5px;height:5px;border-radius:50%;background:#111}
+nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px;padding:6px 12px;border-radius:999px}
+nav a:hover{color:var(--ink);background:var(--sky-soft)}
+
+/* hero */
+.hero{background:var(--hero);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:64px max(16px,env(safe-area-inset-left,0px)) 56px}
+.eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sky)}
+.hero h1{font-size:clamp(40px,6.4vw,72px);font-weight:800;margin:14px 0 18px}
+.hero h1 em{font-style:normal;background:linear-gradient(transparent 62%,var(--sun) 62% 92%,transparent 92%);padding:0 .06em}
+.lede{font-size:19px;color:var(--muted);max-width:34em}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;font:700 16px var(--body);padding:13px 22px;border-radius:12px;text-decoration:none;border:2px solid transparent;cursor:pointer}
+.btn.pri{background:var(--sun);color:var(--sun-ink)}
+.btn.pri:hover{filter:brightness(1.05)}
+.btn.sec{border-color:var(--ink);color:var(--ink);background:transparent}
+.btn.sec:hover{background:var(--surface)}
+.stage{position:relative;border-radius:20px;overflow:hidden;border:2px solid var(--ink);background:#8fd0f2;aspect-ratio:3/4;max-height:460px;margin:0 auto;width:100%;max-width:345px;box-shadow:8px 8px 0 var(--ink)}
+.stage canvas{display:block;width:100%;height:100%}
+.stage figcaption{position:absolute;left:10px;bottom:8px;font:500 11px var(--mono);color:#0f1d2e;background:rgba(255,255,255,.75);padding:3px 8px;border-radius:999px}
+
+/* sections */
+section{padding:72px 0 8px}
+.sh{display:flex;flex-direction:column;gap:10px;margin-bottom:32px;max-width:40em}
+.sh h2{font-size:clamp(30px,4.4vw,44px);font-weight:800}
+.sh p{color:var(--muted)}
+
+/* featured app */
+.app{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--ink);border-radius:22px;overflow:hidden;background:var(--surface)}
+.app .l{padding:36px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.app .r{background:var(--sky-soft);padding:36px;display:flex;flex-direction:column;gap:14px;border-left:2px solid var(--ink);min-width:0}
+.tag{align-self:flex-start;font:500 12px var(--mono);letter-spacing:.06em;background:var(--sun);color:var(--sun-ink);padding:4px 10px;border-radius:999px}
+.app h3{font-size:34px;font-weight:800}
+.app .l p{color:var(--muted)}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:6px}
+.fact{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.fact b{display:block;font:800 26px var(--display);letter-spacing:-.02em}
+.fact span{font-size:13px;color:var(--muted)}
+.feat{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
+.feat li{display:flex;gap:12px;align-items:flex-start}
+.feat li::before{content:"";flex:none;width:10px;height:10px;margin-top:9px;border-radius:50%;background:var(--sky)}
+.feat b{display:block;font-weight:700}
+.feat span{color:var(--muted);font-size:15px}
+.soon{margin-top:20px;border:2px dashed var(--line);border-radius:16px;padding:20px 24px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.soon b{color:var(--ink);font-family:var(--display);font-size:19px}
+
+/* log */
+.log{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.log li{position:relative;padding:0 0 26px 28px;display:grid;gap:4px}
+.log li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:3px solid var(--sky)}
+.log li:first-child::before{background:var(--sun);border-color:var(--ink)}
+.log time{font:500 13px var(--mono);color:var(--sky)}
+.log b{font:700 19px var(--display)}
+.log span{color:var(--muted);max-width:44em}
+
+/* about + privacy */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;min-width:0}
+.card h3{font-size:24px;font-weight:700;margin-bottom:10px}
+.card p+p{margin-top:10px}
+.card p,.card li{color:var(--muted);font-size:16px}
+.card ul{margin:10px 0 0;padding-left:20px}
+.card li{margin-bottom:4px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.links a{font-weight:700;text-decoration:none;border:2px solid var(--ink);color:var(--ink);padding:9px 16px;border-radius:12px;background:transparent}
+.links a:hover{background:var(--sky-soft)}
+
+footer{margin:80px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;border-top:1px solid var(--line);background:var(--surface)}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:28px max(16px,env(safe-area-inset-left,0px));color:var(--muted);font-size:14px}
+footer a{color:var(--muted)}
+
+@media (max-width:860px){
+  .hero .wrap,.app,.two{grid-template-columns:1fr}
+  .app .r{border-left:0;border-top:2px solid var(--ink)}
+  .hero .wrap{padding-top:40px;gap:32px}
+  .stage{max-height:420px}
+  section{padding-top:56px}
+  .app .l,.app .r{padding:26px}
+}
+@media (max-width:520px){nav a{padding:6px 8px;font-size:14px}.brand{font-size:19px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Aleiapps home"><i></i>Aleiapps</a>
+    <nav aria-label="Main">
+      <a href="#apps">Apps</a><a href="#updates">Updates</a><a href="#about">About</a><a href="#privacy">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Independent app studio</p>
+        <h1>Small games, made to be <em>played together.</em></h1>
+        <p class="lede">Aleiapps builds quick, polished browser games with real multiplayer: race a friend on the same course, flip coins for bragging rights, or take on the leaderboard.</p>
+        <div class="cta">
+          <a class="btn pri" href="https://flappy.aleiapps.com" target="_blank" rel="noopener">Play Flappy now</a>
+          <a class="btn sec" href="#apps">See our apps</a>
+        </div>
+      </div>
+      <figure class="stage" style="margin:0">
+        <canvas id="demo" width="345" height="460" aria-label="A bird flying through pipes on its own"></canvas>
+        <figcaption>live demo, plays itself</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section id="apps">
+      <div class="sh">
+        <p class="eyebrow">Apps</p>
+        <h2>One game, built properly.</h2>
+        <p>Flappy is live around the clock. It runs in any browser on a phone or computer, with nothing to install.</p>
+      </div>
+      <article class="app">
+        <div class="l">
+          <span class="tag">LIVE · BETA 1.0.32</span>
+          <h3>Flappy</h3>
+          <p>A fast one-tap flyer with a full multiplayer layer on top: duels with real bets, same-course versus races, spectating, friends and a global leaderboard.</p>
+          <div class="facts">
+            <div class="fact"><b>13</b><span>bird skins, up to legendary</span></div>
+            <div class="fact"><b>5</b><span>biomes with their own hazards</span></div>
+            <div class="fact"><b>3</b><span>debuff tiers as scores climb</span></div>
+            <div class="fact"><b>24/7</b><span>servers, always online</span></div>
+          </div>
+          <div class="cta" style="margin-top:8px">
+            <a class="btn pri" href="https://flappy.aleiapps.com" target="_blank" rel="noopener">Play Flappy</a>
+          </div>
+        </div>
+        <div class="r">
+          <ul class="feat">
+            <li><div><b>Versus races</b><span>Two players fly the same seeded course at once. First to crash loses, and the bird that pulls ahead leaves the other's screen.</span></div></li>
+            <li><div><b>Duels and bets</b><span>Coin-flip duels or races for coins, with a post-match chat and instant rematches.</span></div></li>
+            <li><div><b>Spectate live</b><span>Watch any versus match in split screen, seeing both players' views.</span></div></li>
+            <li><div><b>Abilities and skins</b><span>Legendary birds bring pipe collapse, a ten-second booster, or a bat swarm that eats the next 20 pipes.</span></div></li>
+            <li><div><b>A human-like AI</b><span>Bet against a bot that reacts late, aims off-centre and slips like a person.</span></div></li>
+            <li><div><b>Google sign-in</b><span>Keep your coins, skins and progress on any device.</span></div></li>
+          </ul>
+        </div>
+      </article>
+      <div class="soon"><div><b>What's next</b><br>More Aleiapps titles are in the works.</div><a class="btn sec" href="#about">Follow along</a></div>
+    </section>
+
+    <section id="updates">
+      <div class="sh">
+        <p class="eyebrow">Update log</p>
+        <h2>Shipping every few days.</h2>
+        <p>Flappy updates itself on the server within a minute of each release. Recent versions:</p>
+      </div>
+      <ol class="log" reversed>
+        <li><time>Beta 1.0.31</time><b>Country flags on the leaderboard</b><span>Player countries are restored on the server so the right flag shows next to every name.</span></li>
+        <li><time>Beta 1.0.30</time><b>Switch account</b><span>Log out or move to a different Google account from Settings. Progress is saved to the account you leave.</span></li>
+        <li><time>Beta 1.0.28</time><b>Chat that follows you</b><span>After closing the post-match chat, new messages pop up for ten seconds and reconnect with one tap.</span></li>
+        <li><time>Beta 1.0.26</time><b>An AI that flies like a person</b><span>Reaction delay, aim error and lapses of attention, tuned to your best score.</span></li>
+        <li><time>Beta 1.0.25</time><b>Versus the AI, and true positions</b><span>Race a bot for up to 20 coins. In player versus player, a faster rival now slides off your screen.</span></li>
+      </ol>
+    </section>
+
+    <section id="about">
+      <div class="sh">
+        <p class="eyebrow">About</p>
+        <h2>Built by one developer, in the open.</h2>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h3>The studio</h3>
+          <p>Aleiapps is an independent studio that makes games people can jump into within a second and keep coming back to with friends.</p>
+          <p>Each game ships as a web app first, so it works on every phone and computer, then grows from player feedback.</p>
+        </div>
+        <div class="card">
+          <h3>Get in touch</h3>
+          <p>Found a bug, or have an idea for the game? The code and issue tracker are public.</p>
+          <div class="links">
+            <a href="https://github.com/ItsmeAlei/flappy-server" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://flappy.aleiapps.com" target="_blank" rel="noopener">flappy.aleiapps.com</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="sh">
+        <p class="eyebrow">Privacy</p>
+        <h2>What Flappy stores, in plain words.</h2>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h3>Data we keep</h3>
+          <ul>
+            <li>A random player ID created in your browser</li>
+            <li>Your display name, country and chosen skin</li>
+            <li>Scores for the leaderboard</li>
+            <li>Chat messages from duels, for a short time</li>
+            <li>If you sign in with Google: your account ID, email and saved progress</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>What we don't do</h3>
+          <ul>
+            <li>No ads and no tracking cookies</li>
+            <li>No selling or sharing of player data</li>
+            <li>No access to anything in your Google account beyond your sign-in</li>
+          </ul>
+          <p style="margin-top:12px">This is a summary of how the game works today, not a full legal policy.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr">2026</span> Aleiapps. All rights reserved.</span>
+    <span>Made with care · <a href="https://flappy.aleiapps.com" target="_blank" rel="noopener">Play Flappy</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  try{document.getElementById("yr").textContent=new Date().getFullYear();}catch(e){}
+  var cv=document.getElementById("demo");if(!cv)return;
+  var x=cv.getContext("2d"),W=345,H=460,GY=H-46;
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var by=H*0.42,vy=0,pipes=[],off=0,t=0,GAP=118,PW=48,BX=96,R=13,SPD=88,seed=7;
+  function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
+  function spawn(px){var lo=GAP/2+50,hi=GY-GAP/2-50;pipes.push({x:px,gy:lo+rnd()*(hi-lo)});}
+  for(var i=0;i<4;i++)spawn(W+30+i*190);
+  var cloud=[[40,60,1],[210,110,.8],[120,190,.6]];
+  function draw(){
+    var sky=x.createLinearGradient(0,0,0,GY);sky.addColorStop(0,"#79c4ee");sky.addColorStop(1,"#cdeafa");
+    x.fillStyle=sky;x.fillRect(0,0,W,H);
+    x.fillStyle="rgba(255,255,255,.85)";
+    cloud.forEach(function(c){var cx=((c[0]-off*0.2*c[2])%(W+120)+W+120)%(W+120)-60;x.beginPath();x.ellipse(cx,c[1],34*c[2],14*c[2],0,0,6.3);x.ellipse(cx+20*c[2],c[1]-8*c[2],22*c[2],12*c[2],0,0,6.3);x.fill();});
+    pipes.forEach(function(p){
+      x.fillStyle="#3aa65a";x.strokeStyle="#1d6a37";x.lineWidth=2;
+      var top=p.gy-GAP/2,bot=p.gy+GAP/2;
+      x.fillRect(p.x,-4,PW,top+4);x.strokeRect(p.x,-4,PW,top+4);
+      x.fillRect(p.x,bot,PW,GY-bot);x.strokeRect(p.x,bot,PW,GY-bot);
+      x.fillStyle="#4ec36f";x.fillRect(p.x-4,top-16,PW+8,16);x.strokeRect(p.x-4,top-16,PW+8,16);
+      x.fillRect(p.x-4,bot,PW+8,16);x.strokeRect(p.x-4,bot,PW+8,16);
+    });
+    x.fillStyle="#d8c58a";x.fillRect(0,GY,W,H-GY);x.fillStyle="#6cc24a";x.fillRect(0,GY,W,10);
+    x.fillStyle="rgba(0,0,0,.12)";for(var g=-(off%24);g<W;g+=24)x.fillRect(g,GY+10,12,4);
+    x.save();x.translate(BX,by);x.rotate(Math.max(-.4,Math.min(.9,vy/420)));
+    x.fillStyle="#ffd633";x.beginPath();x.arc(0,0,R,0,6.3);x.fill();
+    x.fillStyle="#ffec8c";x.beginPath();x.ellipse(-3,3,7,5,-.3+Math.sin(t*18)*.35,0,6.3);x.fill();
+    x.fillStyle="#fff";x.beginPath();x.arc(6,-4,4.5,0,6.3);x.fill();x.fillStyle="#111";x.beginPath();x.arc(7.5,-4,2,0,6.3);x.fill();
+    x.fillStyle="#f28c28";x.beginPath();x.moveTo(11,0);x.lineTo(21,3);x.lineTo(11,6);x.fill();
+    x.restore();
+  }
+  function step(dt){
+    t+=dt;off+=SPD*dt;
+    var tgt=H*0.42;for(var i=0;i<pipes.length;i++){if(pipes[i].x+PW+R>BX){tgt=pipes[i].gy+Math.sin(t*1.7+i)*6;break;}}
+    vy+=1000*dt;
+    if(by+vy*0.07>tgt+22&&vy>-40)vy=-330;
+    by+=vy*dt;if(by<R){by=R;vy=0;}
+    pipes.forEach(function(p){p.x-=SPD*dt;});
+    if(pipes[0].x+PW<-12)pipes.shift();
+    var l=pipes[pipes.length-1];if(W-l.x>=190)spawn(W+20);
+  }
+  if(reduce){for(var k=0;k<200;k++)step(1/60);draw();return;}
+  var last=0,run=true;
+  function frame(ts){
+    if(!last)last=ts;var dt=Math.min(.05,(ts-last)/1000);last=ts;
+    if(run){step(dt);draw();}requestAnimationFrame(frame);
+  }
+  if("IntersectionObserver" in window){new IntersectionObserver(function(e){run=e[0].isIntersecting;}).observe(cv);}
+  for(var k2=0;k2<120;k2++)step(1/60);draw();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
