@@ -4,3 +4,5 @@ node_modules/
 *.log
 trades.json
 trades.json.tmp
+fx-cache.json
+fx-cache.json.tmp

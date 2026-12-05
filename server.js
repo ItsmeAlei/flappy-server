@@ -292,8 +292,8 @@ function readBody(req, cb, max) {
 // Live FX prices for trading.aleiapps.com via Twelve Data. The key stays on the server (env TWELVEDATA_API_KEY).
 // Free tier: 800 credits/day, 8/minute. We cache per pair and keep our own budget well under both limits.
 const FX_PAIRS = ['EURUSD','GBPUSD','USDJPY','USDCHF','AUDUSD','USDCAD','NZDUSD','EURGBP','EURJPY','EURCHF','EURAUD','EURCAD','EURNZD','GBPJPY','GBPCHF','GBPAUD','GBPCAD','GBPNZD','AUDJPY','AUDCHF','AUDCAD','AUDNZD','CADJPY','CADCHF','CHFJPY','NZDJPY','NZDCHF','NZDCAD'];
-const FX_SERIES_TTL = 6 * 3600 * 1000, FX_PRICE_TTL = 2 * 60 * 1000, FX_PER_MIN = 7, FX_PER_DAY = 750;
-const fxCache = {}, fxCalls = [], fxDay = { d: '', n: 0 }, fxLast = { ok: 0, err: 0, why: '' };
+const FX_PRICE_TTL = 60 * 1000, FX_PER_MIN = 7, FX_PER_DAY = 750;
+const fxCalls = [], fxDay = { d: '', n: 0 }, fxLast = { ok: 0, err: 0, why: '' };
 function fxBudget() {
   const now = Date.now(), d = new Date().toISOString().slice(0, 10);
   if (fxDay.d !== d) { fxDay.d = d; fxDay.n = 0; }
@@ -321,29 +321,76 @@ function tdGet(endpoint, params) {
   });
 }
 function fxMonday(dateStr) { const t = new Date(dateStr.slice(0, 10) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); }
+// ---- Stored candle history: shared by every user and pair, kept on disk so restarts don't refetch ----
+// Closed candles never change, so after the first pull only candles since the last stored one are fetched.
+const FX_STORE_FILE = process.env.FX_CACHE_FILE || path.join(DIR, 'fx-cache.json');
+const SERIES_TTL = { '15min': 15 * 60000, '1h': 60 * 60000, '4h': 2 * 3600000, '1day': 12 * 3600000, '1week': 12 * 3600000 };
+const SERIES_MAX = { '15min': 800, '1h': 900, '4h': 1300, '1day': 400, '1week': 600 };
+let fxStore = { series: {}, at: {}, price: {} };
+try { const j = JSON.parse(fs.readFileSync(FX_STORE_FILE, 'utf8')); if (j && j.series) fxStore = Object.assign(fxStore, j); } catch (e) {}
+const fxStats = { day: '', hits: 0, full: 0, incremental: 0, stale: 0, priceHits: 0, priceFetches: 0 };
+function fxStat(k) { const d = new Date().toISOString().slice(0, 10); if (fxStats.day !== d) { Object.keys(fxStats).forEach((x) => { fxStats[x] = 0; }); fxStats.day = d; } fxStats[k]++; }
+let fxSaveTimer = null;
+function saveFxStore() {
+  if (fxSaveTimer) return;
+  fxSaveTimer = setTimeout(() => {
+    fxSaveTimer = null;
+    try { fs.writeFileSync(FX_STORE_FILE + '.tmp', JSON.stringify(fxStore)); fs.renameSync(FX_STORE_FILE + '.tmp', FX_STORE_FILE); } catch (e) { console.error('could not save fx cache:', e.message); }
+  }, 2000);
+}
+function tdCandles(values) {
+  return (values || []).map((v) => ({
+    t: Math.floor(Date.parse(v.datetime.replace(' ', 'T') + (v.datetime.length > 10 ? 'Z' : 'T00:00:00Z')) / 1000),
+    o: Number(v.open), h: Number(v.high), l: Number(v.low), c: Number(v.close),
+  })).filter((k) => k.t > 0 && k.o > 0 && k.h > 0 && k.l > 0 && k.c > 0);
+}
+const fxInflight = {};
+function getSeries(pair, interval) {
+  const key = pair + ':' + interval, have = fxStore.series[key], now = Date.now();
+  if (have && have.length && now - (fxStore.at[key] || 0) < SERIES_TTL[interval]) { fxStat('hits'); return Promise.resolve(have); }
+  if (fxInflight[key]) { fxStat('hits'); return fxInflight[key]; }
+  fxInflight[key] = (async () => {
+    const params = { symbol: pair.slice(0, 3) + '/' + pair.slice(3), interval, order: 'asc', timezone: 'UTC' };
+    const incr = !!(have && have.length > 20);
+    if (incr) { params.start_date = new Date(have[have.length - 1].t * 1000).toISOString().slice(0, 19).replace('T', ' '); params.outputsize = '5000'; }
+    else params.outputsize = String(SERIES_MAX[interval]);
+    try {
+      const fresh = tdCandles((await tdGet('time_series', params)).values);
+      let merged = fresh;
+      if (incr) { const cut = fresh.length ? fresh[0].t : Infinity; merged = have.filter((k) => k.t < cut).concat(fresh); }
+      merged = merged.slice(-SERIES_MAX[interval]);
+      fxStat(incr ? 'incremental' : 'full');
+      if (merged.length > 20) { fxStore.series[key] = merged; fxStore.at[key] = now; saveFxStore(); return merged; }
+      if (have && have.length) return have;
+      throw new Error('upstream');
+    } catch (e) {
+      if (have && have.length) { fxStat('stale'); if (e.message !== 'budget') { fxStore.at[key] = now; saveFxStore(); } return have; }
+      throw e;
+    }
+  })();
+  fxInflight[key].then(() => { delete fxInflight[key]; }, () => { delete fxInflight[key]; });
+  return fxInflight[key];
+}
+async function getPrice(pair) {
+  const p = fxStore.price[pair], now = Date.now();
+  if (p && now - p.at < FX_PRICE_TTL) { fxStat('priceHits'); return p; }
+  try {
+    const j = await tdGet('price', { symbol: pair.slice(0, 3) + '/' + pair.slice(3) });
+    const v = Number(j.price); fxStat('priceFetches');
+    if (v > 0) { fxStore.price[pair] = { v, at: now }; saveFxStore(); return fxStore.price[pair]; }
+  } catch (e) { /* fall back to the last price */ }
+  return p || null;
+}
 async function fxData(pair) {
-  const c = fxCache[pair] || (fxCache[pair] = {});
-  const sym = pair.slice(0, 3) + '/' + pair.slice(3), now = Date.now();
-  if (!c.weeks || now - c.weeksAt > FX_SERIES_TTL) {
-    try {
-      const j = await tdGet('time_series', { symbol: sym, interval: '1week', outputsize: '600', order: 'asc' });
-      const weeks = (j.values || []).map((v) => ({ k: fxMonday(v.datetime), d: v.datetime.slice(0, 10), c: Number(v.close) })).filter((w) => w.c > 0);
-      if (weeks.length) { c.weeks = weeks; c.weeksAt = now; }
-    } catch (e) { if (!c.weeks) throw e; }
+  const candles = await getSeries(pair, '1week');
+  const weeks = candles.map((k) => { const d = new Date(k.t * 1000).toISOString().slice(0, 10); return { k: fxMonday(d), d, c: k.c }; });
+  const pr = await getPrice(pair), today = new Date().toISOString().slice(0, 10), k = fxMonday(today);
+  if (pr) {
+    const pd = new Date(pr.at).toISOString().slice(0, 10), last = weeks[weeks.length - 1];
+    if (last.k === fxMonday(pd)) weeks[weeks.length - 1] = { k: last.k, d: pd, c: pr.v };
+    else if (last.k < fxMonday(pd)) weeks.push({ k: fxMonday(pd), d: pd, c: pr.v });
   }
-  if (!c.price || now - c.priceAt > FX_PRICE_TTL) {
-    try {
-      const j = await tdGet('price', { symbol: sym });
-      const v = Number(j.price); if (v > 0) { c.price = v; c.priceAt = now; }
-    } catch (e) { /* keep the last price or the last weekly close */ }
-  }
-  const weeks = c.weeks.slice(), today = new Date().toISOString().slice(0, 10), k = fxMonday(today);
-  if (c.price) {
-    const pd = new Date(c.priceAt).toISOString().slice(0, 10), last = weeks[weeks.length - 1];
-    if (last.k === fxMonday(pd)) weeks[weeks.length - 1] = { k: last.k, d: pd, c: c.price };
-    else if (last.k < fxMonday(pd)) weeks.push({ k: fxMonday(pd), d: pd, c: c.price });
-  }
-  return { source: 'twelvedata', pair, weeks, price: weeks[weeks.length - 1].c, priceAt: c.priceAt || c.weeksAt, week: k };
+  return { source: 'twelvedata', pair, weeks, price: weeks[weeks.length - 1].c, priceAt: pr ? pr.at : fxStore.at[pair + ':1week'], week: k };
 }
 
 // Candle history for the replay simulator. period -> candle size, how far back the replay starts, and cache time.
@@ -354,21 +401,9 @@ const SIM_PERIODS = {
   '6m': { interval: '4h', days: 182, size: 1300, ttl: 60 * 60000 },
   '1y': { interval: '1day', days: 365, size: 400, ttl: 3 * 3600000 },
 };
-const simCache = {};
 async function simCandles(pair, period) {
-  const cfg = SIM_PERIODS[period], key = pair + ':' + period, now = Date.now();
-  const c = simCache[key];
-  if (!c || now - c.at > cfg.ttl) {
-    try {
-      const j = await tdGet('time_series', { symbol: pair.slice(0, 3) + '/' + pair.slice(3), interval: cfg.interval, outputsize: String(cfg.size), order: 'asc', timezone: 'UTC' });
-      const candles = (j.values || []).map((v) => ({
-        t: Math.floor(Date.parse(v.datetime.replace(' ', 'T') + (v.datetime.length > 10 ? 'Z' : 'T00:00:00Z')) / 1000),
-        o: Number(v.open), h: Number(v.high), l: Number(v.low), c: Number(v.close),
-      })).filter((k) => k.t > 0 && k.o > 0 && k.h > 0 && k.l > 0 && k.c > 0);
-      if (candles.length > 20) simCache[key] = { at: now, candles };
-    } catch (e) { if (!c) throw e; }
-  }
-  const candles = (simCache[key] || c).candles, from = Math.floor(now / 1000) - cfg.days * 86400;
+  const cfg = SIM_PERIODS[period], now = Date.now();
+  const candles = await getSeries(pair, cfg.interval), from = Math.floor(now / 1000) - cfg.days * 86400;
   let start = candles.findIndex((k) => k.t >= from); if (start < 1) start = Math.max(1, candles.length - 50);
   return { source: 'twelvedata', pair, period, interval: cfg.interval, start, candles };
 }
@@ -560,7 +595,14 @@ const server = http.createServer((req, res) => {
         callsToday: fxDay.d === new Date().toISOString().slice(0, 10) ? fxDay.n : 0,
         callsLastMinute: fxCalls.filter((t) => now - t <= 60000).length,
         limits: { perMinute: FX_PER_MIN, perDay: FX_PER_DAY },
-        cachedPairs: Object.keys(fxCache).filter((k) => fxCache[k].weeks),
+        cache: {
+          seriesHitsToday: fxStats.day === new Date().toISOString().slice(0, 10) ? fxStats.hits : 0,
+          fullFetchesToday: fxStats.full, newCandleFetchesToday: fxStats.incremental, servedStaleToday: fxStats.stale,
+          priceHitsToday: fxStats.priceHits, priceFetchesToday: fxStats.priceFetches,
+          storedSeries: Object.keys(fxStore.series).length,
+          storedCandles: Object.keys(fxStore.series).reduce((a, k) => a + fxStore.series[k].length, 0),
+        },
+        cachedPairs: Array.from(new Set(Object.keys(fxStore.series).map((k) => k.split(':')[0]))),
       });
     }
     if (req.method === 'GET' && url.pathname === '/api/fx') {
