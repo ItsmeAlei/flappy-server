@@ -54,4 +54,12 @@ if(!window.crypto||!crypto.subtle){e.textContent="This browser can't open the pa
 else{f.style.visibility="hidden";var shown=false,show=function(){if(!shown){shown=true;f.style.visibility="";p.focus();}};
   setTimeout(show,4000);viaSession().then(function(ok){if(!ok)show();},show);}
 })();
+</script>
+<script>
+// anonymous "people online" heartbeat (shared with the unlocked page)
+(function(){if(window.__onlPing)return;var id;function rid(){var a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
+try{id=sessionStorage.getItem('onl-id');if(!/^[a-z0-9]{16,40}$/.test(id||'')){id=rid();sessionStorage.setItem('onl-id',id);}}catch(x){id=rid();}
+window.__onlPing=function(bye){if(bye){try{navigator.sendBeacon('/api/online',JSON.stringify({id:id,bye:1}));}catch(x){}return;}if(document.hidden)return;
+fetch('/api/online',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}).then(function(r){return r.json();}).then(function(j){if(typeof j.n==='number'){window.__onlN=j.n;if(window.__onlCb)window.__onlCb(j.n);}}).catch(function(){});};
+window.__onlPing();setInterval(function(){window.__onlPing();},30000);window.addEventListener('pagehide',function(){window.__onlPing(true);});})();
 </script></body></html>
