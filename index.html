@@ -174,7 +174,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.18, non-official release"><b id="verTxt">Beta version 1.0.18</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.19, non-official release"><b id="verTxt">Beta version 1.0.19</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -364,7 +364,31 @@ var DEBUFFS={
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
 var dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
 function dbMul(k){return dbCur&&dbT>0?(dbCur[k]||(k==="w"||k==="fog"?0:1)):(k==="w"||k==="fog"?0:1);}
-var dbWT=0;
+var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5},BSCALE={1:0.6,2:1,3:1.5};
+var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon. 1.25x coins."};
+function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;S.coins+=w;runCoins+=w;}
+function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/(BHARD[S.biome]||1)));}
+function biomeDeb(tier){
+  var b=S.biome;if(b==="meadow"||!BHARD[b])return null;
+  var k=BSCALE[tier]*BHARD[b],d={g:1,f:1,s:1,w:0,fog:0,vfx:b,k:k,fogC:"225,232,240"};
+  if(b==="desert"){d.n="Sand Storm";d.w=0.6*k;d.fog=0.35*k;d.s=1+0.05*k;d.fogC="222,190,130";}
+  else if(b==="snow"){d.n="Snow Storm";d.fog=0.4*k;d.f=1-0.06*k;d.g=1+0.05*k;d.w=0.3*k;d.fogC="236,244,252";}
+  else if(b==="lava"){d.n="Ash Storm";d.g=1+0.08*k;d.w=0.5*k;d.fog=0.3*k;d.s=1+0.04*k;d.fogC="70,40,38";}
+  else{d.n="Monsoon";d.w=1.0*k;d.fog=0.3*k;d.s=1+0.07*k;d.g=1+0.06*k;d.fogC="150,170,160";}
+  return d;
+}
+function dbVfx(d){
+  var k=d.k||1,n=Math.min(150,Math.round(40+40*k)),tt=vs?dbWT:t;
+  x.save();
+  for(var i=0;i<n;i++){
+    var r1=((i*9301+49297)%233280)/233280,r2=((i*7919+13)%104729)/104729;
+    if(d.vfx==="desert"){var px=(((r1*W*1.5-tt*(260+r2*160))%(W+40))+W+40)%(W+40)-20,py=(r2*GY+Math.sin(tt*2+i)*6+GY)%GY;x.globalAlpha=0.55+0.35*r2;x.fillStyle=r2>0.5?"#c9953f":"#e8c27a";x.fillRect(px,py,6+r2*12,2+r1*1.5);}
+    else if(d.vfx==="snow"){var px2=(((r1*W+Math.sin(tt*1.5+i)*30-tt*80)%(W+20))+W+20)%(W+20),py2=(r2*GY+tt*(90+r1*90))%GY;x.globalAlpha=0.85;x.fillStyle="#fff";x.beginPath();x.arc(px2,py2,1.5+r1*2,0,6.28);x.fill();}
+    else if(d.vfx==="lava"){var px3=(((r1*W-tt*(60+r2*40))%(W+10))+W+10)%(W+10),py3=GY-((tt*(40+r2*60)+r1*GY)%GY);x.globalAlpha=0.5+0.4*r2;x.fillStyle=r2>0.5?"#ff7a2a":"#3a2a2a";x.beginPath();x.arc(px3,py3,1.5+r2*2.5,0,6.28);x.fill();}
+    else{var px4=(((r1*W*1.3-tt*140)%(W+30))+W+30)%(W+30),py4=(r2*GY+tt*(520+r1*200))%GY;x.globalAlpha=0.5;x.strokeStyle="#cfe8ff";x.lineWidth=1.2;x.beginPath();x.moveTo(px4,py4);x.lineTo(px4-5,py4+14);x.stroke();}
+  }
+  x.restore();
+}
 function dbGen(seed){
   var rg=mulberry32((seed^0x5bd1e995)>>>0),s=[],at=15,last="";
   while(at<900){
@@ -384,7 +408,7 @@ function dbCheck(){
   if(vs){return;}
   if(dbT>0)return;
   if(score<dbNext)return;
-  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;});
+  var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),bd=biomeDeb(tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
   dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;dbTier=tier;dbT=DBTIER[tier].d;dbAnn=2;
   try{SND.debuff();}catch(e){}
 }
@@ -393,13 +417,13 @@ function triggerCollapse(){abReady=false;abProg=0;colT=COLDUR;graceT=0;vy=-FLAP*
 var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
-function reset(){phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;graceT=0;colT=0;batsLeft=0;dbReset();score=0;overT=0;frozen=0;hud();}
+function reset(){phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];abReady=true;abProg=0;boostT=0;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
   for(var i=0;i<pipes.length;i++){if(pipes[i].x+PW+R>BX){tgt=pipes[i];break;}}
   S.coins-=REVIVE;save();
-  by=tgt?tgt.gy:GY*0.45;vy=0;frozen=1.5;phase="play";dbT=0;dbNext=Math.max(dbNext,score+DBTIER[Math.max(1,dbTier)].gap);
+  by=tgt?tgt.gy:GY*0.45;vy=0;frozen=1.5;phase="play";dbT=0;dbNext=Math.max(dbNext,score+dbGap(Math.max(1,dbTier)));
   SND.buy();hud();
 }
 function fmtDate(iso){
@@ -485,7 +509,7 @@ function update(dt){
     return;
   }
   if(frozen>0){frozen-=dt;vy=0;return;}
-  if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+DBTIER[dbTier].gap;}}
+  if(vs)dbSync();else if(dbT>0){dbT-=dt;if(dbT<=0){dbT=0;dbNext=score+dbGap(dbTier);}}
   if(dbAnn>0)dbAnn-=dt;
   var sp=SPD*(boostT>0?1.5:1)*dbMul("s");
   if(graceT>0)graceT-=dt;
@@ -517,13 +541,13 @@ function update(dt){
     if(fc.x<-20){fcoins.splice(ci,1);continue;}
     var cdx=BX-fc.x,cdy=by-(fc.y+Math.sin(t*3+fc.p)*5),cr=R+fc.r;
     if(cdx*cdx+cdy*cdy<cr*cr){
-      S.coins+=fc.v;earn(fc.v);save();hud();SND.coin();
+      addCoins(fc.v);earn(fc.v);save();hud();SND.coin();
       pops.push({x:fc.x,y:fc.y,txt:"+"+fc.v,life:0.9,c:fc.c});fcoins.splice(ci,1);
     }
   }
   for(var j=0;j<pipes.length;j++){
     var p=pipes[j];
-    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)S.coins++;earn(1);save();hud();SND.score();dbCheck();}
+    if(!p.s&&p.x+PW<BX-R){p.s=true;score++;if(!vs)addCoins(1);earn(1);save();hud();SND.score();dbCheck();}
   }
   if(by<R){by=R;if(vy<0)vy=0;}
   if(by+R>=GY){by=GY-R;if(boostT>0||graceT>0||colT>0){vy=-FLAP*0.5;}else{die();return;}}
@@ -855,7 +879,8 @@ function draw(){
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
-    if(fg>0){var fgr=x.createLinearGradient(BX+50,0,W,0);fgr.addColorStop(0,"rgba(225,232,240,0)");fgr.addColorStop(0.4,"rgba(225,232,240,"+Math.min(0.95,fg*0.85)+")");fgr.addColorStop(1,"rgba(225,232,240,"+Math.min(0.98,fg*1.05)+")");x.fillStyle=fgr;x.fillRect(BX+50,0,W-BX-50,GY);}
+    if(fg>0){var fgr=x.createLinearGradient(BX+50,0,W,0),fcl=dbCur.fogC||"225,232,240";fgr.addColorStop(0,"rgba("+fcl+",0)");fgr.addColorStop(0.4,"rgba("+fcl+","+Math.min(0.95,fg*0.85)+")");fgr.addColorStop(1,"rgba("+fcl+","+Math.min(0.98,fg*1.05)+")");x.fillStyle=fgr;x.fillRect(BX+50,0,W-BX-50,GY);}
+    if(dbCur.vfx)dbVfx(dbCur);
     if(dbCur.dark){var dg=x.createRadialGradient(BX,by,45,BX,by,190);dg.addColorStop(0,"rgba(0,0,0,0)");dg.addColorStop(1,"rgba(4,6,14,0.94)");x.fillStyle=dg;x.fillRect(0,0,W,H);}
     if(dbMul("w")>0){x.save();x.globalAlpha=0.35;x.strokeStyle="#fff";x.lineWidth=2;for(var wl=0;wl<5;wl++){var wy=(wl*131+t*180)%GY,wx=((wl*97)-t*260)%(W+80);if(wx<0)wx+=W+80;x.beginPath();x.moveTo(wx-60,wy);x.lineTo(wx,wy);x.stroke();}x.restore();}
     var tc=DBTIER[dbTier],bw=250,bx0=(W-bw)/2,by0=H-GH-96;
@@ -876,7 +901,7 @@ function draw(){
   if(!vs&&phase==="over"){
     label("Game over",42,190);
     label("Score "+score+"   Highscore "+S.best,20,236);
-    label("+"+score+" coins",20,270);
+    label("+"+runCoins+" coins",20,270);
     if(overT>0.5)label("Tap to retry",22,310);
   }
 }
@@ -1526,7 +1551,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.18",verShown="";
+var GAME_VERSION="1.0.19",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
@@ -1663,6 +1688,7 @@ function renderStore(){
     var nm=document.createElement("div");nm.className="nm";
     nm.textContent=it.name;
     var sm=document.createElement("small");sm.textContent=owned?"Owned":it.cost+" coins";nm.appendChild(sm);
+    if(isB&&BINFO[it.id]){var s3=document.createElement("small");s3.style.cssText="margin-top:3px;color:#f5a623";s3.textContent=BINFO[it.id];nm.appendChild(s3);}
     if(it.abTxt){var s2=document.createElement("small");s2.style.cssText="margin-top:3px;color:#f5a623";s2.textContent=it.abTxt;nm.appendChild(s2);}
     var b=document.createElement("button");b.setAttribute("data-id",it.id);
     if(eq){b.textContent="Equipped";b.disabled=true;}
