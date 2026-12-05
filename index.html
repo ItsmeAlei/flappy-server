@@ -55,6 +55,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #game.playing #storeBtn,#game.playing #setBtn,#game.playing #lbBtn{display:none!important}
 #loginBtn{position:absolute;top:228px;left:12px;font-size:20px;font-weight:700;padding:10px 20px;background:#fff;color:#1f1f1f}
 #loginBtn[hidden]{display:none}
+#chatToasts{position:absolute;left:10px;right:10px;bottom:84px;display:flex;flex-direction:column;gap:6px;z-index:40;pointer-events:none}
+.ctoast{pointer-events:auto;cursor:pointer;background:rgba(18,28,40,.92);color:#fff;border:1px solid #3a4a5e;border-radius:12px;padding:8px 12px;font-size:15px;transition:opacity 1s;max-width:300px;word-break:break-word}
+.ctoast small{display:block;opacity:.6;font-size:11px;margin-top:2px}
+#game.playing #chatToasts,#game.vs #chatToasts{display:none}
 #game.playing #loginBtn,#game.vs #loginBtn{display:none!important}
 #gbtn{display:flex;justify-content:center;min-height:44px;margin:10px 0}
 #frBtn{position:absolute;top:172px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
@@ -178,7 +182,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.27, non-official release"><b id="verTxt">Beta version 1.0.27</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.28, non-official release"><b id="verTxt">Beta version 1.0.28</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -191,6 +195,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
   <button class="pill" id="loginBtn" aria-label="Log in with Google" hidden>Log in</button>
+  <div id="chatToasts"></div>
   <div id="lbModal" hidden>
     <div class="panel" role="dialog" aria-label="Leaderboard">
       <div class="ph"><h2>Leaderboard</h2><button id="lbClose" aria-label="Close leaderboard">✕</button></div>
@@ -1277,8 +1282,56 @@ var oModal=$("oModal"),dModal=$("dModal"),dMode="",dCur=null,dQueue=[],dSeen={},
 function dOpen(title){$("dTitle").textContent=title;$("dMsg").textContent="";dModal.hidden=false;}
 var myPubId="";
 function leaveChat(){if(chatDid&&dMode==="rematch"){try{fetch("/api/duel/chat/leave",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:chatDid})});}catch(e){}}}
-window.addEventListener("pagehide",leaveChat);
-function dClose(){leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;setTimeout(dNext,50);}
+window.addEventListener("pagehide",function(){leaveChat();bgStop(true);});
+function dCloseFull(){bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;setTimeout(dNext,50);}
+function dClose(){
+  if(dMode==="rematch"&&chatDid&&dCur&&dCur.other&&!chatLeft){
+    bgStop(true);
+    var snap={did:chatDid,other:dCur.other,dc:dCur,count:chatMsgs.length,until:Date.now()+300000,title:$("dTitle").textContent,tm:0};
+    clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
+    mini=snap;
+    chatMsgs.slice(-3).forEach(function(m){toastMsg(m);});
+    snap.tm=setInterval(bgPoll,2000);setTimeout(dNext,50);return;
+  }
+  dCloseFull();
+}
+var mini=null,chatMsgs=[];
+function bgStop(leave){
+  if(!mini)return;clearInterval(mini.tm);
+  if(leave){try{fetch("/api/duel/chat/leave",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:mini.did})});}catch(e){}}
+  mini=null;
+}
+function toastMsg(m,note){
+  var box=$("chatToasts");var el=document.createElement("div");el.className="ctoast";
+  if(note){el.textContent=note;}else{var who=document.createElement("b");who.textContent=(m.from===myPubId?"You":mini.other.name)+": ";el.appendChild(who);el.appendChild(document.createTextNode(m.text));}
+  var sub=document.createElement("small");sub.textContent="Tap to reconnect to the chat";el.appendChild(sub);
+  var alive=true;
+  el.addEventListener("click",function(){if(!alive)return;alive=false;el.remove();reopenChat();});
+  box.appendChild(el);while(box.children.length>4)box.removeChild(box.firstChild);
+  setTimeout(function(){el.style.opacity="0";},9000);
+  setTimeout(function(){alive=false;el.remove();},10000);
+}
+function bgPoll(){
+  if(!mini)return;
+  if(Date.now()>mini.until){bgStop(true);return;}
+  var cur=mini;
+  api("/api/duel/chat?id="+encodeURIComponent(myId)+"&did="+encodeURIComponent(cur.did)).then(function(d){
+    if(mini!==cur)return;
+    var ms=d.messages||[];
+    if(ms.length>cur.count){ms.slice(cur.count).forEach(function(m){if(m.from!==myPubId){SND.coin();toastMsg(m);}});cur.count=ms.length;}
+    chatMsgs=ms;
+    if(d.otherLeft&&!cur.leftSaid){cur.leftSaid=1;toastMsg(null,cur.other.name+" left the chat.");}
+    if(d.open===false)bgStop(false);
+  }).catch(function(){});
+}
+function reopenChat(){
+  if(!mini||!dModal.hidden)return;
+  var m=mini;mini=null;clearInterval(m.tm);
+  dCur=m.dc;dMode="rematch";dOpen(m.title);$("dBody").textContent="";
+  var res=document.createElement("div");res.className="lbempty";res.style.cssText="text-align:center;margin:4px 0";res.textContent="Chat with "+m.other.name;$("dBody").appendChild(res);
+  $("dA").disabled=false;$("dA").textContent="Close";$("dB").hidden=false;$("dB").disabled=!!(m.dc.wager>0&&S.coins<m.dc.wager);$("dB").textContent="Rematch"+(m.dc.wager>0?" ("+m.dc.wager+")":"");
+  openChat({did:m.did,other:m.other});
+}
 function dBtn(aTxt,bTxt){$("dA").textContent=aTxt;$("dA").disabled=false;$("dB").hidden=!bTxt;if(bTxt){$("dB").textContent=bTxt;$("dB").disabled=false;}}
 function avatarEl(skinId,acc){var cv=document.createElement("canvas");cv.width=60;cv.height=60;drawBird(cv.getContext("2d"),30,36,16,0,skin(skinId),acc);return cv;}
 function aiAvatar(){var cv=document.createElement("canvas");cv.width=60;cv.height=60;var c=cv.getContext("2d");
@@ -1571,7 +1624,7 @@ $("dB").addEventListener("click",function(){
     if(w>0&&S.coins<w){$("dMsg").textContent="You need "+w+" coins for a rematch.";return;}
     $("dB").disabled=true;
     duelPost("/api/duel/challenge",{to:o.pub,wager:w,mode:rmode}).then(function(x){
-      if(x.s===200){dClose();dCur={did:x.j.did,other:o,wager:w,mode:rmode};dSeen[x.j.did+"w"]=1;showWaiting(o,w,rmode);}
+      if(x.s===200){dCloseFull();dCur={did:x.j.did,other:o,wager:w,mode:rmode};dSeen[x.j.did+"w"]=1;showWaiting(o,w,rmode);}
       else{$("dMsg").textContent=x.j.error==="busy"?o.name+" is busy. They may be challenging you right now.":(DERR[x.j.error]||"Could not send the rematch.");$("dB").disabled=false;}
     }).catch(function(){$("dMsg").textContent="Can\u2019t reach the server.";$("dB").disabled=false;});
   }
@@ -1614,6 +1667,7 @@ function showFlip(d){
 
 var chatTimer=0,chatDid="",chatCount=-1,chatOther="",chatLeft=false;
 function openChat(d){
+  if(mini&&mini.did!==d.did)bgStop(true);else if(mini)bgStop(false);
   chatDid=d.did;chatCount=-1;chatOther=d.other.name;chatLeft=false;
   var b=$("dBody");
   var box=document.createElement("div");box.className="chatbox";box.id="chatBox";
@@ -1641,7 +1695,7 @@ function sendChat(t){
 function pollChat(){
   if(!chatDid||dModal.hidden)return;
   api("/api/duel/chat?id="+encodeURIComponent(myId)+"&did="+encodeURIComponent(chatDid)).then(function(d){
-    var ms=d.messages||[];var lf=!!d.otherLeft;var key=ms.length+(lf?1000000:0);if(key===chatCount)return;chatCount=key;
+    var ms=d.messages||[];chatMsgs=ms;var lf=!!d.otherLeft;var key=ms.length+(lf?1000000:0);if(key===chatCount)return;chatCount=key;
     if(lf&&!chatLeft){chatLeft=true;SND.coin();$("dMsg").textContent=chatOther+" left the chat.";}
     var box=$("chatBox");if(!box)return;
     var stick=box.scrollTop+box.clientHeight>=box.scrollHeight-8;
@@ -1667,7 +1721,7 @@ function startVersus(d){
   vsStarted[d.did]=1;
   if(S.vsDid===d.did){duelPost("/api/versus/progress",{did:d.did,score:S.vsScore||0,dead:true});return;}
   [oModal,iModal,setModal,lbModal,modal,$("cModal")].forEach(function(m){m.hidden=true;});
-  leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
+  bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
   vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,oppDist:0,mineDead:false,finished:false};
   vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=BIOMES[Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
@@ -1716,7 +1770,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.27",verShown="";
+var GAME_VERSION="1.0.28",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;
