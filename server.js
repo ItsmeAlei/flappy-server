@@ -420,6 +420,14 @@ async function verifyGoogle(token) {
   if (!body.sub) throw new Error('no subject');
   return body;
 }
+function pageWithKey(hex) {
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(DIR, 'site', 'trading', 'data.json'), 'utf8'));
+    const ct = Buffer.from(d.ct, 'base64'), dc = crypto.createDecipheriv('aes-256-gcm', Buffer.from(hex, 'hex'), Buffer.from(d.iv, 'base64'));
+    dc.setAuthTag(ct.subarray(ct.length - 16)); dc.update(ct.subarray(0, ct.length - 16)); dc.final();
+    return { iv: d.iv, ct: d.ct };
+  } catch (e) { return null; }
+}
 function sessionSign(sub, exp) { return crypto.createHmac('sha256', tradesDb.secret).update(sub + '.' + exp).digest('base64url'); }
 function sessionUser(req) {
   const m = /(?:^|;\s*)tsess=([^;]+)/.exec(String(req.headers.cookie || '')); if (!m) return null;
@@ -471,6 +479,37 @@ async function tradingApi(req, res, url) {
   if (req.method === 'GET' && p === '/api/me') {
     if (!sub) return send(res, 200, { user: null });
     const u = tradesDb.users[sub]; return send(res, 200, { user: { name: u.name, email: u.email, picture: u.picture } });
+  }
+  // Skip the password for a signed-in Google account that has unlocked the page with the password before.
+  // The page key is only stored after the server checks it really decrypts site/trading/data.json.
+  if (p === '/api/unlock/session' && req.method === 'GET') {
+    if (!sub || !tradesDb.users[sub].trusted || !tradesDb.pageKey) return send(res, 401, { error: 'password needed' });
+    const page = pageWithKey(tradesDb.pageKey);
+    if (!page) { delete tradesDb.pageKey; saveTrades(); return send(res, 401, { error: 'password needed' }); }
+    return send(res, 200, { key: Buffer.from(tradesDb.pageKey, 'hex').toString('base64'), iv: page.iv, ct: page.ct });
+  }
+  if (p === '/api/unlock/remember' && req.method === 'POST') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    return json((b) => {
+      let hex = ''; try { hex = Buffer.from(String(b.key || ''), 'base64').toString('hex'); } catch (e) {}
+      if (hex.length !== 64 || !pageWithKey(hex)) return send(res, 400, { error: 'bad key' });
+      tradesDb.pageKey = hex; tradesDb.users[sub].trusted = true; saveTrades();
+      send(res, 200, { ok: true });
+    });
+  }
+  if (p === '/api/sim') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    const su = tradesDb.users[sub];
+    if (req.method === 'GET') return send(res, 200, { state: su.sim || null });
+    if (req.method === 'DELETE') { delete su.sim; saveTrades(); return send(res, 200, { ok: true }); }
+    if (req.method === 'POST') {
+      if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+      return readBody(req, (b) => {
+        if (!b || typeof b.state !== 'object' || !b.state) return send(res, 400, { error: 'bad state' });
+        su.sim = b.state; saveTrades(); send(res, 200, { ok: true });
+      }, 65536);
+    }
+    return send(res, 405, { error: 'method' });
   }
   if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
   if (!sub) return send(res, 401, { error: 'sign in first' });
@@ -553,7 +592,7 @@ const server = http.createServer((req, res) => {
         send(res, 401, { error: 'wrong', left: TRADE_MAX_FAILS - rec.fails });
       });
     }
-    if (/^\/api\/(auth\/|me$|trades)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|unlock\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
