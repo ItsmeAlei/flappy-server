@@ -53,6 +53,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #msg{min-height:20px;margin:6px 0 0;font-size:14px;color:var(--muted)}
 #setBtn{position:absolute;top:60px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
 #game.playing #storeBtn,#game.playing #setBtn,#game.playing #lbBtn{display:none!important}
+#loginBtn{position:absolute;top:228px;left:12px;font-size:20px;font-weight:700;padding:10px 20px;background:#fff;color:#1f1f1f}
+#loginBtn[hidden]{display:none}
+#game.playing #loginBtn,#game.vs #loginBtn{display:none!important}
+#gbtn{display:flex;justify-content:center;min-height:44px;margin:10px 0}
 #frBtn{position:absolute;top:172px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
 #game.playing #frBtn,#game.vs #frBtn{display:none!important}
 #lbBtn{position:absolute;top:116px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
@@ -174,7 +178,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="pill" id="best"><span>Highscore <b id="bestN">0</b></span><small id="bestD"></small></div>
   </div>
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
-  <div id="betaTag" aria-label="Beta version 1.0.26, non-official release"><b id="verTxt">Beta version 1.0.26</b><span>(non-official release)</span></div>
+  <div id="betaTag" aria-label="Beta version 1.0.27, non-official release"><b id="verTxt">Beta version 1.0.27</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -186,6 +190,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
+  <button class="pill" id="loginBtn" aria-label="Log in with Google" hidden>Log in</button>
   <div id="lbModal" hidden>
     <div class="panel" role="dialog" aria-label="Leaderboard">
       <div class="ph"><h2>Leaderboard</h2><button id="lbClose" aria-label="Close leaderboard">✕</button></div>
@@ -1007,6 +1012,47 @@ function myPid(){
   if(!id){id="p"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);try{localStorage.setItem("flappy-pid",id);}catch(e){}}
   return id;
 }
+var gCid="",gSent="";
+var GKEYS=["coins","owned","skin","acc","ownedA","ownedB","biome","best","bestDate","name","sound","theme","coinFrac"];
+function gPick(){var o={};GKEYS.forEach(function(k){if(S[k]!==undefined)o[k]=S[k];});return o;}
+function gInit(){
+  api("/api/config").then(function(c){gCid=(c&&c.googleClientId)||"";gShow();}).catch(function(){});
+  setInterval(gSync,20000);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)gSync();});
+}
+function gShow(){$("loginBtn").hidden=!(gCid&&!S.gUser);}
+function gSync(){
+  if(!S.gUser)return;var j=JSON.stringify(gPick());if(j===gSent)return;
+  postJSON("/api/google/save",{id:myId,save:gPick()}).then(function(){gSent=j;}).catch(function(){});
+}
+function gOpen(){
+  dCur=null;dMode="login";dOpen("Log in with Google");
+  var b=$("dBody");b.textContent="";$("dMsg").textContent="";$("dB").hidden=true;$("dA").textContent="Close";$("dA").disabled=false;
+  var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
+  t.textContent="Link this game to your Google account to keep your coins, skins and progress on any device. This button goes away once you are logged in.";b.appendChild(t);
+  var box=document.createElement("div");box.id="gbtn";b.appendChild(box);
+  function go(){
+    try{
+      google.accounts.id.initialize({client_id:gCid,callback:gCb});
+      google.accounts.id.renderButton(box,{theme:"filled_blue",size:"large",text:"signin_with",shape:"pill"});
+    }catch(e){$("dMsg").textContent="Could not load Google sign-in.";}
+  }
+  if(window.google&&google.accounts&&google.accounts.id){go();return;}
+  var sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=go;
+  sc.onerror=function(){$("dMsg").textContent="Could not reach Google. Check your connection.";};document.head.appendChild(sc);
+}
+function gCb(resp){
+  $("dMsg").textContent="Logging in...";
+  postJSON("/api/google/login",{id:myId,credential:resp.credential,save:gPick()}).then(function(j){
+    if(j.existing){
+      try{localStorage.setItem("flappy-pid",j.pid);}catch(e){}
+      if(j.save)Object.keys(j.save).forEach(function(k){S[k]=j.save[k];});
+      S.gUser=j.email||j.name||"Google";save();location.reload();return;
+    }
+    S.gUser=j.email||j.name||"Google";save();gSent="";gShow();gSync();dClose();
+  }).catch(function(){$("dMsg").textContent="Login failed. Try again.";});
+}
+$("loginBtn").addEventListener("click",gOpen);
 function myName(){if(S.name&&badName(S.name)){S.name="";}if(!S.name){S.name="Player"+(100+Math.floor(Math.random()*900));save();}return S.name;}
 function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});}
 function postJSON(path,body){return api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
@@ -1060,6 +1106,7 @@ function lbTick(){
 }
 async function initLB(){
   myId=myPid();
+  gInit();
   syncNameFields();
   setTimeout(doSync,300);
   api("/api/country?id="+encodeURIComponent(myId)).then(function(d){if(d&&d.country){S.country=d.country;cUntil=d.until||0;if(!S.countryAt&&cUntil)S.countryAt=cUntil-CDAY;save();syncCountry();}}).catch(function(){});
@@ -1669,7 +1716,7 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.26",verShown="";
+var GAME_VERSION="1.0.27",verShown="";
 function verCmp(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x<y?-1:1;}return 0;}
 function verCheck(sv){
   if(!sv||sv===GAME_VERSION||verShown===sv)return;verShown=sv;

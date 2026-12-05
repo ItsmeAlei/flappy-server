@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const https = require('https');
 
 const PORT = Number(process.env.PORT) || 8080;
 const DIR = __dirname;
@@ -23,8 +24,35 @@ function cleanAcc(a) {
 }
 const SKINS = ['classic', 'purple', 'black', 'green', 'cow', 'chicken', 'cat', 'turtle', 'panda', 'shades', 'alphacat', 'f22','shadowcat'];
 
-let players = {};
-try { players = JSON.parse(fs.readFileSync(DB, 'utf8')).players || {}; } catch (e) {}
+let players = {}, googleMap = {}, saves = {};
+try { const j = JSON.parse(fs.readFileSync(DB, 'utf8')); players = j.players || {}; googleMap = j.google || {}; saves = j.saves || {}; } catch (e) {}
+let CONF = {};
+try { CONF = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')) || {}; } catch (e) {}
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || CONF.googleClientId || '').trim();
+const SAVE_KEYS = ['coins', 'owned', 'skin', 'acc', 'ownedA', 'ownedB', 'biome', 'best', 'bestDate', 'name', 'sound', 'theme', 'coinFrac'];
+function cleanSave(o) {
+  const out = {};
+  if (!o || typeof o !== 'object') return out;
+  SAVE_KEYS.forEach((k) => { if (o[k] !== undefined) out[k] = o[k]; });
+  const t = JSON.stringify(out);
+  return t.length > 6000 ? {} : out;
+}
+function verifyGoogle(cred, cb) {
+  if (process.env.FLAPPY_TEST_GOOGLE && /^test:/.test(cred)) { const p = cred.split(':'); return cb({ sub: p[1], email: p[2] || '', name: p[3] || '' }); }
+  if (!GOOGLE_CLIENT_ID || typeof cred !== 'string' || cred.length > 4000) return cb(null);
+  const rq = https.get('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { timeout: 8000 }, (r) => {
+    let d = ''; r.on('data', (c) => { d += c; if (d.length > 8000) r.destroy(); });
+    r.on('end', () => {
+      try {
+        const j = JSON.parse(d);
+        const ok = r.statusCode === 200 && j.aud === GOOGLE_CLIENT_ID && /^(https:\/\/)?accounts\.google\.com$/.test(j.iss || '') && Number(j.exp) * 1000 > Date.now() && j.sub;
+        cb(ok ? { sub: String(j.sub), email: String(j.email || ''), name: String(j.name || '') } : null);
+      } catch (e) { cb(null); }
+    });
+  });
+  rq.on('timeout', () => rq.destroy());
+  rq.on('error', () => cb(null));
+}
 
 let saveTimer = null;
 function persist() {
@@ -32,7 +60,7 @@ function persist() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     const tmp = DB + '.tmp';
-    fs.writeFile(tmp, JSON.stringify({ players }), (err) => {
+    fs.writeFile(tmp, JSON.stringify({ players, google: googleMap, saves }), (err) => {
       if (!err) fs.rename(tmp, DB, () => {});
     });
   }, 300);
@@ -233,17 +261,17 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.26';
+const GAME_VERSION = '1.0.27';
 function send(res, code, body, type) {
   res.writeHead(code, { 'X-Game-Version': GAME_VERSION, 'Access-Control-Expose-Headers': 'X-Game-Version', 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
-function readBody(req, cb) {
+function readBody(req, cb, max) {
   let size = 0; const chunks = []; let dead = false;
   req.on('data', (c) => {
     size += c.length;
-    if (size > 2048) { dead = true; req.destroy(); return; }
+    if (size > (max || 2048)) { dead = true; req.destroy(); return; }
     chunks.push(c);
   });
   req.on('end', () => {
@@ -495,6 +523,27 @@ const server = http.createServer((req, res) => {
       send(res, 403, { error: 'not yours' });
     });
   }
+  if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { googleClientId: GOOGLE_CLIENT_ID });
+  if (req.method === 'POST' && url.pathname === '/api/google/login') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      verifyGoogle(b.credential, (g) => {
+        if (!g) return send(res, 401, { error: 'google verify failed' });
+        const have = googleMap[g.sub];
+        if (have) return send(res, 200, { ok: true, existing: true, pid: have, email: g.email, name: g.name, save: saves[have] || null });
+        if (!getPlayer(b.id)) return send(res, 503, { error: 'full' });
+        googleMap[g.sub] = b.id; saves[b.id] = cleanSave(b.save); persist();
+        send(res, 200, { ok: true, existing: false, pid: b.id, email: g.email, name: g.name });
+      });
+    }, 8000);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/google/save') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      if (!Object.keys(googleMap).some((k) => googleMap[k] === b.id)) return send(res, 403, { error: 'not linked' });
+      saves[b.id] = cleanSave(b.save); persist(); send(res, 200, { ok: true });
+    }, 8000);
+  }
   if (req.method === 'GET' && url.pathname === '/api/country') {
     const pl = players[url.searchParams.get('id') || ''];
     return send(res, 200, { country: (pl && pl.country) || '', until: pl && pl.countryAt ? pl.countryAt + COUNTRY_COOLDOWN : 0 });
@@ -558,7 +607,7 @@ process.on('uncaughtException', (e) => { console.log('Recovered from an error: '
 process.on('unhandledRejection', (e) => { console.log('Recovered from an error: ' + e); });
 
 function bye() {
-  try { fs.writeFileSync(DB, JSON.stringify({ players })); } catch (e) {}
+  try { fs.writeFileSync(DB, JSON.stringify({ players, google: googleMap, saves })); } catch (e) {}
   process.exit(0);
 }
 process.on('SIGINT', bye);
