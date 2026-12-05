@@ -346,6 +346,132 @@ async function fxData(pair) {
   return { source: 'twelvedata', pair, weeks, price: weeks[weeks.length - 1].c, priceAt: c.priceAt || c.weeksAt, week: k };
 }
 
+// Google sign-in and per-user trade history for trading.aleiapps.com.
+// GOOGLE_CLIENT_ID comes from the environment. Trades live in trades.json next to this file (git-ignored, like scores.json).
+const TRADES_DB = process.env.TRADING_DATA_FILE || path.join(DIR, 'trades.json');
+const SESSION_DAYS = 30, MAX_USERS = 2000, MAX_TRADES = 2000;
+let tradesDb = { secret: '', users: {} };
+try { tradesDb = JSON.parse(fs.readFileSync(TRADES_DB, 'utf8')); } catch (e) {}
+if (!tradesDb.users) tradesDb.users = {};
+if (!tradesDb.secret) { tradesDb.secret = crypto.randomBytes(32).toString('hex'); saveTrades(); }
+function saveTrades() {
+  try { fs.writeFileSync(TRADES_DB + '.tmp', JSON.stringify(tradesDb)); fs.renameSync(TRADES_DB + '.tmp', TRADES_DB); } catch (e) { console.error('could not save trades:', e.message); }
+}
+function httpsJson(u) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(u, { timeout: 10000 }, (r) => {
+      const chunks = []; r.on('data', (c) => chunks.push(c));
+      r.on('end', () => { try { resolve({ json: JSON.parse(Buffer.concat(chunks).toString('utf8')), headers: r.headers }); } catch (e) { reject(e); } });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout'))); req.on('error', reject);
+  });
+}
+const gKeys = { at: 0, ttl: 3600000, keys: {} };
+async function googleKey(kid) {
+  if (!gKeys.keys[kid] || Date.now() - gKeys.at > gKeys.ttl) {
+    const r = await httpsJson('https://www.googleapis.com/oauth2/v3/certs');
+    const keys = {}; (r.json.keys || []).forEach((k) => { keys[k.kid] = k; });
+    const m = /max-age=(\d+)/.exec(String(r.headers['cache-control'] || ''));
+    gKeys.keys = keys; gKeys.at = Date.now(); gKeys.ttl = m ? Math.min(86400000, Number(m[1]) * 1000) : 3600000;
+  }
+  const jwk = gKeys.keys[kid]; if (!jwk) throw new Error('unknown key');
+  return crypto.createPublicKey({ key: jwk, format: 'jwk' });
+}
+function b64u(str) { return Buffer.from(String(str).replace(/-/g, '+').replace(/_/g, '/'), 'base64'); }
+async function verifyGoogle(token) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw new Error('no client id');
+  const parts = String(token || '').split('.'); if (parts.length !== 3) throw new Error('bad token');
+  const head = JSON.parse(b64u(parts[0]).toString('utf8')), body = JSON.parse(b64u(parts[1]).toString('utf8'));
+  if (head.alg !== 'RS256') throw new Error('bad alg');
+  const key = await googleKey(head.kid);
+  if (!crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), key, b64u(parts[2]))) throw new Error('bad signature');
+  const now = Date.now() / 1000;
+  if (body.iss !== 'accounts.google.com' && body.iss !== 'https://accounts.google.com') throw new Error('bad issuer');
+  if (body.aud !== clientId) throw new Error('bad audience');
+  if (!(body.exp > now) || (body.iat && body.iat > now + 300)) throw new Error('expired');
+  if (!body.sub) throw new Error('no subject');
+  return body;
+}
+function sessionSign(sub, exp) { return crypto.createHmac('sha256', tradesDb.secret).update(sub + '.' + exp).digest('base64url'); }
+function sessionUser(req) {
+  const m = /(?:^|;\s*)tsess=([^;]+)/.exec(String(req.headers.cookie || '')); if (!m) return null;
+  const [sub, exp, sig] = decodeURIComponent(m[1]).split('.');
+  if (!sub || !(Number(exp) > Date.now() / 1000) || !sig) return null;
+  const want = Buffer.from(sessionSign(sub, exp)), got = Buffer.from(sig);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  return tradesDb.users[sub] ? sub : null;
+}
+function setSession(res, sub) {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
+  res.setHeader('Set-Cookie', 'tsess=' + encodeURIComponent(sub + '.' + exp + '.' + sessionSign(sub, exp)) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400);
+}
+const T_RESULTS = ['open', 'win', 'loss', 'breakeven'];
+function num(v) { const n = Number(v); return isFinite(n) ? n : null; }
+function cleanTrade(b) {
+  const pair = String(b.pair || '').toUpperCase();
+  if (FX_PAIRS.indexOf(pair) < 0) return null;
+  const dir = b.dir === 'short' ? 'short' : b.dir === 'long' ? 'long' : null; if (!dir) return null;
+  const entry = num(b.entry); if (!(entry > 0)) return null;
+  return {
+    pair, dir, entry, stop: num(b.stop), target: num(b.target), lots: num(b.lots), account: num(b.account),
+    setup: String(b.setup || '').slice(0, 80), week: String(b.week || '').slice(0, 10),
+    result: T_RESULTS.indexOf(b.result) > -1 ? b.result : 'open', exit: num(b.exit), note: String(b.note || '').slice(0, 300),
+  };
+}
+async function tradingApi(req, res, url) {
+  const p = url.pathname;
+  const json = (cb) => {
+    if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+    readBody(req, (b) => cb(b || {}), 8192);
+  };
+  if (req.method === 'GET' && p === '/api/auth/config') return send(res, 200, { clientId: process.env.GOOGLE_CLIENT_ID || null });
+  if (req.method === 'POST' && p === '/api/auth/google') {
+    return json(async (b) => {
+      let g; try { g = await verifyGoogle(b.credential); } catch (e) { return send(res, 401, { error: e.message === 'no client id' ? 'login not set up' : 'sign-in failed' }); }
+      if (!tradesDb.users[g.sub] && Object.keys(tradesDb.users).length >= MAX_USERS) return send(res, 503, { error: 'full' });
+      const u = tradesDb.users[g.sub] || (tradesDb.users[g.sub] = { trades: [], created: new Date().toISOString() });
+      u.email = String(g.email || '').slice(0, 200); u.name = String(g.name || '').slice(0, 100); u.picture = String(g.picture || '').slice(0, 500);
+      saveTrades(); setSession(res, g.sub);
+      send(res, 200, { name: u.name, email: u.email, picture: u.picture });
+    });
+  }
+  if (req.method === 'POST' && p === '/api/auth/logout') {
+    res.setHeader('Set-Cookie', 'tsess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+    return send(res, 200, { ok: true });
+  }
+  const sub = sessionUser(req);
+  if (req.method === 'GET' && p === '/api/me') {
+    if (!sub) return send(res, 200, { user: null });
+    const u = tradesDb.users[sub]; return send(res, 200, { user: { name: u.name, email: u.email, picture: u.picture } });
+  }
+  if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
+  if (!sub) return send(res, 401, { error: 'sign in first' });
+  const u = tradesDb.users[sub];
+  if (req.method === 'GET' && p === '/api/trades') return send(res, 200, { trades: u.trades });
+  if (req.method === 'POST' && p === '/api/trades') {
+    return json((b) => {
+      const t = cleanTrade(b); if (!t) return send(res, 400, { error: 'bad trade' });
+      if (u.trades.length >= MAX_TRADES) return send(res, 400, { error: 'too many trades' });
+      t.id = crypto.randomBytes(8).toString('hex'); t.created = new Date().toISOString();
+      u.trades.unshift(t); saveTrades(); send(res, 200, { trade: t });
+    });
+  }
+  const m = /^\/api\/trades\/([0-9a-f]{16})$/.exec(p);
+  const t = m && u.trades.find((x) => x.id === m[1]);
+  if (!t) return send(res, 404, { error: 'no such trade' });
+  if (req.method === 'POST') {
+    return json((b) => {
+      if (b.result !== undefined) { if (T_RESULTS.indexOf(b.result) < 0) return send(res, 400, { error: 'bad result' }); t.result = b.result; }
+      if (b.exit !== undefined) t.exit = num(b.exit);
+      if (b.note !== undefined) t.note = String(b.note || '').slice(0, 300);
+      t.updated = new Date().toISOString(); saveTrades(); send(res, 200, { trade: t });
+    });
+  }
+  if (req.method === 'DELETE') { u.trades = u.trades.filter((x) => x !== t); saveTrades(); return send(res, 200, { ok: true }); }
+  return send(res, 405, { error: 'method' });
+}
+
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
 setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
@@ -393,6 +519,7 @@ const server = http.createServer((req, res) => {
         send(res, 401, { error: 'wrong', left: TRADE_MAX_FAILS - rec.fails });
       });
     }
+    if (/^\/api\/(auth\/|me$|trades)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
