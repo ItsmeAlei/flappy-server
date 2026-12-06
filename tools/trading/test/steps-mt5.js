@@ -103,5 +103,26 @@ module.exports = async (page, t) => {
   await page.evaluate(() => fetch('/api/broker/status').then((r) => r.json()));
   const ib = await page.evaluate(() => fetch('/api/inbox').then((r) => r.json()));
   t.check(ib.msgs.length >= 1 && /EURUSD buy won \+\$999\.5/.test(ib.msgs[0].title) && /Closed on MT5/.test(ib.msgs[0].text), 'close reached the inbox: ' + JSON.stringify(ib.msgs.map((m) => m.title)));
+  // MT5 (demo) as the prop firm: size = live MT5 balance, no loss limits, orders checked against the real balance
+  await page.click('#towX').catch(() => {});
+  await page.evaluate(() => document.getElementById('bkRefresh').click());
+  await page.waitForTimeout(800); await page.selectOption('#firm', 'mt5'); await page.waitForTimeout(300);
+  const md = await page.evaluate(() => ({ acct: document.getElementById('account').value, opt: document.getElementById('account').selectedOptions[0].textContent, rules: document.getElementById('rules').value, line: document.getElementById('rulesLine').textContent, note: document.getElementById('firmNote').textContent }));
+  t.check(md.acct === '100000' && /MT5 balance/.test(md.opt) && md.rules === 'md' && /Max loss none/.test(md.line) && /Connected: .*#5550001/.test(md.note), 'MT5 (demo): size from MT5 balance, no limits: ' + JSON.stringify(md));
+  await t.shot('mt5-demo-firm');
+  await page.selectOption('#rules', 'mdp'); await page.waitForTimeout(200);
+  t.check(/Daily 5% · Max loss 10%/.test(await page.textContent('#rulesLine')), 'practice rules option shows 5% / 10%');
+  await page.selectOption('#rules', 'md');
+  await page.waitForTimeout(61000 - 0); // per-pair 1-minute duplicate rule
+  const mo = await page.evaluate(() => fetch('/api/broker/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce: 'mt5demo' + Date.now(), pair: 'GBPUSD', dir: 'short', lots: 2, stop: 1.304, target: 1.296, account: 5000, rules: 'md', confirm: true }) }).then(async (r) => ({ s: r.status, j: await r.json() })));
+  t.check(mo.s === 200 && mo.j.trade && mo.j.trade.account === 100000, 'MT5 (demo) order uses the real MT5 balance, not the size sent: ' + JSON.stringify(mo).slice(0, 220));
   await page.evaluate(() => clearInterval(window.__ea.timer));
+  await page.waitForTimeout(16000);
+  const off = await page.evaluate(() => fetch('/api/broker/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce: 'mt5off' + Date.now(), pair: 'USDJPY', dir: 'long', lots: 1, stop: 150, target: 152, account: 100000, rules: 'md', confirm: true }) }).then((r) => r.json()));
+  t.check(/needs MT5 online/.test(off.error || ''), 'MT5 (demo) order refused while the EA is offline: ' + off.error);
+  await page.evaluate(() => document.getElementById('bkRefresh').click()); await page.waitForTimeout(500);
+  const ofn = await page.evaluate(() => ({ acct: document.getElementById('account').value, note: document.getElementById('firmNote').textContent }));
+  t.check(ofn.acct === '100000' && /last known balance/.test(ofn.note), 'EA offline: keeps last known balance: ' + JSON.stringify(ofn));
 };

@@ -990,6 +990,9 @@ const T_PROGRAMS = {
   ap: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.05, max: () => 0.10 },
   as: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.04, max: () => 0.10 },
   ao: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.03, max: () => 0.06 },
+  // MT5 (demo) on the page: no firm; the size is the live MT5 balance (checked against the EA's account below). Must match md/mdp in PROGRAMS.
+  md: { mt5: true, sizes: [], daily: () => null, max: () => 1 },
+  mdp: { mt5: true, sizes: [], daily: () => 0.05, max: () => 0.10 },
 };
 const T_RISK = 0.01, LOT = 100000;
 
@@ -1527,11 +1530,17 @@ async function brokerApi(req, res, p, sub) {
       Object.keys(brokerRecent).forEach((k) => { if (now - brokerRecent[k].at > 10 * 60000) delete brokerRecent[k]; });
       if (brokerRecent['n:' + nonce]) return send(res, 409, { error: 'This order was already sent.', duplicate: true });
       const pair = String(b.pair || '').toUpperCase(), dir = b.dir === 'long' ? 'long' : b.dir === 'short' ? 'short' : null;
-      const lots = Math.round(Number(b.lots) * 100) / 100, stop = Number(b.stop), target = Number(b.target), acctSize = Number(b.account), prog = T_PROGRAMS[b.rules];
+      const lots = Math.round(Number(b.lots) * 100) / 100, stop = Number(b.stop), target = Number(b.target), prog = T_PROGRAMS[b.rules];
+      let acctSize = Number(b.account);
       if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'bad pair or direction' });
       if (!(lots >= 0.01 && lots <= 100)) return send(res, 400, { error: 'bad lot size' });
       if (!(stop > 0) || !(target > 0)) return send(res, 400, { error: 'A stop and a target are required.' });
-      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: /^(lp|lf|ld|ldi)$/.test(String(b.rules)) ? 'Lucid Trading accounts trade futures, so sending orders only works with a The5ers or Alpha Capital program.' : 'Pick a The5ers or Alpha Capital program and account size.' });
+      if (prog && prog.mt5) {
+        if (B !== MT5B || !mt5Online()) return send(res, 400, { error: 'MT5 (demo) needs MT5 online with the Aleiapps EA. Open Menu > Trade now > MT5.' });
+        const bal = mt5.account && mt5.account.balance;
+        if (!(bal > 0)) return send(res, 400, { error: 'MT5 has not sent an account balance yet. Check that MT5 is logged in.' });
+        acctSize = Math.floor(bal); // always the real balance, whatever the page sent
+      } else if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: /^(lp|lf|ld|ldi)$/.test(String(b.rules)) ? 'Lucid Trading accounts trade futures, so sending orders only works with a The5ers or Alpha Capital program.' : 'Pick a The5ers, Alpha Capital or MT5 (demo) program and account size.' });
       const rules = { daily: prog.daily(acctSize), max: prog.max(acctSize) };
       if (brokerBusy) return send(res, 409, { error: 'Another order is being sent. Wait a moment.' });
       if (brokerRecent['p:' + pair] && now - brokerRecent['p:' + pair].at < 60000) return send(res, 409, { error: 'An order for ' + pair + ' was sent less than a minute ago.', duplicate: true });
@@ -1560,7 +1569,7 @@ async function brokerApi(req, res, p, sub) {
           if (risk > dailyLeft) throw new TLError('Not enough daily loss room: $' + Math.max(0, dailyLeft).toFixed(2) + ' left under the ' + Math.round(rules.daily * 100) + '% daily limit, this order risks $' + risk.toFixed(2) + '.');
         }
         const equity = a.balance != null ? a.balance + (a.openPnl || 0) : null;
-        if (equity != null) {
+        if (equity != null && rules.max < 1) {
           const maxLeft = equity - openRisk - acctSize * (1 - rules.max);
           if (risk > maxLeft) throw new TLError('Not enough max loss room: $' + Math.max(0, maxLeft).toFixed(2) + ' left above the ' + Math.round(rules.max * 100) + '% max loss line, this order risks $' + risk.toFixed(2) + '.');
         }
