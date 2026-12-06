@@ -1630,6 +1630,20 @@ async function tradingApi(req, res, url) {
     }
     return send(res, 405, { error: 'method' });
   }
+  if (p === '/api/prefs') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    const pu = tradesDb.users[sub];
+    if (req.method === 'GET') return send(res, 200, { prefs: pu.prefs || null });
+    if (req.method === 'POST') {
+      return json((b) => {
+        const t = b && b.theme;
+        const ok = t && typeof t === 'object' && (t.hex === null || (typeof t.hex === 'string' && /^#[0-9a-f]{6}$/i.test(t.hex))) && (t.scope === 'all' || t.scope === 'accent') && Number.isFinite(t.at) && t.at >= 0 && t.at < 1e14;
+        if (!ok) return send(res, 400, { error: 'bad theme' });
+        pu.prefs = Object.assign({}, pu.prefs, { theme: { hex: t.hex ? t.hex.toLowerCase() : null, scope: t.scope, at: Math.round(t.at) } }); saveTrades(); send(res, 200, { ok: true });
+      });
+    }
+    return send(res, 405, { error: 'method' });
+  }
   if (p === '/api/tips') {
     if (!sub) return send(res, 401, { error: 'sign in first' });
     const tu = tradesDb.users[sub];
@@ -1951,7 +1965,7 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
     if (url.pathname === '/api/mt5/sync' || url.pathname === '/api/mt5/status') return mt5Api(req, res, url);
     if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
-    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
