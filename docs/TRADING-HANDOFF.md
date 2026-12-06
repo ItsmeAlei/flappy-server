@@ -1,0 +1,90 @@
+# trading.aleiapps.com handoff
+
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.11 (PR 55, 2026-12-06).
+
+## How it runs
+- `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
+- Host routing: `aleiapps.com` serves `site/index.html`. `trading.aleiapps.com` serves `site/trading/` plus the `/api/*` trading routes. Any other host serves the Flappy game.
+- Secrets live only in root-only env files on the droplet (`/etc/flappy/*.env`, systemd drop-ins). That covers `TWELVEDATA_API_KEY`, `GOOGLE_CLIENT_ID`, the TradeLocker `TL_*` and cTrader `CT_*` variables, and `CHAT_ADMINS`. Never commit them.
+- Git-ignored runtime files sit next to server.js: `trades.json` (users, journal, tips, sim sessions, trusted page key), `fx-cache.json` (candle cache), `chat.json`, `ctrader-tokens.json`.
+
+## The encrypted page
+- `site/trading/index.html` is only a lock screen. The real page (one big HTML file with inline CSS and JS) is AES-GCM encrypted in `site/trading/data.json` as `{iv, ct, vh}`.
+- Key derivation: PBKDF2-SHA256(password, salt `S`, `N` iterations) gives 64 bytes. The first 32 are the AES key and the last 32 are the proof, whose sha256 is `vh` (checked by `POST /api/try`; 4 wrong tries locks for 30 minutes).
+- **The password is not stored anywhere in the repo or in memory.** Ask Al for it.
+- To edit:
+  ```
+  PW=... node tools/trading/dec.js site/trading/index.html site/trading/data.json > /tmp/plain.html
+  # edit /tmp/plain.html
+  PW=... node tools/trading/enc.js site/trading/index.html site/trading/data.json /tmp/plain.html > /tmp/data.json && cp /tmp/data.json site/trading/data.json
+  ```
+  `enc.js` refuses if the password doesn't match `vh`, and it uses a new IV every time.
+- Before committing:
+  - Syntax-check the page script: extract the `<script>` block and run `node --check`.
+  - Make sure `git grep` for the password finds nothing.
+- Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
+
+## Rules Al set
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.12**. README.txt documents this too.
+- **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
+- **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
+- **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
+- **Orders:** every order needs a confirm tap. No fully automatic trading. The server re-checks risk, room and duplicates.
+- **Chat:** signed-in, verified users only. First names and HMAC ids, never emails, plain text only.
+- **Honesty:** never invent edges or causes.
+  - The real-data backtest shows about 53% wins (the BT_NOTE "Reality check").
+  - The Strategy lab stays locked unless a variant passes the out-of-sample test.
+  - "Why it worked/failed" only states causes found in real data.
+
+## Features and where they live (page JS function names)
+- **Firms and programs:** `PROGRAMS` holds firms 5ers / lucid (futures only, dollar rules via `usdRule`) / acg (not for US clients). The server mirror is `T_PROGRAMS`.
+- **Advice:** `advise(ctx)` and `optionAdvice()` build the cards. They're rendered by `showAdvice` (main) and the `#simWdn` handler (simulator). Headings read "EURUSD Long/Short". `takeMeBtn` adds the Take me there button: plan lines via `drawPlanLines`, and a same-date market switch via `switchSimPair`.
+- **Futures sizing:**
+  - `futSize` and `futFit` use `FIT_MIN=0.2`.
+  - `FUT_MODE` (localStorage `fut-mode`) is skip / more (risk up to 1.3%) / tight (1 micro with the stop pulled in).
+  - `simFit` applies it in the simulator.
+- **Simulator:**
+  - Lifecycle: `startSim`, `step`, `fastForward` (with `sim.batch`), `applyState` / `simState` (saved locally and in `/api/sim`), `switchTf`, `renderTfBar`.
+  - `tfWhy` / `TF_REACH` explain why a timeframe is dimmed.
+  - `simBank` keeps the balance per account size.
+  - `holdStart()` keeps the scroll position still on Go/Next/Play.
+  - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
+- **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
+- **Trade chart sheet:** `openTradeChart`, `drawTradeChart`, `tradeCandles` (1D/1W plus sim timeframes), `tradeWhy`.
+- **Missed trades view:** `runMissed`, with the `#mPair` / `#mAcct` / `#mLoss` filters.
+- **Journal:** `/api/trades`, with Live and Simulation tabs.
+- **Strategy lab:** `main[data-view=lab]`, setting `lab-v1`.
+- **Tips:** `TIPS` (142 entries; indices are stable, so only append). State `tst` holds learned/queue/later/cycle/fav and is saved locally and in `/api/tips`. The gold star (`#tStar`) and `#tFavBtn` handle favorites. `tFavPace` shows a favorite every 5th tip.
+- **Brokers:** "Send to broker" posts to `/api/broker/*`. cTrader Open API wins over TradeLocker when both are set up (setup scripts are `setup-ctrader.sh` and `setup-tradelocker.sh`).
+- **UI:**
+  - `#nav` "Go to" views; `ui-v1` restores the view, tabs, filters and scroll.
+  - Draggable Tips button (`tips-pos-v1`) that dodges controls.
+  - Chat panel (`/api/chat`).
+  - Online count (`/api/online` heartbeat).
+  - Header Menu ▾ placeholder (opens on hover on PC, tap on touch). It's the same on the aleiapps.com header.
+
+## Data sources and limits
+- **Twelve Data (forex):**
+  - Basic plan. The server keeps its own budget of 7 calls per minute and 750 per day, and caches in `fx-cache.json` with incremental `start_date` fetches.
+  - Credits are charged per symbol, so batching saves nothing.
+  - It keeps up to 5,000 candles per series (`SERIES_MAX`): about 4 days of 1m, 3 weeks of 5m, 10 weeks of 15m, 9 months of 1h, and years of 4h, 1D and 1W.
+  - **No futures or commodities on Basic.**
+- **Yahoo Finance v8 chart (futures, delayed):**
+  - `ES=F` etc., with `YAHOO_BASE` as an override.
+  - Ranges: 1m for 7 days, 5m/15m for 60 days, 60m for 2 years.
+  - If Yahoo fails, it falls back to ETFs on Twelve Data (SPY/QQQ/USO/GLD, scaled and labelled as an estimate).
+- **Frankfurter v2:** the browser falls back to it for daily rates and USD conversion.
+- **News:** a built-in FOMC/ECB/NFP list plus the Forex Factory weekly feed (`/api/news`). Replays only know the built-in dates.
+
+## Testing tips
+- Browsers can't set Host, so send `X-Forwarded-Host: trading.aleiapps.com` (or `aleiapps.com`) to a local server.
+- The cloud sandbox can't reach Twelve Data, Yahoo, Frankfurter or Google. Mock them in Playwright (route Google fonts, unpkg lightweight-charts 4.2.3, GSI and Frankfurter). For the server, mock `tdGet` and Yahoo with a `node -r` preload.
+- Fake Google sign-in: generate an RSA JWKS plus a signed ID token (aud = your test `GOOGLE_CLIENT_ID`) and serve the JWKS in place of `https://www.googleapis.com/oauth2/v3/certs`.
+- To mimic iPhone scrolling in Chromium, add `*{overflow-anchor:none}`.
+- Playwright treats `aria-disabled` buttons (dimmed timeframes) as disabled. Use `{force:true}`.
+
+## Known caveats
+- Twelve Data's rate limits can make a timeframe switch fail for a minute. The page says so and suggests trying again.
+- The aleiapps.com front page still shows the Flappy-driven "BETA 1.0.x" badge (`renderSite` in server.js), not the trading version. Al hasn't decided on this yet.
+- The5ers and cTrader for US clients: sources disagree. Al was told to confirm with support. ACG may ban bots on non-MT5 accounts.
+- `fx-cache.json` is the only candle store. Deleting it forces full refetches, which cost credits.
