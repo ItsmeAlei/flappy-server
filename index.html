@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.87, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.88, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1878,6 +1878,8 @@ function renderOnline(list,total){
   var box=$("oList");box.textContent="";
   $("oSub").textContent=(total||0)+" online now.";
   aiRow(box);
+  var c1=document.createElement("div");c1.className="orow";var c1n=document.createElement("span");c1n.className="on";c1n.textContent="1v1 challenge";var c1s=document.createElement("small");c1s.textContent=pick1?(list.length?"Pick a player below":"No players online right now"):"Race one player, bet coins if you like";c1n.appendChild(c1s);c1.appendChild(c1n);
+  var c1b=document.createElement("button");c1b.textContent=pick1?"Cancel":"Challenge";c1b.addEventListener("click",function(){pick1=!pick1;renderOnline(list,total);});c1.appendChild(c1b);box.appendChild(c1);
   var pr=document.createElement("div");pr.className="orow";var pn=document.createElement("span");pn.className="on";pn.textContent="3-player race";var ps=document.createElement("small");ps.textContent="Open a lobby. Others can join or you can invite";pn.appendChild(ps);pr.appendChild(pn);
   var pb=document.createElement("button");pb.textContent="Create lobby";
   pb.addEventListener("click",function(){pb.disabled=true;duelPost("/api/race/open",{}).then(function(x){
@@ -1903,6 +1905,7 @@ function renderOnline(list,total){
       if(rel==="incoming")duelPost("/api/friend/respond",{pub:p.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
       else duelPost("/api/friend/request",{pub:p.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});
     });row.appendChild(fb);
+    if(pick1){var cb=document.createElement("button");cb.textContent=p.dnd?"DND":p.busy?"Busy":"Challenge";cb.disabled=p.busy||p.dnd;cb.addEventListener("click",function(){pick1=false;openWager(p,"versus");});row.appendChild(cb);box.appendChild(row);return;}
     var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Coinflip";b.disabled=p.busy||p.dnd||S.coins<1;
     b.addEventListener("click",function(){openWager(p,"coinflip");});row.appendChild(b);
     var v=document.createElement("button");v.textContent="Challenge";v.disabled=p.busy||p.dnd;v.style.marginLeft="6px";
@@ -1920,7 +1923,7 @@ function loadOnline(){
   Promise.all([api("/api/online?id="+encodeURIComponent(myId)),api("/api/spectate/list").catch(function(){return {matches:[]};}),api("/api/race/lobbies?id="+encodeURIComponent(myId)).catch(function(){return {lobbies:[]};})]).then(function(rs){var d=rs[0];raceLobbies=rs[2].lobbies||[];if(!oModal.hidden){renderOnline(d.players||[],d.total);renderLive(rs[1].matches);}}).catch(function(){if(!oModal.hidden){$("oList").textContent="Can’t reach the server.";}});
 }
 function openOnline(){if(phase==="play")return;oModal.hidden=false;$("oList").textContent="Loading...";loadOnline();clearInterval(oTimer);oTimer=setInterval(function(){if(oModal.hidden){clearInterval(oTimer);return;}loadOnline();},4000);}
-function closeOnline(){oModal.hidden=true;clearInterval(oTimer);}
+function closeOnline(){pick1=false;oModal.hidden=true;clearInterval(oTimer);}
 $("olBtn").addEventListener("click",openOnline);
 function pollCount(){if(document.visibilityState!=="visible"||!myId)return;api("/api/online?id="+encodeURIComponent(myId)).then(function(d){var n=d.total||0;$("olCount").textContent=n?"\u25CF "+n+" online":"";}).catch(function(){});}
 setInterval(pollCount,5000);setTimeout(pollCount,1500);
@@ -2205,6 +2208,7 @@ function chToast(d,snd){
   if(snd!==false)try{SND.debuff();}catch(e){}
 }
 setInterval(function(){dNext();},600);
+var pick1=false;
 var raceStarted={},raceAcks=[],raceGone={},raceLobbies=[];
 function raceListEl(players){
   var wrap=document.createElement("div");wrap.style.cssText="margin:8px 0";
@@ -2343,8 +2347,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.87",verShown="";
+var GAME_VERSION="1.0.88",verShown="";
 var PATCH=[
+["1.0.88",["1v1 challenge is back as its own row at the top of the Duels list: tap Challenge, then pick an online player"]],
 ["1.0.87",["3-player race now opens a lobby: other players can join it from their Duels list, and you can still invite people into it","Versus renamed to Challenge, Flip and Duel AI renamed to Coinflip"]],
 ["1.0.86",["Add friend straight from Match History","Challenge notification now sits at the top right during a run and keeps showing until you answer it","New 3-player versus race: invite two online players from the Duels list (3-player race > Start). All three fly the same course, highest score wins, and the race ends once the last bird passes the best crashed score or crashes"]],
 ["1.0.85",["Match History: a new tab in the Leaderboard shows your recent versus matches and coin flips, who you played, the score and whether you won"]],

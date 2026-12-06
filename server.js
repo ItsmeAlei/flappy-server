@@ -359,7 +359,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.87';
+const GAME_VERSION = '1.0.88';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
