@@ -36,10 +36,13 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset
 
 /* top bar */
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
-.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(16px,env(safe-area-inset-left,0px))}
+.bar .wrap{max-width:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(16px,env(safe-area-inset-left,0px))}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
 .brand i{width:26px;height:26px;border-radius:50%;background:var(--sun);position:relative;box-shadow:inset -4px -4px 0 rgba(0,0,0,.12)}
 .brand i::after{content:"";position:absolute;right:5px;top:7px;width:5px;height:5px;border-radius:50%;background:#111}
+.bwrap{display:flex;flex-direction:column;align-items:flex-start;gap:2px;position:relative}
+.amenu{margin-left:29px;position:relative}.amenu summary{list-style:none;cursor:pointer;font:700 19px var(--mono);color:var(--sky);padding:3px 13px;border:2.4px solid var(--line);border-radius:11px;user-select:none}.brand,.amenu summary{white-space:nowrap}.amenu summary::-webkit-details-marker{display:none}
+.amenu-list{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:192px;background:var(--surface);border:2px solid var(--ink);border-radius:10px;padding:6px;box-shadow:4px 4px 0 var(--ink)}.amenu-list span{display:block;padding:10px 11px;font-size:16px;color:var(--muted)}
 nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px;padding:6px 12px;border-radius:999px}
 nav a:hover{color:var(--ink);background:var(--sky-soft)}
@@ -119,7 +122,7 @@ footer a{color:var(--muted)}
   section{padding-top:56px}
   .app .l,.app .r{padding:26px}
 }
-@media (max-width:520px){nav a{padding:6px 8px;font-size:14px}.brand{font-size:19px}}
+@media (max-width:520px){nav{gap:0}nav a{padding:6px 6px;font-size:13px}.brand{font-size:18px}.bar .wrap{gap:8px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -127,7 +130,7 @@ footer a{color:var(--muted)}
 
 <header class="bar">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="Aleiapps LLC home"><i></i>Aleiapps LLC</a>
+    <div class="bwrap"><a class="brand" href="#top" aria-label="Aleiapps LLC home"><i></i>Aleiapps LLC</a><details class="amenu" id="appMenu"><summary>Menu ▾</summary><div class="amenu-list" role="menu"><span role="menuitem" aria-disabled="true">Coming soon</span></div></details></div>
     <nav aria-label="Main">
       <a href="#apps">Apps</a><a href="#updates">Updates</a><a href="#about">About</a><a href="#privacy">Privacy</a>
     </nav>
@@ -420,6 +423,13 @@ footer a{color:var(--muted)}
   for(var k2=0;k2<60;k2++)step(1/60);draw();
   requestAnimationFrame(frame);
 })();
+document.addEventListener('click',function(e){var m=document.getElementById('appMenu');if(m&&m.open&&!m.contains(e.target))m.open=false;});
+(function(){var m=document.getElementById('appMenu');if(!m)return;var t=null,sm=m.querySelector('summary');
+function fine(e){return e.pointerType==='mouse';}
+m.addEventListener('pointerenter',function(e){if(!fine(e))return;clearTimeout(t);m.open=true;});
+m.addEventListener('pointerleave',function(e){if(!fine(e))return;clearTimeout(t);t=setTimeout(function(){m.open=false;},250);});
+sm.addEventListener('pointerdown',function(e){sm._mouse=fine(e);});
+sm.addEventListener('click',function(e){if(sm._mouse){e.preventDefault();m.open=true;}});})();
 </script>
 
 </body>
