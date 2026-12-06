@@ -212,7 +212,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.98, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.99, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1943,6 +1943,7 @@ function renderOnline(list,total){
       if(x.s===200){closeOnline();dSeen[l.rid+"pending"]=1;showRaceJoined({rid:l.rid,players:[{name:l.host.name,skin:l.host.skin,acc:l.host.acc,accepted:true},{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}]});doSync();}
       else{$("oSub").textContent=x.j.error==="full"?"That lobby is full.":x.j.error==="gone"?"That lobby closed.":DERR[x.j.error]||"Could not join.";jb.disabled=false;}
     });});lr.appendChild(jb);box.appendChild(lr);});
+  if(!pick1)return;
   if(!list.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No other players online right now. Share the link and challenge a friend.";box.appendChild(e);return;}
   list.forEach(function(p){
     var row=document.createElement("div");row.className="orow";
@@ -2402,8 +2403,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.98",verShown="";
+var GAME_VERSION="1.0.99",verShown="";
 var PATCH=[
+["1.0.99",["Duels list: online players are hidden until you tap Challenge or Coinflip in the 1v1 row (3-player lobbies list players to invite once you create one)"]],
 ["1.0.98",["Biome buttons now have a clear outline and a Select biome label above them"]],
 ["1.0.97",["3-player race results now have a Rematch button: the same players are invited again (and the same AI bots refill their slots)","The common AI is now called Common AI Bot"]],
 ["1.0.96",["New Biomes tab on the leaderboard: pick a biome and see the top scores with no revives or with revives (with revives shows how many were used). Only runs from now on count"]],
