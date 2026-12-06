@@ -1,0 +1,54 @@
+// MT5 bridge (1.0.23): Menu > MT5, a fake EA in the page checks in, an order goes through it, the close reaches the inbox.
+//   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-mt5.js
+module.exports = async (page, t) => {
+  page.on('dialog', (d) => d.accept());
+  const key = process.env.MT5_KEY;
+  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuMt5'); await page.waitForSelector('#towPop:not([hidden])'); };
+  if (!t.signedIn) {
+    await open(); await page.waitForFunction(() => /Sign in/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
+    t.check(true, 'signed out: asks to sign in');
+    const st = await page.evaluate(() => fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': 'wrong-wrong-wrong-wrong-wrong-wrong-wrong!' }, body: '{}' }).then((r) => r.status));
+    t.check(st === 401, 'EA with a wrong key is refused (401)');
+    t.check(await page.evaluate(() => fetch('/mt5/AleiappsBridge.mq5').then((r) => r.text()).then((x) => /WebRequest/.test(x))), 'EA file downloads');
+    return;
+  }
+  await open();
+  await page.waitForFunction(() => /Offline/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
+  t.check(true, 'shows Offline before the EA checks in');
+  await t.shot('mt5-offline');
+  // fake EA: same protocol as tools/mt5/AleiappsBridge.mq5
+  await page.evaluate((key) => {
+    const ea = window.__ea = { positions: [], deals: [], results: [], want: [], cmds: [] };
+    const tick = async () => {
+      const quotes = {}; ea.want.forEach((p) => { quotes[p] = p === 'EURUSD' ? { bid: 1.1, ask: 1.1001 } : { bid: 1.3, ask: 1.3002 }; });
+      const body = { v: 1, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
+        positions: ea.positions, quotes, deals: ea.deals, results: ea.results };
+      const r = await fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': key }, body: JSON.stringify(body) });
+      const txt = await r.text();
+      txt.split('\n').forEach((l) => { const f = l.split('|');
+        if (f[0] === 'WANT') ea.want = f[1].split(',');
+        if (f[0] === 'CMD') { ea.cmds.push(l); ea.positions.push({ ticket: '777', symbol: f[3] + '.r', type: f[2], volume: +f[4], open: 1.1001, sl: +f[5], tp: +f[6], profit: 12.5, time: Math.floor(Date.now() / 1000) });
+          ea.results.push({ id: f[1], ok: true, order: '9001', position: '777', price: 1.1001 }); } });
+    };
+    ea.timer = setInterval(tick, 700); tick();
+  }, key);
+  await page.waitForFunction(() => /Online/.test(document.getElementById('towBody').textContent) && /Test Broker/.test(document.getElementById('towBody').textContent), null, { timeout: 10000 });
+  t.check(true, 'goes Online with the account once the EA checks in');
+  const bs = await page.evaluate(() => fetch('/api/broker/status').then((r) => r.json()));
+  t.check(bs.allowed && bs.name === 'MT5' && bs.account && bs.account.balance === 100000, 'site broker is MT5 while the EA is online: ' + JSON.stringify({ name: bs.name, err: bs.error }));
+  const o = await page.evaluate(() => fetch('/api/broker/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce: 'mt5test' + Date.now(), pair: 'EURUSD', dir: 'long', lots: 1, stop: 1.095, target: 1.11, account: 100000, rules: 'hs', confirm: true }) }).then(async (r) => ({ s: r.status, j: await r.json() })));
+  t.check(o.s === 200 && o.j.trade && o.j.trade.broker && o.j.trade.broker.positionId === '777', 'order placed through the EA: ' + JSON.stringify(o).slice(0, 200));
+  const cmd = await page.evaluate(() => window.__ea.cmds);
+  t.check(cmd.length === 1 && /^CMD\|[^|]+\|buy\|EURUSD\|1\|1\.095\|1\.11$/.test(cmd[0]), 'EA got exactly one command: ' + cmd.join(' / '));
+  await page.waitForFunction(() => /EURUSD Buy 1/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
+  t.check(true, 'pop-up lists the open position');
+  await t.shot('mt5-online');
+  // the trade hits its target in MT5: position gone, close deal reported -> journal + inbox
+  await page.evaluate(() => { const ea = window.__ea; ea.positions = []; ea.deals = [{ pos: '777', price: 1.11, net: 999.5, time: Math.floor(Date.now() / 1000) }]; });
+  await page.waitForTimeout(6500);
+  await page.evaluate(() => fetch('/api/broker/status').then((r) => r.json()));
+  const ib = await page.evaluate(() => fetch('/api/inbox').then((r) => r.json()));
+  t.check(ib.msgs.length >= 1 && /EURUSD buy won \+\$999\.5/.test(ib.msgs[0].title) && /Closed on MT5/.test(ib.msgs[0].text), 'close reached the inbox: ' + JSON.stringify(ib.msgs.map((m) => m.title)));
+  await page.evaluate(() => clearInterval(window.__ea.timer));
+};
