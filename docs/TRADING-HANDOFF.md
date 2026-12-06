@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.14 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.15 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.15**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.16**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -50,6 +50,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - `tfWhy` / `TF_REACH` explain why a timeframe is dimmed.
   - `simBank` keeps the balance per account size.
   - Play (`playStep`) only runs while a trade is open and pauses with a `#simPop` popup when it closes; with no open trade it shows a "No ongoing trades" popup. Go still moves without a trade.
+  - What-if preview (1.0.15): `wiStart/wiTick/wiStop`, bar `#wiBar` above the chart. Shows the hidden candles to the exit on the main chart; Back to replay restores `sim.cs.slice(0,sim.i+1)`. Clock and balance never change. `whatIfCalc` does the math; Play with plan lines (`sim.plan`) plays the preview. `simElapsed()` shows "In trade: …" under the chart.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
