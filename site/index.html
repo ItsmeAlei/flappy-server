@@ -412,7 +412,6 @@ footer a{color:var(--muted)}
     pipes=pipes.filter(function(p){return p.x+PW>-12&&!(p.fall>1.3)&&!(p.eat>0.7);});
     var l=pipes[pipes.length-1];if(!l||W-l.x>=190)spawn(W+20);
   }
-  if(reduce){for(var k=0;k<200;k++)step(1/60);draw();return;}
   var last=0,run=true;
   function frame(ts){
     if(!last)last=ts;var dt=Math.min(.05,(ts-last)/1000);last=ts;
