@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.12 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.13 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.13**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.14**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -64,7 +64,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - Draggable Tips button (`tips-pos-v1`) that dodges controls.
   - Chat panel (`/api/chat`).
   - Online count (`/api/online` heartbeat).
-  - Header Menu ▾ placeholder (opens on hover on PC, tap on touch). It's the same on the aleiapps.com header.
+  - Header Menu ▾ (opens on hover on PC, tap on touch). Trading page item: **Trade of the week** (`#menuTow` → `openTow`, popup `#towPop`): top-ranked setup from `advise` with open trades and loss room ignored, first plan that fits 1%, futures when the firm is Lucid, as of the replay date in a running sim; What happens + Take me there. The aleiapps.com header still has the "Coming soon" placeholder.
 
 ## Data sources and limits
 - **Twelve Data (forex):**
