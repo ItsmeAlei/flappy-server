@@ -376,7 +376,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.93';
+const GAME_VERSION = '1.0.94';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1797,7 +1797,7 @@ const server = http.createServer((req, res) => {
     return readBody(req, (b) => {
       if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
       const pl = players[b.id];
-      if (Date.now() - (pl.tcAt || 0) < 1500) return send(res, 429, { error: 'too fast' });
+      if (Date.now() - (pl.tcAt || 0) < 150) return send(res, 200, { ok: true, coins: pcoins(b.id), skipped: true });
       pl.tcAt = Date.now(); pl.coins = Math.min(1e9, pcoins(b.id) + 1000); persist();
       send(res, 200, { ok: true, coins: pl.coins });
     });
