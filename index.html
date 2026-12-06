@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.113, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.114, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1518,21 +1518,6 @@ function renderHist(){
   $("lbReset").textContent=PRESET.hist;$("lbNote").textContent="";
   if(histRows===null){var l=document.createElement("p");l.className="lbempty";l.textContent="Loading...";box.appendChild(l);return;}
   if(!histRows.length){var em=document.createElement("p");em.className="lbempty";em.textContent="No matches yet. Challenge a friend to a versus race and it will show up here.";box.appendChild(em);return;}
-  var frReg={};
-  function frPaint(pub){var g=frReg[pub];if(!g)return;g.btns.forEach(function(x){x.b.textContent=g.rel==="friend"?"Friend \u2713":g.rel==="sent"?"Requested \u2715":g.rel==="incoming"?"Accept":"+ Friend";x.b.disabled=g.rel==="friend";x.o.rel=g.rel;});}
-  function frBusy(pub,on){var g=frReg[pub];if(g)g.btns.forEach(function(x){x.b.disabled=on||g.rel==="friend";});}
-  function frBtn(o){
-    var fb=document.createElement("button");fb.className="ghostb";fb.style.cssText="margin:0 0 0 6px;padding:4px 8px;font-size:12px";
-    if(!o.pub){fb.textContent="+ Friend";fb.disabled=true;return fb;}
-    var g=frReg[o.pub]=frReg[o.pub]||{rel:o.rel||"",btns:[]};g.btns.push({b:fb,o:o});
-    fb.addEventListener("click",function(){var pub=o.pub;frBusy(pub,true);
-      var done=function(rel){g.rel=rel;frPaint(pub);};
-      if(g.rel==="sent")duelPost("/api/friend/cancel",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||""):g.rel);}).catch(function(){done(g.rel);});
-      else if(g.rel==="incoming")duelPost("/api/friend/respond",{pub:pub,accept:true}).then(function(x){done(x.s===200?"friend":g.rel);}).catch(function(){done(g.rel);});
-      else duelPost("/api/friend/request",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||"sent"):g.rel);}).catch(function(){done(g.rel);});});
-    frPaint(o.pub);
-    return fb;
-  }
   histRows.forEach(function(h){
     var row=document.createElement("div");row.className="lbrow"+(h.res==="win"?" me":"");row.style.flexWrap="wrap";
     var rk=document.createElement("span");rk.className="rk";rk.textContent=h.res==="win"?"W":h.res==="loss"?"L":"D";rk.style.color=h.res==="win"?"#2e9e4f":h.res==="loss"?"#d04a3a":"#8a94a6";
@@ -1543,7 +1528,7 @@ function renderHist(){
       row.appendChild(rk);row.appendChild(nm3);box.appendChild(row);
       (h.opps||[]).forEach(function(o){var r2=document.createElement("div");r2.className="lbrow";r2.style.cssText="margin-left:18px";var av2=document.createElement("canvas");av2.width=60;av2.height=60;drawBird(av2.getContext("2d"),30,36,16,0,skin(o.skin),{});
         var n2=document.createElement("span");n2.className="nm2";n2.textContent=o.name||"Player";if(o.country){n2.insertBefore(flagEl(o.country),n2.firstChild);n2.insertBefore(document.createTextNode(" "),n2.children[0].nextSibling);}
-        var s2=document.createElement("b");s2.textContent=String(o.score);r2.appendChild(av2);r2.appendChild(n2);r2.appendChild(s2);r2.appendChild(frBtn(o));box.appendChild(r2);});
+        var s2=document.createElement("b");s2.textContent=String(o.score);r2.appendChild(av2);r2.appendChild(n2);r2.appendChild(s2);r2.appendChild(frMake(o));box.appendChild(r2);});
       return;
     }
     var av=document.createElement("canvas");av.width=60;av.height=60;drawBird(av.getContext("2d"),30,36,16,0,skin(h.opp.skin),{});
@@ -1551,7 +1536,7 @@ function renderHist(){
     if(h.opp.country){nm.insertBefore(flagEl(h.opp.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
     var dt=document.createElement("small");dt.textContent=(h.mode==="versus"?"Challenge":"Coinflip")+(h.wager>0?" \u00B7 "+h.wager+" coins":"")+" \u00B7 "+fmtDate(h.t);nm.appendChild(dt);
     sc.textContent=h.me!=null?h.me+" - "+h.them:(h.res==="win"?"+":h.res==="loss"?"-":"")+(h.wager||"");
-    row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);row.appendChild(frBtn(h.opp));box.appendChild(row);
+    row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);row.appendChild(frMake(h.opp));box.appendChild(row);
   });
 }
 async function renderLB(){
@@ -1965,13 +1950,8 @@ function renderOnline(list,total){
     var row=document.createElement("div");row.className="orow";
     row.appendChild(avatarEl(p.skin,p.acc));
     var nm=document.createElement("span");nm.className="on";if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.name));if(p.dnd){var dn=document.createElement("small");dn.textContent="Do not disturb";nm.appendChild(dn);}row.appendChild(nm);
-    var fb=document.createElement("button");fb.className="ghostb";fb.style.marginRight="0";
-    var rel=p.rel||"";
-    fb.textContent=rel==="friend"?"Friend \u2713":rel==="sent"?"Requested":rel==="incoming"?"Accept":"+ Friend";fb.disabled=rel==="friend"||rel==="sent";
-    fb.addEventListener("click",function(){fb.disabled=true;
-      if(rel==="incoming")duelPost("/api/friend/respond",{pub:p.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
-      else duelPost("/api/friend/request",{pub:p.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});
-    });row.appendChild(fb);
+    var fb=frMake({pub:p.pub,rel:p.rel||""},"margin-right:0");
+    row.appendChild(fb);
     if(pick1){var pm=pick1,cb=document.createElement("button");cb.textContent=p.dnd?"DND":p.busy?"Busy":pm==="versus"?"Challenge":"Coinflip";cb.disabled=p.busy||p.dnd||(pm==="coinflip"&&S.coins<1);cb.addEventListener("click",function(){pick1=false;openWager(p,pm);});row.appendChild(cb);box.appendChild(row);return;}
     var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Coinflip";b.disabled=p.busy||p.dnd||S.coins<1;
     b.addEventListener("click",function(){openWager(p,"coinflip");});row.appendChild(b);
@@ -2048,14 +2028,14 @@ function renderFriends(list,reqs,sent){
   if(reqs.length){var hd=document.createElement("div");hd.className="rhead";hd.style.margin="2px 0 6px";hd.textContent="Friend requests ("+reqs.length+")";box.appendChild(hd);
     reqs.forEach(function(f){var row=document.createElement("div");row.className="orow";row.appendChild(avatarEl(f.skin,f.acc));
       var nm=document.createElement("span");nm.className="on";if(f.country){nm.appendChild(flagEl(f.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(f.name));var sm=document.createElement("small");sm.textContent="wants to be your friend";nm.appendChild(sm);row.appendChild(nm);
-      var ac=document.createElement("button");ac.textContent="Accept";ac.addEventListener("click",function(){ac.disabled=true;duelPost("/api/friend/respond",{pub:f.pub,accept:true}).then(function(){loadFriends();});});row.appendChild(ac);
-      var dc=document.createElement("button");dc.className="ghostb";dc.textContent="Decline";dc.addEventListener("click",function(){dc.disabled=true;duelPost("/api/friend/respond",{pub:f.pub,accept:false}).then(function(){loadFriends();});});row.appendChild(dc);
+      var ac=document.createElement("button");ac.textContent="Accept";ac.addEventListener("click",function(){ac.disabled=true;duelPost("/api/friend/respond",{pub:f.pub,accept:true}).then(function(){frSet(f.pub,"friend");loadFriends();});});row.appendChild(ac);
+      var dc=document.createElement("button");dc.className="ghostb";dc.textContent="Decline";dc.addEventListener("click",function(){dc.disabled=true;duelPost("/api/friend/respond",{pub:f.pub,accept:false}).then(function(){frSet(f.pub,"");loadFriends();});});row.appendChild(dc);
       box.appendChild(row);});
     var h2=document.createElement("div");h2.className="rhead";h2.style.margin="10px 0 6px";h2.textContent="Friends";box.appendChild(h2);}
   if(sent.length){var hs=document.createElement("div");hs.className="rhead";hs.style.margin="2px 0 6px";hs.textContent="Sent requests ("+sent.length+")";box.appendChild(hs);
     sent.forEach(function(f){var row=document.createElement("div");row.className="orow";row.appendChild(avatarEl(f.skin,f.acc));
       var nm=document.createElement("span");nm.className="on";if(f.country){nm.appendChild(flagEl(f.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(f.name));var sm=document.createElement("small");sm.textContent="request pending";nm.appendChild(sm);row.appendChild(nm);
-      var cc=document.createElement("button");cc.className="ghostb";cc.textContent="Cancel";cc.addEventListener("click",function(){cc.disabled=true;duelPost("/api/friend/cancel",{pub:f.pub}).then(function(){loadFriends();});});row.appendChild(cc);box.appendChild(row);});
+      var cc=document.createElement("button");cc.className="ghostb";cc.textContent="Cancel";cc.addEventListener("click",function(){cc.disabled=true;duelPost("/api/friend/cancel",{pub:f.pub}).then(function(){frSet(f.pub,"");loadFriends();});});row.appendChild(cc);box.appendChild(row);});
     if(!reqs.length){var h3=document.createElement("div");h3.className="rhead";h3.style.margin="10px 0 6px";h3.textContent="Friends";box.appendChild(h3);}}
   var on=list.filter(function(f){return f.online;}).length;
   $("fSub").textContent=list.length?(on+" of "+list.length+" friends online."):"";
@@ -2072,7 +2052,7 @@ function renderFriends(list,reqs,sent){
       var b1=document.createElement("button");b1.textContent="Coinflip";b1.disabled=S.coins<1;b1.addEventListener("click",function(){closeFriends();openWager(f,"coinflip");});row.appendChild(b1);
       var b2=document.createElement("button");b2.textContent="Challenge";b2.addEventListener("click",function(){closeFriends();openWager(f,"versus");});row.appendChild(b2);
     }
-    var rb=document.createElement("button");rb.className="ghostb";rb.textContent="\u2715";rb.setAttribute("aria-label","Remove friend");rb.addEventListener("click",function(){duelPost("/api/friend/remove",{pub:f.pub}).then(function(){loadFriends();});});row.appendChild(rb);
+    var rb=document.createElement("button");rb.className="ghostb";rb.textContent="\u2715";rb.setAttribute("aria-label","Remove friend");rb.addEventListener("click",function(){duelPost("/api/friend/remove",{pub:f.pub}).then(function(){frSet(f.pub,"");loadFriends();});});row.appendChild(rb);
     box.appendChild(row);
   });
 }
@@ -2437,8 +2417,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.113",verShown="";
+var GAME_VERSION="1.0.114",verShown="";
 var PATCH=[
+["1.0.114",["Cancelling a friend request now updates every friend button everywhere (Match History, online list, Friends window), and Requested can be tapped to cancel in the online list too","If someone cancels a request they sent you, the friend request notification disappears from your bell"]],
 ["1.0.113",["Match History friend buttons now stay in sync: adding, cancelling or accepting a friend updates every row of that player at once"]],
 ["1.0.112",["Leaderboards now show the exact time each score was set and how many revives were used (No revives, or N revives)","Game over screen has a 10 second timer on Revive now, after that you are sent back to the main menu"]],
 ["1.0.111",["You can cancel friend requests you sent (Friends window, or tap Requested in Match History)","Red notification count now sits under the bell and also counts friend requests","Get a notification, plus a popup when online, when someone takes your leaderboard spot (daily, weekly, monthly, all-time and biome boards)"]],
@@ -2537,7 +2518,21 @@ var macks=[];
 function itemName(it){var a=accDef(it.id);return a?a.name:"item";}
 function giveItem(it){if(S.ownedA.indexOf(it.id)<0)S.ownedA.push(it.id);else S.inv["acc_"+it.id]=(S.inv["acc_"+it.id]||0)+1;}
 function mDoneHas(k){return (S.mDone||[]).indexOf(k)>-1;}
-function addNote(txt){if(!S.notes)S.notes=[];S.notes.unshift({t:Date.now(),txt:txt,n:1});if(S.notes.length>60)S.notes.length=60;save();bellSync();}
+var frG={};
+function frPaint(pub){var g=frG[pub];if(!g)return;g.btns=g.btns.filter(function(x){if(x.b.isConnected)x.s=1;return x.b.isConnected||!x.s;});g.btns.forEach(function(x){x.b.textContent=g.rel==="friend"?"Friend \u2713":g.rel==="sent"?"Requested \u2715":g.rel==="incoming"?"Accept":"+ Friend";x.b.disabled=g.rel==="friend";if(x.o)x.o.rel=g.rel;});}
+function frSet(pub,rel){var g=frG[pub];if(g){g.rel=rel;frPaint(pub);}}
+function frMake(o,style){
+  var fb=document.createElement("button");fb.className="ghostb";fb.style.cssText=style||"margin:0 0 0 6px;padding:4px 8px;font-size:12px";
+  if(!o.pub){fb.textContent="+ Friend";fb.disabled=true;return fb;}
+  var g=frG[o.pub]=frG[o.pub]||{rel:"",btns:[]};g.rel=o.rel||"";g.btns.push({b:fb,o:o});
+  fb.addEventListener("click",function(){var pub=o.pub;g.btns.forEach(function(x){x.b.disabled=true;});
+    var done=function(rel){g.rel=rel;frPaint(pub);};
+    if(g.rel==="sent")duelPost("/api/friend/cancel",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||""):g.rel);}).catch(function(){done(g.rel);});
+    else if(g.rel==="incoming")duelPost("/api/friend/respond",{pub:pub,accept:true}).then(function(x){done(x.s===200?"friend":g.rel);}).catch(function(){done(g.rel);});
+    else duelPost("/api/friend/request",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||"sent"):g.rel);}).catch(function(){done(g.rel);});});
+  frPaint(o.pub);return fb;
+}
+function addNote(txt,fr){if(!S.notes)S.notes=[];S.notes.unshift({t:Date.now(),txt:txt,n:1,fr:fr?1:0});if(S.notes.length>60)S.notes.length=60;save();bellSync();}
 function bellSync(){var n=0;(S.notes||[]).forEach(function(q){if(q.n)n++;});var b=$("bellBadge");if(b){b.hidden=!n;b.textContent=n>9?"9+":String(n);}}
 function ago(t){var s=Math.floor((Date.now()-t)/1000);if(s<60)return "just now";if(s<3600)return Math.floor(s/60)+" min ago";if(s<86400)return Math.floor(s/3600)+" h ago";return Math.floor(s/86400)+" d ago";}
 function openNotes(){
@@ -2589,7 +2584,8 @@ function doSync(){
   if(!S.inf&&(S.cp||0)!==0){S.cc=Math.max(Date.now(),(S.cc||0)+1);S.inf={cid:S.cc,d:S.cp};save();}
   fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,cp:S.inf?S.inf.d:0,cid:S.inf?S.inf.cid:0,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send,rack:raceAcks.slice(0,20),nack:noteAcks.slice(0,40)})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
     syncBusy=false;if(!d)return;if(d.me)myPubId=d.me;
-    if(typeof d.frReq==="number"){setFrBadge(d.frReq);if(d.frReq>(S.frNoted||0))addNote("You have "+d.frReq+" friend request"+(d.frReq>1?"s":"")+". Open Friends to answer.");if(d.frReq!==S.frNoted){S.frNoted=d.frReq;save();}}
+    if(typeof d.frReq==="number"){setFrBadge(d.frReq);if(d.frReq>(S.frNoted||0))addNote("You have "+d.frReq+" friend request"+(d.frReq>1?"s":"")+". Open Friends to answer.",1);if(d.frReq<(S.frNoted||0)&&d.frReq===0&&(S.notes||[]).some(function(q){return q.fr;})){S.notes=S.notes.filter(function(q){return !q.fr;});bellSync();}
+      if(d.frReq!==S.frNoted){S.frNoted=d.frReq;save();}}
     handleSrvNotes(d.notes||[]);if(S.friends.length)migrateFriends();
     acks=acks.filter(function(a){return send.indexOf(a)<0||(d.duels||[]).some(function(x){return x.did===a;});});
     handleDuels(d.duels||[]);handleRace(d.race||null);if(!d.race)raceAcks=[];
