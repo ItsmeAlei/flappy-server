@@ -212,7 +212,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.102, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.103, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -422,7 +422,7 @@ var DEBUFFS={
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
 var dbCur2=null,dbT2=0,dbCur=null,dbT=0,dbTier=0,dbNext=13,dbAnn=0,dbLast="";
 var BNARROW={meadow:5,desert:10,snow:13,lava:16,jungle:19,nuclear:29};
-function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
+function bn(){var id=vs&&vs.bid?vs.bid:S.biome;return 1-(BNARROW[id]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
 var dbWT=0,runCoins=0,BMULT100={meadow:100,desert:110,snow:115,lava:120,jungle:125,nuclear:150},BHARD={meadow:1,desert:1,snow:1.15,lava:1.3,jungle:1.5,nuclear:1.65},BSCALE={1:0.6,2:1,3:1.5};
 var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x coins.",snow:"Hazard: Snow Storm. 1.15x coins.",lava:"Hazard: Ash Storm. 1.2x coins.",jungle:"Hardest biome. Hazard: Monsoon (major, from 40 points). 1.25x coins.",nuclear:"Hardest biome, 10% harder than Jungle. Hazard: Fallout (major, from 40 points). 1.5x coins."};
@@ -430,8 +430,8 @@ function cadd(n){n=Math.trunc(n)||0;S.coins=Math.max(0,S.coins+n);S.cp=(S.cp||0)
 function coinAdopt(c){if(typeof c!=="number"||!isFinite(c))return;S.srv=c;S.coins=Math.max(0,c+(S.cp||0));}
 function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;cadd(w);runCoins+=w;}
 function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/((BHARD[S.biome]||1)*1.5)));}
-function biomeDeb(tier){
-  var b=S.biome;if(b==="meadow"||!BHARD[b])return null;
+function biomeDeb(tier,bid){
+  var b=bid||S.biome;if(b==="meadow"||!BHARD[b])return null;
   var k=BSCALE[tier]*BHARD[b],d={g:1,f:1,s:1,w:0,fog:0,vfx:b,k:k,fogC:"225,232,240"};
   if(b==="desert"){d.n="Sand Storm";d.w=0.6*k;d.fog=0.35*k;d.s=1+0.05*k;d.fogC="222,190,130";}
   else if(b==="snow"){d.n="Snow Storm";d.fog=0.4*k;d.f=1-0.06*k;d.g=1+0.05*k;d.w=0.3*k;d.fogC="236,244,252";}
@@ -453,11 +453,13 @@ function dbVfx(d){
   }
   x.restore();
 }
-function dbGen(seed){
+function dbGen(seed,bid){
   var rg=mulberry32((seed^0x5bd1e995)>>>0),s=[],at=10,last="";
   while(at<900){
-    var tier=at>=80?3:at>=40?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==last;}),i=Math.floor(rg()*pool.length),d=pool[i];
-    var idx=DEBUFFS[tier].indexOf(d),len=DBTIER[tier].d;
+    var tier=at>=80?3:at>=40?2:1,base=DEBUFFS[tier].filter(function(d){return d.n!==last;}),hz=bid&&at>=70&&BHARD[bid]?(bid==="nuclear"?"Fallout":"Monsoon"):"",
+        n=base.length+(hz&&hz!==last?2:0),i=Math.floor(rg()*n);
+    if(i>=base.length){var mt=Math.max(2,tier),ln=DBTIER[mt].d;s.push({at:at,end:at+ln,tier:mt,bd:1,idx:0});last=hz;at+=ln+(mt===2?3.3:2.7);continue;}
+    var d=base[i],idx=DEBUFFS[tier].indexOf(d),len=DBTIER[tier].d;
     s.push({at:at,end:at+len,tier:tier,idx:idx});last=d.n;at+=len+(tier===1?4.7:tier===2?3.3:2.7);
   }
   return s;
@@ -465,7 +467,7 @@ function dbGen(seed){
 function dbSync(){
   var el=(Date.now()-vs.startLocal)/1000;dbWT=el;
   var cur=null;for(var i=0;i<vs.dbSched.length;i++){var e=vs.dbSched[i];if(el>=e.at&&el<e.end){cur=e;break;}if(e.at>el)break;}
-  if(cur){var nd=DEBUFFS[cur.tier][cur.idx];if(dbCur!==nd||dbTier!==cur.tier){dbCur=nd;dbTier=cur.tier;dbAnn=2;try{SND.debuff();}catch(e){}}dbT=cur.end-el;}
+  if(cur){vs.bdc=vs.bdc||{};var nd=cur.bd?(vs.bdc[cur.tier]=vs.bdc[cur.tier]||biomeDeb(cur.tier,vs.bid)):DEBUFFS[cur.tier][cur.idx];if(dbCur!==nd||dbTier!==cur.tier){dbCur=nd;dbTier=cur.tier;dbAnn=2;try{SND.debuff();}catch(e){}}dbT=cur.end-el;}
   else{dbT=0;}
 }
 function dbCheck(){
@@ -1838,7 +1840,7 @@ function aiVsStart(w){
   var seed=Math.floor(Math.random()*4294967295)>>>0;
     vs=null;reset();
   vs={ai:true,did:"ai-"+Date.now(),other:{name:AIT[aiTier].n,skin:AIT[aiTier].skin,acc:{}},wager:w,seed:seed,startLocal:Date.now()+3000,oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,bot:aiMakeBot(aiTier)};
-  vsRng=mulberry32(seed);vs.dbSched=dbGen(seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
+  vsRng=mulberry32(seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*2)];vs.dbSched=dbGen(seed,vs.bid);dbReset();hud();
 }
 function aiMakeBot(t){
   var b={by:GY*0.45,vy:0,d:0,cd:0,clk:0,pend:0,pipe:null,aim:0,lapse:0,score:0,t:t,pk:"",rdy:false,chg:0,pwT:0,grace:0,bats:0,sh:false,god:false};
@@ -2233,7 +2235,7 @@ function startVersus(d){
   bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
   vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,oppDist:0,mineDead:false,finished:false};
-  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
+  vsRng=mulberry32(d.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*2)];vs.dbSched=dbGen(d.seed,vs.bid);dbReset();hud();
 }
 function showVersusResult(d){
   vs=null;reset();hud();
@@ -2344,7 +2346,7 @@ function startRace(r){
   vs=null;reset();
   vs={race:true,rid:r.rid,did:"race-"+r.rid,other:{name:"2 opponents",skin:"classic",acc:{}},wager:0,seed:r.seed,startLocal:Date.now()+Math.max(0,r.startIn),oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,
     opps:r.players.filter(function(p){return !p.me;}).map(function(p){return {pub:p.pub,name:p.name,skin:p.skin,acc:p.acc,score:0,dead:false,y:0,ys:0,d:0,at:0,vel:0};})};
-  vsRng=mulberry32(r.seed);vs.dbSched=dbGen(r.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((r.seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
+  vsRng=mulberry32(r.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((r.seed^0x9e3779b1)>>>0)()*2)];vs.dbSched=dbGen(r.seed,vs.bid);dbReset();hud();
 }
 function raceReport(){
   if(!vs||!vs.race||vs.busy)return;vs.busy=1;var rid=vs.rid;S.vsDid="race-"+rid;S.vsScore=score;save();
@@ -2410,8 +2412,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.102",verShown="";
+var GAME_VERSION="1.0.103",verShown="";
 var PATCH=[
+["1.0.103",["Versus now uses the biome\u2019s real difficulty like solo: narrower gaps and tighter pipe spacing, plus the Monsoon (Jungle) or Fallout (Nuclear) hazard after about a minute"]],
 ["1.0.102",["The biome selector now sits in an outlined box that changes colour with the selected biome"]],
 ["1.0.101",["3-player lobby: choose which AI to fill empty slots with (Common, Rare, Legendary or Godlike)","Fixed AI names getting cut off in the 3-player race scoreboard"]],
 ["1.0.100",["Version mismatch bar now says Refresh the browser to keep playing, with a Reload button"]],
