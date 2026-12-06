@@ -26,14 +26,16 @@ module.exports = async (page, t) => {
     const ea = window.__ea = { positions: [], deals: [], results: [], want: [], cmds: [] };
     const tick = async () => {
       const quotes = {}; ea.want.forEach((p) => { quotes[p] = p === 'EURUSD' ? { bid: 1.1, ask: 1.1001 } : { bid: 1.3, ask: 1.3002 }; });
-      const body = { v: 1, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
+      const body = { v: 1, ver: 2, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
         positions: ea.positions, quotes, deals: ea.deals, results: ea.results };
       const r = await fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': key }, body: JSON.stringify(body) });
       const txt = await r.text();
       txt.split('\n').forEach((l) => { const f = l.split('|');
         if (f[0] === 'WANT') ea.want = f[1].split(',');
-        if (f[0] === 'CMD') { ea.cmds.push(l); ea.positions.push({ ticket: '777', symbol: f[3] + '.r', type: f[2], volume: +f[4], open: 1.1001, sl: +f[5], tp: +f[6], profit: 12.5, time: Math.floor(Date.now() / 1000) });
-          ea.results.push({ id: f[1], ok: true, order: '9001', position: '777', price: 1.1001 }); } });
+        if (f[0] === 'CMD') { ea.cmds.push(l); const tk = String(777 + ea.positions.length + ea.deals.length); ea.positions.push({ ticket: tk, symbol: f[3] + '.r', type: f[2], volume: +f[4], open: f[3] === 'GBPUSD' ? 1.3 : 1.1001, sl: +f[5], tp: +f[6], profit: 12.5, time: Math.floor(Date.now() / 1000) });
+          ea.results.push({ id: f[1], ok: true, order: '9001', position: tk, price: f[3] === 'GBPUSD' ? 1.3 : 1.1001 }); }
+        if (f[0] === 'MODIFY') { ea.cmds.push(l); const p = ea.positions.find((x) => x.ticket === f[2]); if (p) { p.sl = +f[3]; p.tp = +f[4]; } ea.results.push({ id: f[1], ok: !!p, position: f[2], error: p ? '' : 'position not found' }); }
+        if (f[0] === 'CLOSE') { ea.cmds.push(l); const i = ea.positions.findIndex((x) => x.ticket === f[2]); if (i > -1) ea.positions.splice(i, 1); ea.results.push({ id: f[1], ok: i > -1, position: f[2], price: 1.1003 }); } });
     };
     ea.timer = setInterval(tick, 700); tick();
   }, key);
@@ -49,6 +51,35 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /EURUSD Buy 1/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
   t.check(true, 'pop-up lists the open position');
   await t.shot('mt5-online');
+  // pop-up floats and can be dragged by its title; the page behind stays clickable
+  const bg = await page.evaluate(() => getComputedStyle(document.getElementById('towPop')).pointerEvents);
+  const hb = await page.locator('#towH').boundingBox();
+  await page.mouse.move(hb.x + 30, hb.y + 10); await page.mouse.down(); await page.mouse.move(hb.x + 30, hb.y + 90, { steps: 5 }); await page.mouse.up();
+  const tr = await page.evaluate(() => document.querySelector('#towPop .mbox').style.transform);
+  t.check(bg === 'none' && /translate\(0px, ?80px\)|translate\(-?\d+px, ?\d+px\)/.test(tr) && !/, ?0px\)/.test(tr), 'MT5 pop-up drags by its title, page stays usable: ' + bg + ' ' + tr);
+  // manual order ticket: Sell GBPUSD, 20 pip stop, 40 pip target, 0.5% risk of $100,000 -> 2.5 lots
+  await page.click('#towBody [data-newor]'); await page.waitForSelector('#otModal:not([hidden])');
+  await page.selectOption('#otPair', 'GBPUSD'); await page.click('#otSell'); await page.fill('#otSL', '20'); await page.fill('#otTP', '40'); await page.selectOption('#otRisk', '0.5');
+  await t.shot('mt5-ticket');
+  await page.click('#otGo'); await page.waitForSelector('#tlModal:not([hidden])', { timeout: 10000 });
+  const dl = await page.textContent('#tlDl');
+  t.check(/Sell/.test(dl) && /2\.5 lots/.test(dl) && /20 pips/.test(dl) && /40 pips/.test(dl), 'ticket review: ' + dl.replace(/\s+/g, ' ').slice(0, 160));
+  await page.click('#tlSend'); await page.waitForFunction(() => { const x = document.getElementById('tlMsg').textContent; return x && !/Sending/.test(x); }, null, { timeout: 25000 });
+  t.check(/Filled/.test(await page.textContent('#tlMsg')), 'ticket order filled: ' + (await page.textContent('#tlMsg')).slice(0, 120));
+  await page.click('#tlCancel');
+  const c2 = await page.evaluate(() => window.__ea.cmds.slice(-1)[0]);
+  t.check(/^CMD\|[^|]+\|sell\|GBPUSD\|2\.5\|1\.302\|1\.296$/.test(c2), 'EA got the ticket order: ' + c2);
+  // edit the first trade's stop, then close it, both from the pop-up
+  await page.waitForSelector('#towBody [data-edit="777"]', { timeout: 8000 });
+  await page.click('#towBody [data-edit="777"]'); await page.waitForSelector('#pmModal:not([hidden])');
+  await page.fill('#pmSL', '1.096'); await page.click('#pmGo');
+  await page.waitForFunction(() => document.getElementById('pmModal').hidden, null, { timeout: 25000 });
+  t.check(await page.evaluate(() => window.__ea.cmds.some((l) => /^MODIFY\|[^|]+\|777\|1\.096\|1\.11$/.test(l))), 'EA got MODIFY for the stop');
+  const far = await page.evaluate(() => fetch('/api/broker/modify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ positionId: '777', stop: 1.05, target: 1.11, account: 100000 }) }).then((r) => r.json()));
+  t.check(/more than 1%/.test(far.error || ''), 'stop that risks over 1% is refused: ' + far.error);
+  await page.click('#towBody [data-close="778"]');
+  await page.waitForFunction(() => window.__ea.cmds.some((l) => /^CLOSE\|[^|]+\|778$/.test(l)), null, { timeout: 25000 });
+  t.check(true, 'Close sends CLOSE to the EA');
   // the trade hits its target in MT5: position gone, close deal reported -> journal + inbox
   await page.evaluate(() => { const ea = window.__ea; ea.positions = []; ea.deals = [{ pos: '777', price: 1.11, net: 999.5, time: Math.floor(Date.now() / 1000) }]; });
   await page.waitForTimeout(6500);

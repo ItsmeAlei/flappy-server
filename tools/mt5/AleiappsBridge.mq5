@@ -14,7 +14,7 @@
 //| site after you tap Confirm there.                                 |
 //+------------------------------------------------------------------+
 #property copyright "Aleiapps LLC"
-#property version   "1.00"
+#property version   "2.00"
 
 #include <Trade\Trade.mqh>
 
@@ -93,7 +93,7 @@ void AddResult(string json)
 //+------------------------------------------------------------------+
 string BuildBody()
   {
-   string b = "{\"v\":1,\"account\":{";
+   string b = "{\"v\":1,\"ver\":2,\"account\":{";
    b += "\"login\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\"";
    b += ",\"server\":\"" + Esc(AccountInfoString(ACCOUNT_SERVER)) + "\"";
    b += ",\"company\":\"" + Esc(AccountInfoString(ACCOUNT_COMPANY)) + "\"";
@@ -211,6 +211,37 @@ void RunCommand(string id, string side, string pair, double lots, double sl, dou
    Print("Aleiapps bridge: ", side, " ", DoubleToString(vol, 2), " ", sym, " sent from the site (", id, ")");
   }
 
+void ClosePos(string id, ulong ticket)
+  {
+   if(IsDone(id)) return;
+   MarkDone(id);
+   if(!PositionSelectByTicket(ticket)) { AddResult("{\"id\":\"" + id + "\",\"ok\":false,\"error\":\"position not found\"}"); return; }
+   string sym = PositionGetString(POSITION_SYMBOL);
+   int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   trade.SetTypeFillingBySymbol(sym);
+   bool ok = trade.PositionClose(ticket);
+   uint rc = trade.ResultRetcode();
+   if(!ok || (rc != TRADE_RETCODE_DONE && rc != TRADE_RETCODE_PLACED && rc != TRADE_RETCODE_DONE_PARTIAL))
+     { AddResult("{\"id\":\"" + id + "\",\"ok\":false,\"error\":\"" + Esc(trade.ResultRetcodeDescription()) + " (" + IntegerToString(rc) + ")\"}"); return; }
+   AddResult("{\"id\":\"" + id + "\",\"ok\":true,\"position\":\"" + IntegerToString((long)ticket) + "\",\"price\":" + Num(trade.ResultPrice(), dg) + "}");
+   Print("Aleiapps bridge: closed position ", ticket, " from the site");
+  }
+
+void ModifyPos(string id, ulong ticket, double sl, double tp)
+  {
+   if(IsDone(id)) return;
+   MarkDone(id);
+   if(!PositionSelectByTicket(ticket)) { AddResult("{\"id\":\"" + id + "\",\"ok\":false,\"error\":\"position not found\"}"); return; }
+   string sym = PositionGetString(POSITION_SYMBOL);
+   int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   bool ok = trade.PositionModify(ticket, NormalizeDouble(sl, dg), NormalizeDouble(tp, dg));
+   uint rc = trade.ResultRetcode();
+   if(!ok || (rc != TRADE_RETCODE_DONE && rc != TRADE_RETCODE_PLACED))
+     { AddResult("{\"id\":\"" + id + "\",\"ok\":false,\"error\":\"" + Esc(trade.ResultRetcodeDescription()) + " (" + IntegerToString(rc) + ")\"}"); return; }
+   AddResult("{\"id\":\"" + id + "\",\"ok\":true,\"position\":\"" + IntegerToString((long)ticket) + "\"}");
+   Print("Aleiapps bridge: changed stop/target of position ", ticket, " from the site");
+  }
+
 void HandleReply(string txt)
   {
    string lines[];
@@ -222,6 +253,10 @@ void HandleReply(string txt)
       if(k <= 0) continue;
       if(f[0] == "CMD" && k >= 7)
          RunCommand(f[1], f[2], f[3], StringToDouble(f[4]), StringToDouble(f[5]), StringToDouble(f[6]));
+      else if(f[0] == "CLOSE" && k >= 3)
+         ClosePos(f[1], (ulong)StringToInteger(f[2]));
+      else if(f[0] == "MODIFY" && k >= 5)
+         ModifyPos(f[1], (ulong)StringToInteger(f[2]), StringToDouble(f[3]), StringToDouble(f[4]));
       else if(f[0] == "WANT" && k >= 2)
          StringSplit(f[1], ',', g_want);
      }
