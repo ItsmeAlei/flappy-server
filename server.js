@@ -358,6 +358,44 @@ function recordScore(id, name, score, skin, acc, biome, rev) {
   return true;
 }
 
+const LB_LABEL = { all: 'all-time', day: 'daily', week: 'weekly', month: 'monthly' };
+function boardIds() {
+  const K = keysFor(new Date()), out = {};
+  ['day', 'week', 'month', 'all'].forEach((p) => {
+    const bf = p === 'all' ? 'best' : p + 'Best', df = p === 'all' ? 'date' : p + 'Date', rows = [];
+    Object.keys(players).forEach((id) => { const pl = players[id]; if (p !== 'all' && pl[p + 'Key'] !== K[p]) return; if (pl[bf] > 0) rows.push({ id, s: pl[bf], d: pl[df] }); });
+    rows.sort((a, b) => b.s - a.s || (a.d < b.d ? -1 : 1));
+    out[p] = rows.slice(0, 10).map((r) => r.id);
+  });
+  BIOME_IDS.forEach((bid) => ['nr', 'rv'].forEach((kind) => {
+    const rows = [];
+    Object.keys(players).forEach((id) => { const e = players[id].bb && players[id].bb[bid] && players[id].bb[bid][kind]; if (e && e.score > 0) rows.push({ id, s: e.score, d: e.date }); });
+    rows.sort((a, b) => b.s - a.s || (a.d < b.d ? -1 : 1));
+    out[bid + ':' + kind] = rows.slice(0, 10).map((r) => r.id);
+  }));
+  return out;
+}
+function pushNote(id, txt) {
+  const pl = players[id]; if (!pl) return;
+  pl.notes = Array.isArray(pl.notes) ? pl.notes : [];
+  pl.notes.push({ id: crypto.randomBytes(5).toString('hex'), t: Date.now(), txt });
+  if (pl.notes.length > 30) pl.notes.splice(0, pl.notes.length - 30);
+}
+function notifyDisplaced(before, after, sid) {
+  const sname = (players[sid] && !badName(players[sid].name) ? players[sid].name : 'Someone');
+  const hit = {};
+  Object.keys(after).forEach((k) => {
+    const a = after[k], b = before[k] || [], i = a.indexOf(sid);
+    if (i < 0) return;
+    const was = b.indexOf(sid);
+    if (was > -1 && was <= i) return;
+    const v = b[i];
+    if (!v || v === sid) return;
+    const parts = k.split(':'), label = parts.length === 2 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts[1] === 'rv' ? ' (with revives)' : ' (no revives)') : LB_LABEL[k];
+    (hit[v] = hit[v] || []).push(label + ' #' + (i + 1) + (a.indexOf(v) < 0 ? ' (out of the top 10)' : ''));
+  });
+  Object.keys(hit).forEach((v) => pushNote(v, sname + ' took your leaderboard spot: ' + hit[v].join(', ') + '.'));
+}
 function board(qid) {
   const K = keysFor(new Date());
   const out = {};
@@ -400,7 +438,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.110';
+const GAME_VERSION = '1.0.111';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1645,7 +1683,7 @@ const server = http.createServer((req, res) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
       const score = Math.floor(Number(b.score));
       if (!(score >= 1 && score <= MAX_SCORE)) return send(res, 400, { error: 'bad score' });
-      if (!recordScore(b.id, b.name, score, b.skin, b.acc, String(b.biome || ''), Math.max(0, Math.floor(Number(b.rev) || 0)))) return send(res, 503, { error: 'full' });
+      if (!(() => { const bf = boardIds(), ok = recordScore(b.id, b.name, score, b.skin, b.acc, String(b.biome || ''), Math.max(0, Math.floor(Number(b.rev) || 0))); if (ok) { notifyDisplaced(bf, boardIds(), b.id); persist(); } return ok; })()) return send(res, 503, { error: 'full' });
       send(res, 200, { ok: true });
     });
   }
@@ -1693,6 +1731,8 @@ const server = http.createServer((req, res) => {
       }
       const sy = syncFor(b.id); frInit(pl); if (Array.isArray(b.rack)) b.rack.slice(0, 20).forEach((rid) => { const r = races[String(rid)]; if (r && r.ids.indexOf(b.id) > -1) r.seen[b.id] = true; });
       sy.race = raceView(b.id);
+      if (Array.isArray(b.nack) && Array.isArray(pl.notes)) { const na = b.nack.slice(0, 40).map(String); pl.notes = pl.notes.filter((n) => na.indexOf(n.id) < 0); }
+      sy.notes = Array.isArray(pl.notes) ? pl.notes.slice(0, 20) : [];
       sy.frReq = pl.reqIn.length; sy.coins = pl.coins; sy.ack = pl.lastCid || 0; send(res, 200, sy);
     });
   }
@@ -1733,10 +1773,11 @@ const server = http.createServer((req, res) => {
         pp.ago = lastSeen[fid] ? Math.max(0, Math.round((Date.now() - lastSeen[fid].t) / 1000)) : -1;
         return pp;
       };
-      send(res, 200, { friends: pl.friends.map(view).filter(Boolean), requests: pl.reqIn.map(view).filter(Boolean) });
+      const sent = Object.keys(players).filter((o) => o !== b.id && Array.isArray(players[o].reqIn) && players[o].reqIn.indexOf(b.id) > -1);
+      send(res, 200, { friends: pl.friends.map(view).filter(Boolean), requests: pl.reqIn.map(view).filter(Boolean), sent: sent.map(view).filter(Boolean) });
     });
   }
-  if (req.method === 'POST' && (url.pathname === '/api/friend/request' || url.pathname === '/api/friend/respond' || url.pathname === '/api/friend/remove')) {
+  if (req.method === 'POST' && (url.pathname === '/api/friend/request' || url.pathname === '/api/friend/respond' || url.pathname === '/api/friend/remove' || url.pathname === '/api/friend/cancel')) {
     return readBody(req, (b) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
       const me = getPlayer(b.id);
@@ -1765,6 +1806,10 @@ const server = http.createServer((req, res) => {
         if (me.reqIn.indexOf(oid) < 0) return send(res, 404, { error: 'no request' });
         if (b.accept) link(); else { me.reqIn = me.reqIn.filter((x) => x !== oid); persist(); }
         return send(res, 200, { ok: true });
+      }
+      if (url.pathname === '/api/friend/cancel') {
+        other.reqIn = other.reqIn.filter((x) => x !== b.id); persist();
+        return send(res, 200, { ok: true, rel: other.friends.indexOf(b.id) > -1 ? 'friend' : '' });
       }
       me.friends = me.friends.filter((x) => x !== oid);
       other.friends = other.friends.filter((x) => x !== b.id);
