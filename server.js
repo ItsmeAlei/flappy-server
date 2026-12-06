@@ -1396,8 +1396,9 @@ async function tradingApi(req, res, url) {
         const st = b && b.state, ids = (a) => Array.isArray(a) && a.length <= 1000 && a.every((x) => Number.isInteger(x) && x >= 0 && x < 1000);
         const later = st && st.later === undefined ? [] : st && st.later;
         const laterOk = Array.isArray(later) && later.length <= 200 && later.every((x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && x[0] >= 0 && x[0] < 1000 && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 10);
-        if (!st || !ids(st.learned) || !ids(st.queue) || !laterOk || !(Number.isInteger(st.cycle) && st.cycle >= 0 && st.cycle < 1e6)) return send(res, 400, { error: 'bad state' });
-        tu.tips = { learned: st.learned, queue: st.queue, later, cycle: st.cycle, at: Date.now() }; saveTrades(); send(res, 200, { ok: true });
+        const fav = st && st.fav === undefined ? [] : st && st.fav;
+        if (!st || !ids(st.learned) || !ids(st.queue) || !ids(fav) || !laterOk || !(Number.isInteger(st.cycle) && st.cycle >= 0 && st.cycle < 1e6)) return send(res, 400, { error: 'bad state' });
+        tu.tips = { learned: st.learned, queue: st.queue, later, cycle: st.cycle, fav, at: Date.now() }; saveTrades(); send(res, 200, { ok: true });
       });
     }
     return send(res, 405, { error: 'method' });
