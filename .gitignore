@@ -9,3 +9,5 @@ fx-cache.json.tmp
 ctrader-tokens.json
 chat.json
 chat.json.tmp
+.trading-src/
+.trading-pw

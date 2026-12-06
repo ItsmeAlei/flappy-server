@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.11 (PR 55, 2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.12 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -12,20 +12,22 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - `site/trading/index.html` is only a lock screen. The real page (one big HTML file with inline CSS and JS) is AES-GCM encrypted in `site/trading/data.json` as `{iv, ct, vh}`.
 - Key derivation: PBKDF2-SHA256(password, salt `S`, `N` iterations) gives 64 bytes. The first 32 are the AES key and the last 32 are the proof, whose sha256 is `vh` (checked by `POST /api/try`; 4 wrong tries locks for 30 minutes).
 - **The password is not stored anywhere in the repo or in memory.** Ask Al for it.
-- To edit:
+- **Fast edit loop** (1.0.12+). Put the password in `.trading-pw` in the repo root (git-ignored), or pass `PW=...`.
   ```
-  PW=... node tools/trading/dec.js site/trading/index.html site/trading/data.json > /tmp/plain.html
-  # edit /tmp/plain.html
-  PW=... node tools/trading/enc.js site/trading/index.html site/trading/data.json /tmp/plain.html > /tmp/data.json && cp /tmp/data.json site/trading/data.json
+  node tools/trading/page.js unpack   # decrypts into .trading-src/ (git-ignored), split into ~24 small files
+  # edit .trading-src/style.css, body.html (HTML + #appVer), js/NN-<section>.js (one per "// ---- Section ----")
+  node tools/trading/page.js bump     # Beta Version +1 (once per PR)
+  node tools/trading/page.js pack     # syntax-checks the script, checks the password isn't in git, encrypts, re-decrypts to verify
+  node tools/trading/test/run.js      # ~15 s: unlock + Select pair + What do I do now + simulator on iPhone 13 and 1366x800
   ```
-  `enc.js` refuses if the password doesn't match `vh`, and it uses a new IV every time.
-- Before committing:
-  - Syntax-check the page script: extract the `<script>` block and run `node --check`.
-  - Make sure `git grep` for the password finds nothing.
+  - The browser still gets one encrypted page, byte for byte the joined files. The split is only for editing; nothing changed for visitors.
+  - `pack` refuses if `data.json` changed since `unpack` (another thread merged a page change): unpack again and redo the edit.
+  - `run.js` fakes Twelve Data, Yahoo, Forex Factory, Frankfurter, Google fonts/GSI and serves lightweight-charts 4.2.3 from an npm cache. Screenshots go to `/tmp/trading-shots`. Options: `--only phone|pc`, `--signed-in` (fake verified Google account), `--steps file.js` for your own checks (see `tools/trading/test/steps-play.js`). It exits 1 on any page error or failed check.
+  - `tools/trading/dec.js` / `enc.js` still work for one-off whole-file edits.
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.12**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.13**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -47,6 +49,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - Lifecycle: `startSim`, `step`, `fastForward` (with `sim.batch`), `applyState` / `simState` (saved locally and in `/api/sim`), `switchTf`, `renderTfBar`.
   - `tfWhy` / `TF_REACH` explain why a timeframe is dimmed.
   - `simBank` keeps the balance per account size.
+  - Play (`playStep`) only runs while a trade is open and pauses with a `#simPop` popup when it closes; with no open trade it shows a "No ongoing trades" popup. Go still moves without a trade.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
@@ -77,6 +80,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - **News:** a built-in FOMC/ECB/NFP list plus the Forex Factory weekly feed (`/api/news`). Replays only know the built-in dates.
 
 ## Testing tips
+- Start with `node tools/trading/test/run.js` (above): it already does everything below. The notes here are for when you need more.
 - Browsers can't set Host, so send `X-Forwarded-Host: trading.aleiapps.com` (or `aleiapps.com`) to a local server.
 - The cloud sandbox can't reach Twelve Data, Yahoo, Frankfurter or Google. Mock them in Playwright (route Google fonts, unpkg lightweight-charts 4.2.3, GSI and Frankfurter). For the server, mock `tdGet` and Yahoo with a `node -r` preload.
 - Fake Google sign-in: generate an RSA JWKS plus a signed ID token (aud = your test `GOOGLE_CLIENT_ID`) and serve the JWKS in place of `https://www.googleapis.com/oauth2/v3/certs`.
