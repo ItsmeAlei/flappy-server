@@ -19,9 +19,9 @@ canvas{width:100%;height:100%;display:block}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
 #betaTag{position:absolute;bottom:4px;left:8px;display:flex;flex-direction:row;align-items:baseline;gap:4px;line-height:1.2;font-size:9px;color:#fff;background:rgba(18,28,40,.5);border-radius:6px;padding:2px 6px;pointer-events:auto;cursor:pointer;text-align:left;border:0;font-family:inherit}
-#chToast{position:absolute;top:58px;right:10px;max-width:210px;z-index:30;background:rgba(18,28,40,.92);color:#fff;border:2px solid #ffd84a;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.3;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;animation:chIn .25s ease-out}
-#chToast b{display:block;font-size:14px;color:#ffd84a}
-#chToast small{opacity:.8}
+#chToast{position:absolute;top:56px;right:8px;max-width:150px;z-index:30;background:rgba(18,28,40,.4);color:rgba(255,255,255,.88);border:1px solid rgba(255,216,74,.55);border-radius:10px;padding:4px 8px;font-size:10.5px;line-height:1.25;opacity:.85;pointer-events:none;animation:chIn .25s ease-out}
+#chToast b{display:block;font-size:11px;color:rgba(255,216,74,.95)}
+#chToast small{opacity:.7}
 @keyframes chIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 #midStack{position:absolute;left:8px;right:8px;top:44%;display:none;flex-direction:column;align-items:center;gap:12px;z-index:5;pointer-events:none}
 #midStack>*{pointer-events:auto}
@@ -217,7 +217,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.107, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.108, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -2254,11 +2254,10 @@ function showVersusResult(d){
 var chToastT=0;
 function chToast(d,snd){
   var el=$("chToast");if(!el)return;el.textContent="";
-  var b=document.createElement("b");b.textContent="\u2694 "+d.other.name+" challenges you!";
-  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Challenge":d.mode==="race"?"3-player race":"Coinflip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
-  var sm=document.createElement("small");sm.textContent="Answer after your run";
-  el.appendChild(b);el.appendChild(t);el.appendChild(sm);el.hidden=false;
-  clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},9000);
+  var b=document.createElement("b");b.textContent="\u2694 "+d.other.name+" challenges you";
+  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Challenge":d.mode==="race"?"3-player race":"Coinflip")+(d.wager>0?" \u00B7 "+d.wager+" coins":" \u00B7 no bet")+" \u00B7 after your run";
+  el.appendChild(b);el.appendChild(t);el.hidden=false;
+  clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},7000);
   if(snd!==false)try{SND.debuff();}catch(e){}
 }
 setInterval(function(){dNext();},600);
@@ -2408,8 +2407,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.107",verShown="";
+var GAME_VERSION="1.0.108",verShown="";
 var PATCH=[
+["1.0.108",["Challenge notification during a run is now smaller, more transparent and subtler"]],
 ["1.0.107",["Closing the post-match chat now really leaves it, so the other player is told straight away that you left the chat"]],
 ["1.0.106",["God Cat and Titan are now immune to 50% of debuffs (an Immune popup shows when one is dodged)"]],
 ["1.0.105",["Log in button moved to the centre, under the biome picker, with a note that logging in saves your progress"]],
