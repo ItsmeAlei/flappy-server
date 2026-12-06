@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.88, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.89, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1749,31 +1749,31 @@ function aiRow(box){
   AIT.forEach(function(T,i){
     var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar(i?T.c:null));
     var nm=document.createElement("span");nm.className="on";nm.textContent=T.n;if(i)nm.style.color=T.c;row.appendChild(nm);
-    var b=document.createElement("button");b.textContent="Coinflip AI";b.disabled=S.coins<1;b.addEventListener("click",function(){aiTier=i;aiOpen();});
+    var b=document.createElement("button");b.textContent="Coinflip";b.disabled=S.coins<1;b.addEventListener("click",function(){aiTier=i;aiOpen();});
     var vb=document.createElement("button");vb.textContent="Challenge";vb.addEventListener("click",function(){aiTier=i;aiVsOpen(0);});
     row.appendChild(vb);row.appendChild(b);box.appendChild(row);
   });
 }
-var AIT=[{id:"common",n:"AI Bot",max:20,win:30,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:5,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:1,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
+var AIT=[{id:"common",n:"AI Bot",max:20,win:40,mult:1,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:25,mult:1.15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:15,mult:1.3,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:11,mult:1.45,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
 function aiRender(w){
   var T=AIT[aiTier],b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var tr=document.createElement("div");tr.className="chips";
   AIT.forEach(function(q,i){var c=document.createElement("button");c.textContent=q.n.replace(" AI","").replace("Bot","Common");c.style.cssText="border:2px solid "+(i===aiTier?q.c:"transparent")+";color:"+q.c;c.addEventListener("click",function(){aiTier=i;aiRender(Math.min(w||10,AIT[i].max));});tr.appendChild(c);});
   b.appendChild(tr);
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
-  t.textContent="Coinflip against the "+T.n+". Bet 1 to "+T.max+" coins. You only win "+T.win+"% of the time. Win and you take the bet, lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
+  t.textContent="Coinflip against the "+T.n+". Bet 1 to "+T.max+" coins. You win "+T.win+"% of the time. Win and you earn the bet x"+T.mult+" (the "+T.id+" coin multiplier), lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
   var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="1";inp.max=String(T.max);inp.step="1";inp.value=String(Math.max(1,Math.min(w||10,S.coins,T.max)));b.appendChild(inp);
   var ch=document.createElement("div");ch.className="chips";
   [Math.round(T.max/4),Math.round(T.max/2),T.max].forEach(function(v){var c=document.createElement("button");c.textContent=String(v);c.addEventListener("click",function(){inp.value=String(Math.max(1,Math.min(v,S.coins)));});ch.appendChild(c);});
-  b.appendChild(ch);dBtn("Duel the "+T.n,"Cancel");
+  b.appendChild(ch);dBtn("Coinflip the "+T.n,"Cancel");
 }
-function aiOpen(){closeOnline();dCur={ai:true};dMode="aiwager";dOpen("Duel the AI");aiRender(10);}
+function aiOpen(){closeOnline();dCur={ai:true};dMode="aiwager";dOpen("Coinflip the AI");aiRender(10);}
 function aiVsOpen(w){
   var TM=AIT[aiTier].max,T=AIT[aiTier];
   closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Challenge the "+T.n);
   var b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
-  t.textContent="Race the "+T.n+" on the same course. If you crash first you lose; if you outlast it you win. "+T.pw+" Bet 0 to "+TM+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
+  t.textContent="Race the "+T.n+" on the same course. If you crash first you lose; if you outlast it you win and earn the bet x"+T.mult+". "+T.pw+" Bet 0 to "+TM+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
   var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="0";inp.max=String(TM);inp.step="1";inp.value=String(Math.min(w,S.coins,TM));b.appendChild(inp);
   var ch=document.createElement("div");ch.className="chips";
   [0,Math.round(TM/4),Math.round(TM/2),TM].forEach(function(v){var c=document.createElement("button");c.textContent=v===0?"Free":String(v);c.addEventListener("click",function(){inp.value=String(Math.min(v,S.coins));});ch.appendChild(c);});
@@ -1848,7 +1848,7 @@ function aiVsEnd(won){
   var b=$("dBody");b.textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.cssText="margin:6px 0;text-align:center;font-size:18px";t.textContent=won?"The AI crashed at "+bot+". You: "+my:"You crashed at "+my+". The AI had "+bot2+".";b.appendChild(t);
   var res=document.createElement("div");res.className="dres "+(won?"dwin":"dlose");
-  res.textContent=won?"You win!"+(w>0?" +"+w+" coins":""):"You lose."+(w>0?" -"+w+" coins":"");b.appendChild(res);
+  res.textContent=won?"You win!"+(w>0?" +"+Math.round(w*AIT[aiTier].mult)+" coins":""):"You lose."+(w>0?" -"+w+" coins":"");b.appendChild(res);
   if(won)SND.buy();else SND.die();
   $("dMsg").textContent="";$("dA").disabled=false;$("dA").textContent="Close";$("dB").hidden=false;$("dB").disabled=w>S.coins;$("dB").textContent="Rematch"+(w>0?" ("+w+")":"");
 }
@@ -1866,7 +1866,7 @@ function aiRun(w){
     setTimeout(function(){
       var won=!!x.j.won;
       coinAdopt(x.j.coins);save();hud();
-      res.className="dres "+(won?"dwin":"dlose");res.textContent=won?"You beat the AI! +"+w+" coins":"The AI wins. -"+w+" coins";
+      res.className="dres "+(won?"dwin":"dlose");res.textContent=won?"You beat the AI! +"+(x.j.gain||w)+" coins":"The AI wins. -"+w+" coins";
       if(won)SND.buy();else SND.die();
       dRevealing=false;dMode="aiover";dCur={ai:true,wager:w};
       $("dA").disabled=false;$("dA").textContent="Close";
@@ -2347,8 +2347,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.88",verShown="";
+var GAME_VERSION="1.0.89",verShown="";
 var PATCH=[
+["1.0.89",["Coinflip AI renamed to Coinflip","You now win 10 percentage points more often against every AI tier (Bot 40%, Rare 25%, Legendary 15%, Godlike 11%)","Coin multipliers by rarity on AI wins: Common x1, Rare x1.15, Legendary x1.3, Godlike x1.45, for both Coinflip and Challenge"]],
 ["1.0.88",["1v1 challenge is back as its own row at the top of the Duels list: tap Challenge, then pick an online player"]],
 ["1.0.87",["3-player race now opens a lobby: other players can join it from their Duels list, and you can still invite people into it","Versus renamed to Challenge, Flip and Duel AI renamed to Coinflip"]],
 ["1.0.86",["Add friend straight from Match History","Challenge notification now sits at the top right during a run and keeps showing until you answer it","New 3-player versus race: invite two online players from the Duels list (3-player race > Start). All three fly the same course, highest score wins, and the race ends once the last bird passes the best crashed score or crashes"]],

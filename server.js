@@ -127,7 +127,8 @@ const ONLINE_TTL = 30 * 1000;
 const DUEL_TTL = 60 * 1000;
 const DUEL_KEEP = 24 * 3600 * 1000;
 const MAX_WAGER = 100000;
-const AI_TIERS = { common: { max: 20, win: 30 }, rare: { max: 50, win: 15 }, legendary: { max: 100, win: 5 }, godlike: { max: 500, win: 1 } };
+const AI_TIERS = { common: { max: 20, win: 40, mult: 1 }, rare: { max: 50, win: 25, mult: 1.15 }, legendary: { max: 100, win: 15, mult: 1.3 }, godlike: { max: 500, win: 11, mult: 1.45 } };
+const aiGain = (tier, w) => Math.round(w * tier.mult);
 const CHAT_WINDOW = 15 * 60 * 1000;
 function cleanMsg(t) {
   const raw = String(t || '').replace(/[\u0000-\u001f\u007f<>&"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -359,7 +360,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.88';
+const GAME_VERSION = '1.0.89';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1657,8 +1658,9 @@ const server = http.createServer((req, res) => {
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       if (pcoins(b.id) < wager) return send(res, 400, { error: 'not enough coins' });
       const won = crypto.randomInt(100) < tier.win, pl = players[b.id];
-      pl.coins = won ? pcoins(b.id) + wager : Math.max(0, pcoins(b.id) - wager); persist();
-      send(res, 200, { ok: true, won, wager, coins: pl.coins });
+      const gain = aiGain(tier, wager);
+      pl.coins = won ? pcoins(b.id) + gain : Math.max(0, pcoins(b.id) - wager); persist();
+      send(res, 200, { ok: true, won, wager, gain, coins: pl.coins });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/race/open') {
@@ -1773,7 +1775,7 @@ const server = http.createServer((req, res) => {
       if (!tier || !(wager >= 1 && wager <= tier.max)) return send(res, 400, { error: 'bad wager' });
       if (Date.now() - (pl.avAt || 0) < 15000) return send(res, 429, { error: 'too fast', coins: pcoins(b.id) });
       pl.avAt = Date.now();
-      pl.coins = b.won ? pcoins(b.id) + wager : Math.max(0, pcoins(b.id) - wager); persist();
+      pl.coins = b.won ? pcoins(b.id) + aiGain(tier, wager) : Math.max(0, pcoins(b.id) - wager); persist();
       send(res, 200, { ok: true, coins: pl.coins });
     });
   }
