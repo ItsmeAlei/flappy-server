@@ -23,9 +23,14 @@ canvas{width:100%;height:100%;display:block}
 #chToast b{display:block;font-size:14px;color:#ffd84a}
 #chToast small{opacity:.8}
 @keyframes chIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
-#bioRow{position:absolute;left:8px;right:8px;margin:0 auto;width:fit-content;max-width:calc(100% - 16px);top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5;padding:8px 10px 10px;border:3px solid var(--bc,#fff);border-radius:18px;background:rgba(18,28,40,.35);box-shadow:0 0 0 2px rgba(10,20,30,.4),0 0 14px color-mix(in srgb,var(--bc,#fff) 55%,transparent);transition:border-color .2s,box-shadow .2s}
-#game.ready:not(.vs):not(.playing) #bioRow{display:flex}
-body:has([id$="odal"]:not([hidden])) #bioRow{display:none!important}
+#midStack{position:absolute;left:8px;right:8px;top:44%;display:none;flex-direction:column;align-items:center;gap:12px;z-index:5;pointer-events:none}
+#midStack>*{pointer-events:auto}
+#bioRow{width:fit-content;max-width:100%;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5;padding:8px 10px 10px;border:3px solid var(--bc,#fff);border-radius:18px;background:rgba(18,28,40,.35);box-shadow:0 0 0 2px rgba(10,20,30,.4),0 0 14px color-mix(in srgb,var(--bc,#fff) 55%,transparent);transition:border-color .2s,box-shadow .2s}
+#game.ready:not(.vs):not(.playing) #midStack{display:flex}
+body:has([id$="odal"]:not([hidden])) #midStack{display:none!important}
+#loginBox{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#loginBox[hidden]{display:none}
+#loginNote{font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.55),0 0 5px rgba(0,0,0,.5)}
 #bioRow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(18,28,40,.62);border:2px solid rgba(255,255,255,.9);border-radius:999px;padding:5px 11px;cursor:pointer;outline:2px solid rgba(10,20,30,.55);outline-offset:0}
 #bioRow button[aria-selected="true"]{background:#2f7de1;border-color:#fff;outline-color:#fff}
 #bioRow .bioLbl{flex:0 0 100%;text-align:center;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5),0 0 4px rgba(0,0,0,.45);margin-bottom:2px}
@@ -75,7 +80,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #msg{min-height:20px;margin:6px 0 0;font-size:14px;color:var(--muted)}
 #setBtn{position:absolute;top:60px;left:12px;font-size:20px;font-weight:700;padding:10px 20px}
 #game.playing #storeBtn,#game.playing #setBtn,#game.playing #lbBtn{display:none!important}
-#loginBtn{position:absolute;top:228px;left:12px;font-size:20px;font-weight:700;padding:10px 20px;background:#fff;color:#1f1f1f}
+#loginBtn{position:static;font-size:18px;font-weight:700;padding:9px 22px;background:#fff;color:#1f1f1f}
 #loginBtn[hidden]{display:none}
 #chatToasts{position:absolute;left:10px;right:10px;bottom:84px;display:flex;flex-direction:column;gap:6px;z-index:40;pointer-events:none}
 .ctoast{pointer-events:auto;cursor:pointer;background:rgba(18,28,40,.92);color:#fff;border:1px solid #3a4a5e;border-radius:12px;padding:8px 12px;font-size:15px;transition:opacity 1s;max-width:300px;word-break:break-word}
@@ -212,7 +217,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.104, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.105, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -224,10 +229,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
   <div id="chToast" role="status" hidden></div>
-  <div id="bioRow" role="tablist" aria-label="Biomes"></div>
+  <div id="midStack"><div id="bioRow" role="tablist" aria-label="Biomes"></div><div id="loginBox" hidden><button class="pill" id="loginBtn" aria-label="Log in with Google">Log in</button><div id="loginNote">Logging in saves your progress</div></div></div>
   <button class="pill" id="bellBtn" aria-label="Open notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.83V3.5a1.5 1.5 0 0 0-3 0v.67A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="bellBadge" hidden></span></button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
-  <button class="pill" id="loginBtn" aria-label="Log in with Google" hidden>Log in</button>
   <div id="chatToasts"></div>
   <div id="lbModal" hidden>
     <div class="panel" role="dialog" aria-label="Leaderboard">
@@ -1417,7 +1421,7 @@ function gInit(){
   setInterval(gSync,20000);
   document.addEventListener("visibilitychange",function(){if(document.hidden)gSync();});
 }
-function gShow(){$("loginBtn").hidden=!(gCid&&!S.gUser);}
+function gShow(){$("loginBox").hidden=!(gCid&&!S.gUser);}
 function gSync(){
   if(!S.gUser)return;var j=JSON.stringify(gPick());if(j===gSent)return;
   postJSON("/api/google/save",{id:myId,save:gPick()}).then(function(){gSent=j;}).catch(function(){});
@@ -2412,8 +2416,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.104",verShown="";
+var GAME_VERSION="1.0.105",verShown="";
 var PATCH=[
+["1.0.105",["Log in button moved to the centre, under the biome picker, with a note that logging in saves your progress"]],
 ["1.0.104",["Website update log tidied up: removed the Update log subtitle and the updates count"]],
 ["1.0.103",["Versus now uses the biome\u2019s real difficulty like solo: narrower gaps and tighter pipe spacing, plus the Monsoon (Jungle) or Fallout (Nuclear) hazard after about a minute"]],
 ["1.0.102",["The biome selector now sits in an outlined box that changes colour with the selected biome"]],
