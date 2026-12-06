@@ -39,19 +39,24 @@ function cleanSave(o) {
 }
 function verifyGoogle(cred, cb) {
   if (process.env.FLAPPY_TEST_GOOGLE && /^test:/.test(cred)) { const p = cred.split(':'); return cb({ sub: p[1], email: p[2] || '', name: p[3] || '' }); }
-  if (!GOOGLE_CLIENT_ID || typeof cred !== 'string' || cred.length > 4000) return cb(null);
+  if (!GOOGLE_CLIENT_ID) return cb(null, 'server has no Google client ID configured');
+  if (typeof cred !== 'string' || cred.length > 4000) return cb(null, 'bad credential');
   const rq = https.get('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { timeout: 8000 }, (r) => {
     let d = ''; r.on('data', (c) => { d += c; if (d.length > 8000) r.destroy(); });
     r.on('end', () => {
       try {
         const j = JSON.parse(d);
-        const ok = r.statusCode === 200 && j.aud === GOOGLE_CLIENT_ID && /^(https:\/\/)?accounts\.google\.com$/.test(j.iss || '') && Number(j.exp) * 1000 > Date.now() && j.sub;
-        cb(ok ? { sub: String(j.sub), email: String(j.email || ''), name: String(j.name || '') } : null);
-      } catch (e) { cb(null); }
+        if (r.statusCode !== 200) { console.log('google tokeninfo status', r.statusCode, d.slice(0, 200)); return cb(null, 'Google rejected the token (' + r.statusCode + ')'); }
+        if (j.aud !== GOOGLE_CLIENT_ID) { console.log('google aud mismatch', j.aud, GOOGLE_CLIENT_ID); return cb(null, 'client ID mismatch: token is for ' + String(j.aud).slice(0, 14) + '..., server expects ' + GOOGLE_CLIENT_ID.slice(0, 14) + '...'); }
+        if (!/^(https:\/\/)?accounts\.google\.com$/.test(j.iss || '')) return cb(null, 'bad issuer');
+        if (!(Number(j.exp) * 1000 > Date.now())) return cb(null, 'token expired, check the device clock');
+        if (!j.sub) return cb(null, 'no account id');
+        cb({ sub: String(j.sub), email: String(j.email || ''), name: String(j.name || '') });
+      } catch (e) { cb(null, 'unreadable reply from Google'); }
     });
   });
   rq.on('timeout', () => rq.destroy());
-  rq.on('error', () => cb(null));
+  rq.on('error', (e) => { console.log('google tokeninfo error', e && e.message); cb(null, 'server could not reach Google (' + (e && e.code || 'network') + ')'); });
 }
 
 let saveTimer = null;
@@ -289,7 +294,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.77';
+const GAME_VERSION = '1.0.78';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1779,8 +1784,8 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/google/login') {
     return readBody(req, (b) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
-      verifyGoogle(b.credential, (g) => {
-        if (!g) return send(res, 401, { error: 'google verify failed' });
+      verifyGoogle(b.credential, (g, why) => {
+        if (!g) return send(res, 401, { error: 'google verify failed', why: why || '' });
         const have = googleMap[g.sub];
         if (have) return send(res, 200, { ok: true, existing: true, pid: have, email: g.email, name: g.name, save: saves[have] ? Object.assign({}, saves[have], players[have] ? { coins: pcoins(have) } : {}) : null });
         if (!getPlayer(b.id)) return send(res, 503, { error: 'full' });

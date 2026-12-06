@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.77, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.78, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1375,14 +1375,14 @@ function gOpen(){
 }
 function gCb(resp){
   $("dMsg").textContent="Logging in...";
-  postJSON("/api/google/login",{id:myId,credential:resp.credential,save:gPick()}).then(function(j){
+  fetch("/api/google/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,credential:resp.credential,save:gPick()})}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error("http "+r.status);e.why=j&&j.why||"";throw e;}return j;});}).then(function(j){
     if(j.existing){
       try{localStorage.setItem("flappy-pid",j.pid);}catch(e){}
       if(j.save)Object.keys(j.save).forEach(function(k){S[k]=j.save[k];});S.cp=0;S.inf=null;
       S.gUser=j.email||j.name||"Google";save();location.reload();return;
     }
     S.gUser=j.email||j.name||"Google";save();gSent="";gShow();gSync();dClose();
-  }).catch(function(){$("dMsg").textContent="Login failed. Try again.";});
+  }).catch(function(e){$("dMsg").textContent="Login failed"+(e&&e.why?": "+e.why:". Try again.");});
 }
 $("loginBtn").addEventListener("click",gOpen);
 function gSettings(){var on=!!S.gUser;$("gRow").hidden=!on;if(on)$("gWho").textContent=String(S.gUser).length>22?String(S.gUser).slice(0,21)+"\u2026":S.gUser;}
@@ -2140,8 +2140,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.77",verShown="";
+var GAME_VERSION="1.0.78",verShown="";
 var PATCH=[
+["1.0.78",["Google login now shows the reason when it fails"]],
 ["1.0.77",["Pressing Again or Rematch after an AI duel now starts the next one right away with the same bet"]],
 ["1.0.76",["Fixed impossible pipe layouts: when pipes spawn close together the gaps are now wider and never too far apart to reach"]],
 ["1.0.75",["Mummies in the Desert now appear less often"]],
