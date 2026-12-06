@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.115, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.116, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1074,17 +1074,46 @@ function drawSnowman(px,py,k){
   var hc=k%2?"#c0392b":"#2f6bd6";x.fillStyle="#2a2a2e";x.fillRect(-7,-56,14,3);x.fillRect(-5,-65,10,10);x.fillStyle=hc;x.fillRect(-5,-58,10,3);
   x.restore();
 }
-function drawMummy(px,py,t0){
-  x.save();x.translate(px,py);x.lineJoin="round";
+function drawMummy(px,py,t0,s,fl,v,tilt){
+  s=s||1;v=v||0;
+  x.save();x.translate(px,py);x.rotate(tilt||0);x.scale(fl?-s:s,s);x.lineJoin="round";
   var sw=Math.sin(t0*3)*1.5,bc=dark?"#cdbf9a":"#eadfbd",ln="#9c8a5a";
   x.fillStyle=bc;x.strokeStyle=ln;x.lineWidth=1.2;
   x.fillRect(-9,-24,7,24);x.strokeRect(-9,-24,7,24);x.fillRect(2,-24,7,24);x.strokeRect(2,-24,7,24);
   x.beginPath();x.rect(-11,-46,22,24);x.fill();x.stroke();
-  x.fillRect(8,-42+sw,20,6);x.strokeRect(8,-42+sw,20,6);
+  if(v===1){x.save();x.translate(8,-40);x.rotate(-1.15+sw*0.04);x.fillRect(0,-3,20,6);x.strokeRect(0,-3,20,6);x.restore();x.save();x.translate(-8,-40);x.rotate(-2.0-sw*0.04);x.fillRect(0,-3,20,6);x.strokeRect(0,-3,20,6);x.restore();}
+  else if(v===2){x.fillRect(11,-42,6,22);x.strokeRect(11,-42,6,22);x.fillRect(-17,-42,6,22);x.strokeRect(-17,-42,6,22);}
+  else if(v===3){x.fillRect(8,-42+sw,20,6);x.strokeRect(8,-42+sw,20,6);x.fillRect(-28,-36-sw,20,6);x.strokeRect(-28,-36-sw,20,6);}
+  else{x.fillRect(8,-42+sw,20,6);x.strokeRect(8,-42+sw,20,6);}
+  x.beginPath();x.moveTo(-9,-8);x.quadraticCurveTo(-16,-4+sw,-20,0+sw*2);x.lineTo(-20,3+sw*2);x.quadraticCurveTo(-14,-1,-8,-4);x.fill();x.stroke();
   x.beginPath();x.arc(0,-55,10,0,6.2832);x.fill();x.stroke();
   x.beginPath();for(var i=0;i<4;i++){x.moveTo(-11,-43+i*6);x.lineTo(11,-40+i*6);}for(var j=0;j<3;j++){x.moveTo(-9,-8-j*5);x.lineTo(-2,-6-j*5);x.moveTo(2,-8-j*5);x.lineTo(9,-6-j*5);}
   x.moveTo(-9,-58);x.lineTo(9,-55);x.moveTo(-8,-52);x.lineTo(8,-50);x.stroke();
   x.fillStyle="#1d1d1d";x.fillRect(-6,-58,4.5,4);x.fillRect(1.5,-58,4.5,4);x.fillStyle="#ff4d3a";x.fillRect(-4.5,-57,1.6,1.6);x.fillRect(3,-57,1.6,1.6);
+  x.restore();
+}
+function drawSarco(px,py,s,v,fl,t0){
+  var gold="#d9a93b",gd="#9a6f1c",bl="#2f6bd6",bd=dark?"#b99a54":"#e2c071";
+  x.save();x.translate(px,py);x.scale(fl?-s:s,s);x.lineJoin="round";x.lineWidth=1.4;x.strokeStyle=gd;
+  if(v===0){
+    x.rotate(-0.12);
+    x.fillStyle=bd;x.beginPath();x.moveTo(-13,0);x.lineTo(-16,-40);x.quadraticCurveTo(-16,-70,0,-74);x.quadraticCurveTo(16,-70,16,-40);x.lineTo(13,0);x.closePath();x.fill();x.stroke();
+    x.fillStyle=gold;x.beginPath();x.ellipse(0,-58,8,10,0,0,6.2832);x.fill();x.stroke();
+    x.fillStyle=bl;x.fillRect(-8,-50,16,3);x.fillRect(-9,-42,18,3);x.fillRect(-10,-33,20,3);x.fillRect(-11,-24,22,3);
+    x.fillStyle="#1d1d1d";x.fillRect(-5,-61,3.5,2.5);x.fillRect(1.5,-61,3.5,2.5);x.fillRect(-1,-57,2,5);
+    x.fillStyle=gold;x.fillRect(-9,-15,18,5);x.strokeRect(-9,-15,18,5);
+  }else if(v===1){
+    x.fillStyle=bd;x.beginPath();x.moveTo(-34,0);x.lineTo(-38,-14);x.quadraticCurveTo(-40,-24,-30,-26);x.lineTo(30,-26);x.quadraticCurveTo(40,-24,38,-14);x.lineTo(34,0);x.closePath();x.fill();x.stroke();
+    x.fillStyle=gold;x.beginPath();x.ellipse(-24,-14,8,9,0,0,6.2832);x.fill();x.stroke();
+    x.fillStyle=bl;x.fillRect(-10,-24,3,22);x.fillRect(-2,-24,3,22);x.fillRect(6,-24,3,22);x.fillRect(14,-24,3,22);
+    x.fillStyle="#1d1d1d";x.fillRect(-27,-17,3,2.5);x.fillRect(-21,-17,3,2.5);
+  }else{
+    x.fillStyle=bd;x.beginPath();x.moveTo(-12,0);x.lineTo(-15,-34);x.quadraticCurveTo(-15,-58,0,-60);x.quadraticCurveTo(15,-58,15,-34);x.lineTo(12,0);x.closePath();x.fill();x.stroke();
+    x.fillStyle="#2a1d0f";x.beginPath();x.moveTo(-10,-6);x.lineTo(-11,-34);x.quadraticCurveTo(-11,-52,0,-54);x.quadraticCurveTo(11,-52,11,-34);x.lineTo(10,-6);x.closePath();x.fill();
+    var op=Math.sin(t0*2)*0.5+0.5;x.fillStyle="rgba(255,77,58,"+(0.5+op*0.5)+")";x.fillRect(-5,-40,3,3);x.fillRect(2,-40,3,3);
+    x.save();x.translate(14,-4);x.rotate(-0.5);x.fillStyle=bd;x.fillRect(0,-30,5,34);x.strokeRect(0,-30,5,34);x.restore();
+    x.fillStyle=gold;x.fillRect(-13,-62,26,4);x.strokeRect(-13,-62,26,4);
+  }
   x.restore();
 }
 function snowPile(px,w,hh){
@@ -1134,6 +1163,15 @@ function drawScenery(B){
       if(p.sn)snowPile(p.x+PW/2+p.sn.o,p.sn.w,p.sn.h);
     });
     for(var q=Math.floor((scen-30)/110);q*110-scen<W+40;q++){var hq=hz(q*9+3);if(hq<0.55)continue;snowPile(q*110+hq*60-scen,8+hq*hq*30,4+hq*14);}
+  }
+  if(B.id==="desert"){
+    for(var dk=Math.floor((scen-80)/150);dk*150-scen<W+120;dk++){
+      var r0=hz(dk*13+5);if(r0<0.42)continue;
+      var dx=dk*150+hz(dk*3+1)*140-scen,r1=hz(dk*7+2),sc=0.6+hz(dk*5+3)*0.85,fl=hz(dk*11+4)>0.5;
+      if(r1<0.62)drawMummy(dx,GY+8,t+r0*50,sc,fl,Math.floor(hz(dk*17+6)*4),(hz(dk*19+7)-0.5)*0.16);
+      else drawSarco(dx,GY+8,0.7+hz(dk*5+8)*0.7,Math.floor(hz(dk*23+9)*3),fl,t+r0*40);
+    }
+    return;
   }
   var gap=B.id==="snow"?300:B.id==="nuclear"?130:300,k0=Math.floor((scen-40)/gap),y=GY+8;
   for(var k=k0;k*gap-scen<W+40;k++){
@@ -2417,8 +2455,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.115",verShown="";
+var GAME_VERSION="1.0.116",verShown="";
 var PATCH=[
+["1.0.116",["Desert mummies are now randomized: different sizes, poses (arms out, raised, hanging or both sides), facing and tilt, plus trailing bandages","New random sarcophagi in the Desert: standing, lying down, or open with glowing eyes inside"]],
 ["1.0.115",["Leaderboards now also show which biome each score was set in (only for runs from now on)"]],
 ["1.0.114",["Cancelling a friend request now updates every friend button everywhere (Match History, online list, Friends window), and Requested can be tapped to cancel in the online list too","If someone cancels a request they sent you, the friend request notification disappears from your bell"]],
 ["1.0.113",["Match History friend buttons now stay in sync: adding, cancelling or accepting a friend updates every row of that player at once"]],
