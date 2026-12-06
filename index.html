@@ -23,7 +23,7 @@ canvas{width:100%;height:100%;display:block}
 #chToast b{display:block;font-size:14px;color:#ffd84a}
 #chToast small{opacity:.8}
 @keyframes chIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
-#bioRow{position:absolute;left:8px;right:8px;top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5}
+#bioRow{position:absolute;left:8px;right:8px;margin:0 auto;width:fit-content;max-width:calc(100% - 16px);top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5;padding:8px 10px 10px;border:3px solid var(--bc,#fff);border-radius:18px;background:rgba(18,28,40,.35);box-shadow:0 0 0 2px rgba(10,20,30,.4),0 0 14px color-mix(in srgb,var(--bc,#fff) 55%,transparent);transition:border-color .2s,box-shadow .2s}
 #game.ready:not(.vs):not(.playing) #bioRow{display:flex}
 body:has([id$="odal"]:not([hidden])) #bioRow{display:none!important}
 #bioRow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(18,28,40,.62);border:2px solid rgba(255,255,255,.9);border-radius:999px;padding:5px 11px;cursor:pointer;outline:2px solid rgba(10,20,30,.55);outline-offset:0}
@@ -212,7 +212,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.101, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.102, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -500,6 +500,7 @@ function fmtDate(iso){
 function renderBioRow(){
   var r=$("bioRow");if(!r||phase!=="ready"||vs)return;r.textContent="";var lb=document.createElement("div");lb.className="bioLbl";lb.textContent="Select biome";r.appendChild(lb);
   var BUL={meadow:"#73c740",desert:"#e0a63c",snow:"#7cc8ea",lava:"#ff6a2a",jungle:"#2fa84a",nuclear:"#9bff2e"};
+  r.style.setProperty("--bc",BUL[S.biome]||"#fff");
   BIOMES.forEach(function(b){
     var own=S.ownedB.indexOf(b.id)>-1;if(!own)return;var bt=document.createElement("button");bt.style.boxShadow="inset 0 -4px 0 "+(BUL[b.id]||"#fff");bt.setAttribute("role","tab");bt.setAttribute("aria-selected",S.biome===b.id?"true":"false");
     bt.textContent=b.name;
@@ -2409,8 +2410,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.101",verShown="";
+var GAME_VERSION="1.0.102",verShown="";
 var PATCH=[
+["1.0.102",["The biome selector now sits in an outlined box that changes colour with the selected biome"]],
 ["1.0.101",["3-player lobby: choose which AI to fill empty slots with (Common, Rare, Legendary or Godlike)","Fixed AI names getting cut off in the 3-player race scoreboard"]],
 ["1.0.100",["Version mismatch bar now says Refresh the browser to keep playing, with a Reload button"]],
 ["1.0.99",["Duels list: online players are hidden until you tap Challenge or Coinflip in the 1v1 row (3-player lobbies list players to invite once you create one)"]],
