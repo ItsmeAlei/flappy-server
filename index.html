@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.114, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.115, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1561,7 +1561,7 @@ async function renderLB(){
     var rk=document.createElement("span");rk.className="rk";rk.textContent=String(i+1);
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=mine?(r.name?r.name+" (you)":"You"):(r.name||"Player");
     if(r.country){nm.insertBefore(flagEl(r.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
-    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":(r.rev>=0?(r.rev===0?"No revives":r.rev+(r.rev===1?" revive":" revives"))+" \u00B7 ":"")+fmtDT(r.date);nm.appendChild(dt);
+    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":(r.bio?r.bio.charAt(0).toUpperCase()+r.bio.slice(1)+" \u00B7 ":"")+(r.rev>=0?(r.rev===0?"No revives":r.rev+(r.rev===1?" revive":" revives"))+" \u00B7 ":"")+fmtDT(r.date);nm.appendChild(dt);
     var sc=document.createElement("b");sc.textContent=String(r.best);
     var av=document.createElement("canvas");av.width=60;av.height=60;av.setAttribute("aria-label","Skin used: "+skin(r.skin).name);
     drawBird(av.getContext("2d"),30,36,16,0,skin(r.skin),r.acc);
@@ -2417,8 +2417,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.114",verShown="";
+var GAME_VERSION="1.0.115",verShown="";
 var PATCH=[
+["1.0.115",["Leaderboards now also show which biome each score was set in (only for runs from now on)"]],
 ["1.0.114",["Cancelling a friend request now updates every friend button everywhere (Match History, online list, Friends window), and Requested can be tapped to cancel in the online list too","If someone cancels a request they sent you, the friend request notification disappears from your bell"]],
 ["1.0.113",["Match History friend buttons now stay in sync: adding, cancelling or accepting a friend updates every row of that player at once"]],
 ["1.0.112",["Leaderboards now show the exact time each score was set and how many revives were used (No revives, or N revives)","Game over screen has a 10 second timer on Revive now, after that you are sent back to the main menu"]],
