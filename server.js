@@ -344,10 +344,11 @@ function recordScore(id, name, score, skin, acc, biome, rev) {
     }
   }
   const sk = SKINS.indexOf(skin) > -1 ? skin : 'classic';
-  if (score > pl.best) { pl.best = score; pl.date = iso; pl.skin = sk; pl.acc = cleanAcc(acc); }
+  const rv = rev > 0 ? Math.min(rev, 999) : 0;
+  if (score > pl.best) { pl.best = score; pl.date = iso; pl.skin = sk; pl.acc = cleanAcc(acc); pl.rev = rv; }
   PERIODS.forEach((p) => {
     if (pl[p + 'Key'] !== K[p]) { pl[p + 'Key'] = K[p]; pl[p + 'Best'] = 0; pl[p + 'Date'] = ''; }
-    if (score > pl[p + 'Best']) { pl[p + 'Best'] = score; pl[p + 'Date'] = iso; pl[p + 'Skin'] = sk; pl[p + 'Acc'] = cleanAcc(acc); }
+    if (score > pl[p + 'Best']) { pl[p + 'Best'] = score; pl[p + 'Date'] = iso; pl[p + 'Skin'] = sk; pl[p + 'Acc'] = cleanAcc(acc); pl[p + 'Rev'] = rv; }
   });
   if (BIOME_IDS.indexOf(biome) > -1) {
     pl.bb = pl.bb || {}; pl.bb[biome] = pl.bb[biome] || {};
@@ -409,10 +410,10 @@ function board(qid) {
       const pl = players[id];
       if (p !== 'all' && pl[p + 'Key'] !== K[p]) return;
       if (!(pl[bf] > 0)) return;
-      rows.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl[bf], date: pl[df], skin: pl[sf] || 'classic', acc: pl[af] || cleanAcc(null) });
+      rows.push({ id, country: pl.country || '', name: badName(pl.name) ? 'Player' : pl.name, best: pl[bf], date: pl[df], skin: pl[sf] || 'classic', acc: pl[af] || cleanAcc(null), rev: typeof pl[p === 'all' ? 'rev' : p + 'Rev'] === 'number' ? pl[p === 'all' ? 'rev' : p + 'Rev'] : null });
     });
     rows.sort((a, b) => b.best - a.best || (a.date < b.date ? -1 : 1));
-    out[p] = rows.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: r.date, skin: r.skin, acc: r.acc, mine: r.id === qid }));
+    out[p] = rows.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: r.date, skin: r.skin, acc: r.acc, rev: r.rev, mine: r.id === qid }));
   });
   out.biomes = {};
   BIOME_IDS.forEach((bid) => {
@@ -438,7 +439,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.111';
+const GAME_VERSION = '1.0.112';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {

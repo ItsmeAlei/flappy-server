@@ -222,14 +222,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.111, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.112, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
     <button class="big" id="storeBtn">Store</button>
     <button class="big sec" id="invBtn" aria-label="Inventory">Inventory</button>
   </div>
-  <button class="big" id="reviveBtn" hidden aria-label="Revive now for 25 coins">Revive now <span class="coin"></span>25</button>
+  <button class="big" id="reviveBtn" hidden aria-label="Revive now for 25 coins">Revive now <span class="coin"></span>25 <span id="revT"></span></button>
   <button class="big" id="menuBtn" hidden>Back to main menu</button>
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
@@ -506,6 +506,10 @@ function revive(){
   by=tgt?tgt.gy:GY*0.45;vy=0;frozen=1.5;phase="play";dbT=0;dbT2=0;dbNext=Math.max(dbNext,score+dbGap(Math.max(1,dbTier)));
   SND.buy();hud();
 }
+function fmtDT(iso){
+  if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";
+  return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+" \u00B7 "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+}
 function fmtDate(iso){
   if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";
   return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
@@ -622,6 +626,7 @@ function update(dt){
   if(phase==="ready"){by=GY*0.45+Math.sin(t*5)*6;off=(off+SPD*dt)%24;if(vs&&!vs.finished&&Date.now()>=vs.startLocal){phase="play";vy=-FLAP;SND.flap();hud();}return;}
   if(phase==="over"){
     overT+=dt;if(!overReady&&overT>0.6){overReady=true;hud();}
+    if(!vs){var rl=Math.max(0,Math.ceil(10-overT)),rt=$("revT");if(rt&&rt.dataset.l!==String(rl)){rt.dataset.l=String(rl);rt.textContent="\u00B7 "+rl+"s";}if(overT>=10){reset();return;}}
     if(by+R<GY){vy+=GRAV*dt;by+=vy*dt;if(by+R>GY)by=GY-R;}
     if(vs&&vs.ai&&vs.mineDead&&!vs.finished){for(var ws=0;ws<3;ws++){dbSync();var wsp=SPD*dbMul("s");dist+=wsp*dt;worldStep(dt,wsp);aiBotTick(dt,wsp);if(vs.finished)break;}}
     return;
@@ -1490,7 +1495,7 @@ async function refreshLB(){
   try{
     var d=await api("/api/leaderboard?id="+encodeURIComponent(myId));
     PERIODS.forEach(function(p){
-      lbData[p]=(d[p]||[]).map(function(r,i){return {id:r.mine?myId:"o"+i,name:String(r.name||""),best:Number(r.best)||0,date:String(r.date||""),skin:String(r.skin||"classic"),country:String(r.country||""),acc:r.acc||{}};});
+      lbData[p]=(d[p]||[]).map(function(r,i){return {id:r.mine?myId:"o"+i,name:String(r.name||""),best:Number(r.best)||0,date:String(r.date||""),skin:String(r.skin||"classic"),country:String(r.country||""),acc:r.acc||{},rev:(typeof r.rev==="number")?r.rev:-1};});
     });
     lbBio={};Object.keys(d.biomes||{}).forEach(function(bk){lbBio[bk]={};["nr","rv"].forEach(function(k){lbBio[bk][k]=((d.biomes[bk]||{})[k]||[]).map(function(r,i){return {id:r.mine?myId:"b"+i,name:String(r.name||""),best:Number(r.best)||0,date:String(r.date||""),skin:String(r.skin||"classic"),country:String(r.country||""),acc:r.acc||{},rev:Number(r.rev)||0};});});});
     lbDb=true;lbErr="";
@@ -1565,7 +1570,7 @@ async function renderLB(){
     var rk=document.createElement("span");rk.className="rk";rk.textContent=String(i+1);
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=mine?(r.name?r.name+" (you)":"You"):(r.name||"Player");
     if(r.country){nm.insertBefore(flagEl(r.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
-    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":lbTab==="bio"&&lbRev==="rv"&&r.rev?r.rev+(r.rev===1?" revive":" revives")+" \u00B7 "+fmtDate(r.date):fmtDate(r.date);nm.appendChild(dt);
+    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":(r.rev>=0?(r.rev===0?"No revives":r.rev+(r.rev===1?" revive":" revives"))+" \u00B7 ":"")+fmtDT(r.date);nm.appendChild(dt);
     var sc=document.createElement("b");sc.textContent=String(r.best);
     var av=document.createElement("canvas");av.width=60;av.height=60;av.setAttribute("aria-label","Skin used: "+skin(r.skin).name);
     drawBird(av.getContext("2d"),30,36,16,0,skin(r.skin),r.acc);
@@ -2426,8 +2431,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.111",verShown="";
+var GAME_VERSION="1.0.112",verShown="";
 var PATCH=[
+["1.0.112",["Leaderboards now show the exact time each score was set and how many revives were used (No revives, or N revives)","Game over screen has a 10 second timer on Revive now, after that you are sent back to the main menu"]],
 ["1.0.111",["You can cancel friend requests you sent (Friends window, or tap Requested in Match History)","Red notification count now sits under the bell and also counts friend requests","Get a notification, plus a popup when online, when someone takes your leaderboard spot (daily, weekly, monthly, all-time and biome boards)"]],
 ["1.0.110",["Challenge and Coinflip requests now expire after 30 seconds (was 60) and both players see a live countdown"]],
 ["1.0.109",["Fixed the lettering in the challenge notification: icon on the left, text aligned in two tidy lines instead of wrapping"]],
