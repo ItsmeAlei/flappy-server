@@ -124,7 +124,7 @@ function nameTaken(nm, selfId) {
 
 // ---- Online presence and duels (memory only) ----
 const ONLINE_TTL = 30 * 1000;
-const DUEL_TTL = 60 * 1000;
+const DUEL_TTL = 30 * 1000;
 const DUEL_KEEP = 24 * 3600 * 1000;
 const MAX_WAGER = 100000;
 const AI_TIERS = { common: { max: 20, win: 49, mult: 1 }, rare: { max: 50, win: 34, mult: 1.15 }, legendary: { max: 100, win: 24, mult: 1.3 }, godlike: { max: 500, win: 20, mult: 1.45 } };
@@ -299,7 +299,7 @@ function syncFor(id) {
     const mine = d.from === id ? 'from' : 'to';
     if (d.status !== 'pending' && d.seen[mine]) return;
     out.push({
-      did: d.did, status: d.status, wager: d.wager, dir: mine === 'from' ? 'out' : 'in',
+      did: d.did, status: d.status, ttl: Math.max(0, Math.ceil((DUEL_TTL - (Date.now() - d.at)) / 1000)), wager: d.wager, dir: mine === 'from' ? 'out' : 'in',
       other: publicPlayer(mine === 'from' ? d.to : d.from),
       won: d.status === 'done' ? (d.winner === null ? null : d.winner === id) : null, at: d.at,
       mode: d.mode || 'coinflip', seed: d.seed || 0, startAt: d.startAt || 0, now: Date.now(),
@@ -400,7 +400,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.109';
+const GAME_VERSION = '1.0.110';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {

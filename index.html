@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.109, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.110, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -2087,9 +2087,16 @@ function openWager(p,mode){
   (vsm?[0,10,50,"All"]:[10,50,100,"All"]).forEach(function(v){var c=document.createElement("button");c.textContent=v==="All"?"All in":(v===0?"Free":String(v));c.addEventListener("click",function(){inp.value=String(v==="All"?S.coins:Math.min(v,S.coins));});ch.appendChild(c);});
   b.appendChild(ch);dBtn("Send challenge","Cancel");
 }
-function showWaiting(p,wager,mode){
+var dTickT=0;
+function dTimer(parent,secs){
+  var el=document.createElement("div");el.className="dtimer";el.style.cssText="margin:6px 0 2px;font-weight:800;font-size:15px;color:#ffd84a;text-align:center";parent.appendChild(el);
+  var end=Date.now()+secs*1000;clearInterval(dTickT);
+  function tick(){if(!document.body.contains(el)){clearInterval(dTickT);return;}var l=Math.max(0,Math.ceil((end-Date.now())/1000));el.textContent="\u23F1 "+l+"s left";el.style.color=l<=10?"#ff7a5a":"#ffd84a";if(l<=0)clearInterval(dTickT);}
+  tick();dTickT=setInterval(tick,250);
+}
+function showWaiting(p,wager,mode,ttl){
   dMode="waiting";dOpen("Waiting for "+p.name);
-  $("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=(mode==="versus"?"Challenge sent":"Coinflip challenge sent")+(wager>0?" for "+wager+" coins":" (no bet)")+". It expires in 60 seconds.";$("dBody").appendChild(t);
+  $("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=(mode==="versus"?"Challenge sent":"Coinflip challenge sent")+(wager>0?" for "+wager+" coins":" (no bet)")+". It expires in 30 seconds.";$("dBody").appendChild(t);dTimer($("dBody"),typeof ttl==="number"?ttl:30);
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";$("dBody").appendChild(c);dBtn("Cancel challenge","");
 }
 $("dA").addEventListener("click",function(){
@@ -2152,7 +2159,7 @@ function queueDuel(d,fn){if(dSeen[d.did+d.status])return;dSeen[d.did+d.status]=1
 function showIncoming(d){
   dCur={did:d.did,wager:d.wager,other:d.other,mode:d.mode};dMode="incoming";dOpen(d.other.name+" challenges you!");
   var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";
-  t.textContent=d.mode==="versus"?"Challenge race"+(d.wager>0?" for "+d.wager+" coins":" with no bet")+". You both fly the same course and the higher score wins. You have "+S.coins+" coins.":"Coinflip for "+d.wager+" coins. Winner takes it all. You have "+S.coins+" coins.";b.appendChild(t);
+  t.textContent=d.mode==="versus"?"Challenge race"+(d.wager>0?" for "+d.wager+" coins":" with no bet")+". You both fly the same course and the higher score wins. You have "+S.coins+" coins.":"Coinflip for "+d.wager+" coins. Winner takes it all. You have "+S.coins+" coins.";b.appendChild(t);dTimer(b,typeof d.ttl==="number"?d.ttl:30);
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";b.appendChild(c);dBtn("Accept","Decline");
 }
 function showInfo(title,text){dMode="info";dCur=null;dOpen(title);$("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="10px 0";t.textContent=text;$("dBody").appendChild(t);dBtn("OK","");}
@@ -2399,7 +2406,7 @@ function handleDuels(list){
       if(phase==="play"&&Date.now()-(dSeen[d.did+"toast"]||0)>9000){chToast(d,!dSeen[d.did+"toast"]);dSeen[d.did+"toast"]=Date.now();}
       queueDuel(d,function(){showIncoming(d);});
     }else if(d.status==="pending"&&d.dir==="out"){
-      if(dMode==="" && dModal.hidden && !dSeen[d.did+"w"]){dSeen[d.did+"w"]=1;dCur={did:d.did,other:d.other,wager:d.wager,mode:d.mode};showWaiting(d.other,d.wager,d.mode);}
+      if(dMode==="" && dModal.hidden && !dSeen[d.did+"w"]){dSeen[d.did+"w"]=1;dCur={did:d.did,other:d.other,wager:d.wager,mode:d.mode};showWaiting(d.other,d.wager,d.mode,d.ttl);}
     }else if(d.status==="live"){
       if(d.mode==="versus"&&!vsStarted[d.did])startVersus(d);
     }else{
@@ -2413,8 +2420,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.109",verShown="";
+var GAME_VERSION="1.0.110",verShown="";
 var PATCH=[
+["1.0.110",["Challenge and Coinflip requests now expire after 30 seconds (was 60) and both players see a live countdown"]],
 ["1.0.109",["Fixed the lettering in the challenge notification: icon on the left, text aligned in two tidy lines instead of wrapping"]],
 ["1.0.108",["Challenge notification during a run is now smaller, more transparent and subtler"]],
 ["1.0.107",["Closing the post-match chat now really leaves it, so the other player is told straight away that you left the chat"]],
