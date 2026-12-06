@@ -64,7 +64,7 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
   let failures = 0;
   const runs = [['phone', devices['iPhone 13']], ['pc', { viewport: { width: 1366, height: 800 } }]].filter((r) => !ONLY || r[0] === ONLY);
   for (const [device, desc] of runs) {
-    const ctx = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } }));
+    const ctx = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } }));
     if (device === 'phone') await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{overflow-anchor:none}'; document.head.appendChild(s); }); });
     // anything else outside the test server is blocked (registered first: later routes win in Playwright)
     await ctx.route((u) => !/^http:\/\/localhost/.test(u.href) && !/^(data|blob):/.test(u.href), (r) => r.abort());

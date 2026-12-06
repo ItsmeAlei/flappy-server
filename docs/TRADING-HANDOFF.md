@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.13 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.14 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.14**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.15**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -53,7 +53,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
-- **Trade chart sheet:** `openTradeChart`, `drawTradeChart`, `tradeCandles` (1D/1W plus sim timeframes), `tradeWhy`.
+- **Trade chart sheet:** `openTradeChart`, `drawTradeChart`, `tradeCandles` (1D/1W plus sim timeframes), `tradeWhy`. The High-impact news fact has a (?) (`#nwQ`/`#nwX`, `newsExplain`, `NEWS_KINDS`): what the release is, the usual reaction, the numbers we have, and that day's daily move vs normal (≥1.5× = "likely played a part").
 - **Missed trades view:** `runMissed`, with the `#mPair` / `#mAcct` / `#mLoss` filters.
 - **Journal:** `/api/trades`, with Live and Simulation tabs.
 - **Strategy lab:** `main[data-view=lab]`, setting `lab-v1`.
@@ -77,7 +77,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - Ranges: 1m for 7 days, 5m/15m for 60 days, 60m for 2 years.
   - If Yahoo fails, it falls back to ETFs on Twelve Data (SPY/QQQ/USO/GLD, scaled and labelled as an estimate).
 - **Frankfurter v2:** the browser falls back to it for daily rates and USD conversion.
-- **News:** a built-in FOMC/ECB/NFP list plus the Forex Factory weekly feed (`/api/news`). Replays only know the built-in dates.
+- **News:** a built-in FOMC/ECB/NFP list plus the Forex Factory weekly feed (`/api/news`). From 1.0.14 each fetched FF week (with forecast/previous, and actual if the feed ever has it) is saved in `fx-cache.json` as `fxStore.news` (2 years) and replaces the built-in list for weeks it covers. Weeks before December 2026 only have the built-in dates. The feed has no actual results as far as we know, so the page never claims one. Times show the viewer's own time zone with its label (Al: CST).
 
 ## Testing tips
 - Start with `node tools/trading/test/run.js` (above): it already does everything below. The notes here are for when you need more.
