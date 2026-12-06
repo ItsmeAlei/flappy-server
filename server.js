@@ -324,7 +324,8 @@ function getPlayer(id) {
   });
 }
 
-function recordScore(id, name, score, skin, acc) {
+const BIOME_IDS = ['meadow', 'desert', 'snow', 'lava', 'jungle', 'nuclear'];
+function recordScore(id, name, score, skin, acc, biome, rev) {
   const pl = getPlayer(id);
   if (!pl) return false;
   const now = new Date(), iso = now.toISOString(), K = keysFor(now);
@@ -343,6 +344,11 @@ function recordScore(id, name, score, skin, acc) {
     if (pl[p + 'Key'] !== K[p]) { pl[p + 'Key'] = K[p]; pl[p + 'Best'] = 0; pl[p + 'Date'] = ''; }
     if (score > pl[p + 'Best']) { pl[p + 'Best'] = score; pl[p + 'Date'] = iso; pl[p + 'Skin'] = sk; pl[p + 'Acc'] = cleanAcc(acc); }
   });
+  if (BIOME_IDS.indexOf(biome) > -1) {
+    pl.bb = pl.bb || {}; pl.bb[biome] = pl.bb[biome] || {};
+    const kind = rev > 0 ? 'rv' : 'nr', cur = pl.bb[biome][kind];
+    if (!cur || score > cur.score) pl.bb[biome][kind] = { score, date: iso, skin: sk, acc: cleanAcc(acc), rev: rev > 0 ? Math.min(rev, 999) : 0 };
+  }
   persist();
   return true;
 }
@@ -365,6 +371,19 @@ function board(qid) {
     rows.sort((a, b) => b.best - a.best || (a.date < b.date ? -1 : 1));
     out[p] = rows.slice(0, 10).map((r) => ({ country: r.country, name: r.name, best: r.best, date: r.date, skin: r.skin, acc: r.acc, mine: r.id === qid }));
   });
+  out.biomes = {};
+  BIOME_IDS.forEach((bid) => {
+    out.biomes[bid] = {};
+    ['nr', 'rv'].forEach((kind) => {
+      const rows = [];
+      Object.keys(players).forEach((id) => {
+        const e = players[id].bb && players[id].bb[bid] && players[id].bb[bid][kind];
+        if (e && e.score > 0) rows.push({ id, e });
+      });
+      rows.sort((a, b) => b.e.score - a.e.score || (a.e.date < b.e.date ? -1 : 1));
+      out.biomes[bid][kind] = rows.slice(0, 10).map((r) => ({ country: players[r.id].country || '', name: badName(players[r.id].name) ? 'Player' : players[r.id].name, best: r.e.score, date: r.e.date, skin: r.e.skin || 'classic', acc: r.e.acc || cleanAcc(null), rev: r.e.rev || 0, mine: r.id === qid }));
+    });
+  });
   const cr = [];
   Object.keys(players).forEach((id) => {
     const pl = players[id];
@@ -376,7 +395,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.95';
+const GAME_VERSION = '1.0.96';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1537,7 +1556,7 @@ const server = http.createServer((req, res) => {
       if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
       const score = Math.floor(Number(b.score));
       if (!(score >= 1 && score <= MAX_SCORE)) return send(res, 400, { error: 'bad score' });
-      if (!recordScore(b.id, b.name, score, b.skin, b.acc)) return send(res, 503, { error: 'full' });
+      if (!recordScore(b.id, b.name, score, b.skin, b.acc, String(b.biome || ''), Math.max(0, Math.floor(Number(b.rev) || 0)))) return send(res, 503, { error: 'full' });
       send(res, 200, { ok: true });
     });
   }

@@ -162,7 +162,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .nwrap{display:flex;gap:6px;width:72%}
 .namerow{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--muted);font-size:14px}
 .namerow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);-webkit-user-select:text;user-select:text}
-.tabs{display:flex;gap:6px;margin:4px 0 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.tabs button{min-width:calc(25% - 6px)}
+#lbSub{margin:8px 0 0}
+#lbSub .chips{margin:6px 0 0;flex-wrap:wrap}
+#lbSub .chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .tabs button{flex:1;font:inherit;font-size:13px;font-weight:700;padding:9px 1px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 #stTabs{margin:0 0 12px}
 #nameModal{position:absolute;inset:0;background:rgba(8,14,22,.6);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -207,7 +211,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.95, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.96, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -235,9 +239,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
         <button role="tab" data-p="week" aria-selected="false">Weekly</button>
         <button role="tab" data-p="month" aria-selected="false">Monthly</button>
         <button role="tab" data-p="all" aria-selected="false">All time</button>
+        <button role="tab" data-p="bio" aria-selected="false">Biomes</button>
         <button role="tab" data-p="coins" aria-selected="false">Coins</button>
         <button role="tab" data-p="hist" aria-selected="false">History</button>
       </div>
+      <div id="lbSub" hidden></div>
       <p class="lbempty" id="lbReset"></p>
       <div id="lbList"></div>
       <p id="lbNote"></p>
@@ -476,12 +482,13 @@ var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
 function pickTier(){var q=Math.random(),a=0;for(var i=0;i<CTIERS.length;i++){a+=CTIERS[i].p;if(q<a)return CTIERS[i];}return CTIERS[0];}
 var dist=0;
-function reset(){dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];shUsed=false;abReady=true;abProg=0;boostT=0;godOn=false;titanOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
+var revs=0;
+function reset(){revs=0;dist=0;phase="ready";by=GY*0.45;vy=0;pipes=[];fcoins=[];pops=[];shUsed=false;abReady=true;abProg=0;boostT=0;godOn=false;titanOn=false;graceT=0;colT=0;batsLeft=0;dbReset();runCoins=0;score=0;overT=0;frozen=0;hud();}
 function revive(){
   if(phase!=="over"||S.coins<REVIVE)return;
   var tgt=null;
   for(var i=0;i<pipes.length;i++){if(pipes[i].x+PW+R>BX){tgt=pipes[i];break;}}
-  cadd(-REVIVE);save();
+  cadd(-REVIVE);revs++;save();
   by=tgt?tgt.gy:GY*0.45;vy=0;frozen=1.5;phase="play";dbT=0;dbT2=0;dbNext=Math.max(dbNext,score+dbGap(Math.max(1,dbTier)));
   SND.buy();hud();
 }
@@ -1362,8 +1369,9 @@ $("sndOff").addEventListener("click",function(){S.sound=false;save();syncSetting
 $("thLight").addEventListener("click",function(){S.theme="light";save();applyTheme();syncSettings();SND.light();});
 $("thDark").addEventListener("click",function(){S.theme="dark";save();applyTheme();syncSettings();SND.dark();});
 var lbDb=null,lbUser=null,myId=null,lbData={day:[],week:[],month:[],all:[],coins:[]},lbTab="day",lbAt=0,lbNext=0,lbErr="",FIVE=300000;
-var PERIODS=["day","week","month","all","coins"],PLABEL={day:"Daily",week:"Weekly",month:"Monthly",all:"All time",coins:"Coins"};
-var PRESET={hist:"Your recent challenges, coinflips and 3-player races",day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
+var lbBio={},lbBiome=S.biome||"meadow",lbRev="nr",BIOCOL={meadow:"#4fa22b",desert:"#c98a1c",snow:"#3b9ccb",lava:"#e5501a",jungle:"#1f8f3a",nuclear:"#6fc21a"};
+var PERIODS=["day","week","month","all","coins"],PLABEL={bio:"Biome",day:"Daily",week:"Weekly",month:"Monthly",all:"All time",coins:"Coins"};
+var PRESET={bio:"Best score in each biome, with and without revives. Never resets",hist:"Your recent challenges, coinflips and 3-player races",day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
 function nextTick(){return (Math.floor(Date.now()/FIVE)+1)*FIVE;}
 function pad2(n){return ("0"+n).slice(-2);}
 function keysFor(d){
@@ -1460,7 +1468,7 @@ $("gOut").addEventListener("click",function(){gAsk(false);});
 function myName(){if(S.name&&badName(S.name)){S.name="";}if(!S.name){S.name="Player"+(100+Math.floor(Math.random()*900));save();}return S.name;}
 function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});}
 function postJSON(path,body){return api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
-function postScore(sc){postJSON("/api/score",{id:myId,name:myName(),score:sc,skin:S.skin,acc:S.acc}).catch(function(){});}
+function postScore(sc){postJSON("/api/score",{id:myId,name:myName(),score:sc,skin:S.skin,acc:S.acc,biome:S.biome,rev:revs}).catch(function(){});}
 async function refreshLB(){
   lbNext=nextTick();
   rollPer();
@@ -1469,6 +1477,7 @@ async function refreshLB(){
     PERIODS.forEach(function(p){
       lbData[p]=(d[p]||[]).map(function(r,i){return {id:r.mine?myId:"o"+i,name:String(r.name||""),best:Number(r.best)||0,date:String(r.date||""),skin:String(r.skin||"classic"),country:String(r.country||""),acc:r.acc||{}};});
     });
+    lbBio={};Object.keys(d.biomes||{}).forEach(function(bk){lbBio[bk]={};["nr","rv"].forEach(function(k){lbBio[bk][k]=((d.biomes[bk]||{})[k]||[]).map(function(r,i){return {id:r.mine?myId:"b"+i,name:String(r.name||""),best:Number(r.best)||0,date:String(r.date||""),skin:String(r.skin||"classic"),country:String(r.country||""),acc:r.acc||{},rev:Number(r.rev)||0};});});});
     lbDb=true;lbErr="";
   }catch(e){
     lbDb=false;lbErr="Can’t reach the leaderboard server.";
@@ -1520,19 +1529,27 @@ function renderHist(){
 }
 async function renderLB(){
   if(lbTab==="hist"){renderHist();return;}
-  var rows=lbData[lbTab]||[],box=$("lbList"),ids=rows.map(function(r){return r.id;}).filter(function(i){return i!=="me";}),ps={};
+  var rows=lbTab==="bio"?((lbBio[lbBiome]||{})[lbRev]||[]):(lbData[lbTab]||[]),box=$("lbList"),ids=rows.map(function(r){return r.id;}).filter(function(i){return i!=="me";}),ps={};
   if(lbUser&&ids.length){try{ps=await lbUser.profiles(ids);}catch(e){}}
   Array.prototype.forEach.call($("lbTabs").children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-p")===lbTab?"true":"false");});
   $("lbReset").textContent=PRESET[lbTab];
+  var sub=$("lbSub");sub.textContent="";sub.hidden=lbTab!=="bio";
+  if(lbTab==="bio"){
+    var c1=document.createElement("div");c1.className="chips";
+    BIOMES.forEach(function(bm){var cb=document.createElement("button");cb.textContent=bm.name;cb.setAttribute("aria-pressed",bm.id===lbBiome?"true":"false");cb.style.cssText="flex:0 0 auto;padding:6px 10px;font-size:13px;"+(bm.id===lbBiome?"":"color:"+(BIOCOL[bm.id]||"inherit")+";");cb.addEventListener("click",function(){lbBiome=bm.id;renderLB();});c1.appendChild(cb);});
+    var c2=document.createElement("div");c2.className="chips";
+    [["nr","No revives"],["rv","With revives"]].forEach(function(m){var rb=document.createElement("button");rb.textContent=m[1];rb.setAttribute("aria-pressed",m[0]===lbRev?"true":"false");rb.addEventListener("click",function(){lbRev=m[0];renderLB();});c2.appendChild(rb);});
+    sub.appendChild(c1);sub.appendChild(c2);
+  }
   box.textContent="";
-  if(!rows.length){var em=document.createElement("p");em.className="lbempty";em.textContent=lbErr||(lbTab==="coins"?"No coin totals yet. Play a round to appear here.":lbTab==="all"?"No scores yet. Be the first on the board.":"No "+PLABEL[lbTab].toLowerCase()+" scores yet. Set one to take the top spot.");box.appendChild(em);}
+  if(!rows.length){var em=document.createElement("p");em.className="lbempty";em.textContent=lbErr||(lbTab==="bio"?"No "+(lbRev==="rv"?"with-revive":"no-revive")+" scores in this biome yet. Set one to take the top spot.":lbTab==="coins"?"No coin totals yet. Play a round to appear here.":lbTab==="all"?"No scores yet. Be the first on the board.":"No "+PLABEL[lbTab].toLowerCase()+" scores yet. Set one to take the top spot.");box.appendChild(em);}
   rows.forEach(function(r,i){
     var mine=r.id==="me"||r.id===myId,pr=ps[r.id];
     var row=document.createElement("div");row.className="lbrow"+(mine?" me":"");
     var rk=document.createElement("span");rk.className="rk";rk.textContent=String(i+1);
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=mine?(r.name?r.name+" (you)":"You"):(r.name||"Player");
     if(r.country){nm.insertBefore(flagEl(r.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
-    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":fmtDate(r.date);nm.appendChild(dt);
+    var dt=document.createElement("small");dt.textContent=lbTab==="coins"?"coins":lbTab==="bio"&&lbRev==="rv"&&r.rev?r.rev+(r.rev===1?" revive":" revives")+" \u00B7 "+fmtDate(r.date):fmtDate(r.date);nm.appendChild(dt);
     var sc=document.createElement("b");sc.textContent=String(r.best);
     var av=document.createElement("canvas");av.width=60;av.height=60;av.setAttribute("aria-label","Skin used: "+skin(r.skin).name);
     drawBird(av.getContext("2d"),30,36,16,0,skin(r.skin),r.acc);
@@ -2380,8 +2397,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.95",verShown="";
+var GAME_VERSION="1.0.96",verShown="";
 var PATCH=[
+["1.0.96",["New Biomes tab on the leaderboard: pick a biome and see the top scores with no revives or with revives (with revives shows how many were used). Only runs from now on count"]],
 ["1.0.95",["Testing row in Settings now reads Testing (tap for free coins)"]],
 ["1.0.94",["Testing button now shows Added (your new coin total) and no longer fails when tapped quickly"]],
 ["1.0.93",["Meadow now has random flowers in several colours and swaying long grass along the ground"]],
