@@ -10,6 +10,8 @@ module.exports = async (page, t) => {
     return page.textContent('#towBody');
   }
   let txt = await openTow();
+  const h = await page.textContent('#towH');
+  t.check(/Trade of the week · [A-Z][a-z]{2} \d+ to ([A-Z][a-z]{2} )?\d+, 20\d\d/.test(h), 'title has the date range: ' + h);
   t.check(/(Long|Short)/.test(txt) && /Entry/.test(txt) && /Stop/.test(txt) && /Target/.test(txt), 'shows pair, direction, entry, stop, target');
   t.check(/Risking \$/.test(txt) && /Weekly timeframe/.test(txt) && /53%/.test(txt), 'shows 1% size, timeframe and the honest note');
   t.check(/What happens/i.test(txt) || !!(await page.$('#towBody .logrow button')), 'has What happens button');
@@ -31,10 +33,26 @@ module.exports = async (page, t) => {
   await page.click('#towBody .tmbtn');
   await page.waitForTimeout(1200);
   t.check(await page.isHidden('#towPop'), 'Take me there closes the popup');
+  // trade of last week
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.click('#appMenu summary'); await page.click('#menuTol');
+  await page.waitForSelector('#towPop:not([hidden]) .tolh', { timeout: 20000 });
+  const lh = await page.textContent('#towH'), lb = await page.textContent('#towBody');
+  t.check(/Trade of last week · [A-Z][a-z]{2} \d+ to/.test(lh), 'last week title with dates: ' + lh);
+  t.check(/(W|L|open)$/.test((await page.textContent('#towBody .tolh')).trim()), 'heading ends with W or L: ' + (await page.textContent('#towBody .tolh')).trim());
+  t.check(/Entry · \w{3}, \w{3} \d+ close/.test(lb) && /\$[\d,.]+/.test(lb) && /Result: [+-]\d|So far: [+-]?-?\d/.test(lb), 'entry/exit dates and $ / % result');
+  await t.shot('tol');
+  await page.click('#towBody button:has-text("Open chart")');
+  await page.waitForSelector('#tchart:not([hidden])', { timeout: 10000 });
+  t.check(await page.isHidden('#towPop'), 'Open chart opens the trade chart');
+  await page.evaluate(() => { document.getElementById('tchart').hidden = true; });
   // simulator: as of the replay date
   await page.selectOption('#major', { index: 1 });
   await page.locator('#simStart').scrollIntoViewIfNeeded();
+  const per = await page.$$eval('#simPeriod option', (o) => o.map((x) => x.value));
+  await page.selectOption('#simPeriod', per[per.length - 1]);
   await page.click('#simStart'); await page.waitForSelector('#simChart canvas'); await page.waitForTimeout(800);
+  await page.click('#simSell');
   txt = await openTow();
   t.check(/As of the simulator date/.test(txt), 'simulator: as of the replay date');
   await t.shot('tow-sim');
