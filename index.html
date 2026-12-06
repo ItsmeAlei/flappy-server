@@ -211,7 +211,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.96, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.97, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1803,11 +1803,11 @@ function aiRow(box){
     row.appendChild(vb);row.appendChild(b);box.appendChild(row);
   });
 }
-var AIT=[{id:"common",n:"AI Bot",max:20,win:49,mult:1,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:34,mult:1.15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:24,mult:1.3,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:20,mult:1.45,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
+var AIT=[{id:"common",n:"Common AI Bot",max:20,win:49,mult:1,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:34,mult:1.15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:24,mult:1.3,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:20,mult:1.45,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
 function aiRender(w){
   var T=AIT[aiTier],b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var tr=document.createElement("div");tr.className="chips";
-  AIT.forEach(function(q,i){var c=document.createElement("button");c.textContent=q.n.replace(" AI","").replace("Bot","Common");c.style.cssText="border:2px solid "+(i===aiTier?q.c:"transparent")+";color:"+q.c;c.addEventListener("click",function(){aiTier=i;aiRender(Math.min(w||10,AIT[i].max));});tr.appendChild(c);});
+  AIT.forEach(function(q,i){var c=document.createElement("button");c.textContent=q.id.charAt(0).toUpperCase()+q.id.slice(1);c.style.cssText="border:2px solid "+(i===aiTier?q.c:"transparent")+";color:"+q.c;c.addEventListener("click",function(){aiTier=i;aiRender(Math.min(w||10,AIT[i].max));});tr.appendChild(c);});
   b.appendChild(tr);
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
   t.textContent="Coinflip against the "+T.n+". Bet 1 to "+T.max+" coins. You win "+T.win+"% of the time. Win and you earn the bet x"+T.mult+" (the "+T.id+" coin multiplier), lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
@@ -2117,6 +2117,10 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
+  if(dMode==="raceover"&&dCur&&dCur.rid){var rb=$("dB"),orid=dCur.rid;rb.disabled=true;duelPost("/api/race/rematch",{rid:orid}).then(function(x){
+    if(x.s===200){dSeen[x.j.rid+"pending"]=1;showRaceWait({rid:x.j.rid,players:[{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}]});doSync();}
+    else{rb.disabled=false;$("dMsg").textContent=x.j.error==="busy"?"You are already in a lobby or challenge.":"That rematch is no longer available.";rb.hidden=x.j.error==="gone";}
+  });return;}
   if(dMode==="racewait"){var fb=$("dB");fb.disabled=true;duelPost("/api/race/fill",{rid:dCur.rid}).then(function(x){if(x.s===200)doSync();else fb.disabled=false;});return;}
   if(dMode==="raceinvite"){var rr2=dCur.rid;duelPost("/api/race/respond",{rid:rr2,accept:false}).then(function(){raceGone[rr2]=1;dClose();});return;}
   if(dMode==="aivsover"){var wv=Math.min(dCur.wager||0,S.coins,AIT[aiTier].max);if((dCur.wager||0)>wv){aiVsOpen(wv);return;}aiVsStart(wv);return;}
@@ -2311,7 +2315,7 @@ function showRaceInvite(r){
 }
 function refreshRaceWait(r){if(dMode==="racewait"||dMode==="racejoined")raceBody(r);}
 function showRaceOver(r){
-  vs=null;reset();hud();dRevealing=false;dMode="raceover";dCur=null;raceAcks.push(r.rid);
+  vs=null;reset();hud();dRevealing=false;dMode="raceover";dCur={rid:r.rid};raceAcks.push(r.rid);
   var mine=(r.ranking||[]).filter(function(x){return x.me;})[0]||{rank:3};
   var tiedTop=mine.rank===1&&(r.ranking||[]).filter(function(x){return x.rank===1;}).length>1;
   dOpen(mine.rank===1?(tiedTop?"Draw!":"You win!"):"3-player result");
@@ -2321,7 +2325,7 @@ function showRaceOver(r){
     var nm=document.createElement("span");nm.className="on";nm.textContent=x.me?"You":x.name;row.appendChild(nm);
     var sc=document.createElement("b");sc.textContent=String(x.score);row.appendChild(sc);if(x.me)row.style.fontWeight="800";b.appendChild(row);});
   if(mine.rank===1&&!tiedTop)SND.buy();else if(mine.rank>1)SND.die();
-  dBtn("Close","");
+  dBtn("Close","Rematch");
 }
 function startRace(r){
   raceStarted[r.rid]=1;
@@ -2397,8 +2401,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.96",verShown="";
+var GAME_VERSION="1.0.97",verShown="";
 var PATCH=[
+["1.0.97",["3-player race results now have a Rematch button: the same players are invited again (and the same AI bots refill their slots)","The common AI is now called Common AI Bot"]],
 ["1.0.96",["New Biomes tab on the leaderboard: pick a biome and see the top scores with no revives or with revives (with revives shows how many were used). Only runs from now on count"]],
 ["1.0.95",["Testing row in Settings now reads Testing (tap for free coins)"]],
 ["1.0.94",["Testing button now shows Added (your new coin total) and no longer fails when tapped quickly"]],

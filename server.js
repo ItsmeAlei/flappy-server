@@ -227,6 +227,11 @@ const races = {};
 const RACE_KEEP = 10 * 60 * 1000;
 function inRace(id) { return Object.keys(races).some((k) => { const r = races[k]; return (r.status === 'pending' || r.status === 'live') && r.ids.indexOf(id) > -1; }); }
 const BOT_PACE = 1.64, BOT_LEAD = 1.8;
+const BOT_DEFS = [{ name: 'Common AI Bot', skin: 'classic', mean: 8, sd: 4 }, { name: 'Rare AI', skin: 'panda', mean: 14, sd: 5 }];
+function makeBot(d) {
+  const g = (crypto.randomInt(1000) + crypto.randomInt(1000) + crypto.randomInt(1000)) / 1000 - 1.5;
+  return { name: d.name, skin: d.skin, final: Math.max(2, Math.round(d.mean + g * 2 * d.sd)) };
+}
 function botKeys(r) { return (r.bots || []).map((b, i) => 'bot:' + i); }
 function raceMembers(r) { return r.ids.concat(botKeys(r)); }
 function raceCount(r) { return r.ids.length + (r.bots || []).length; }
@@ -395,7 +400,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.96';
+const GAME_VERSION = '1.0.97';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1740,15 +1745,34 @@ const server = http.createServer((req, res) => {
       const r = races[String(b.rid || '')];
       if (!r || r.status !== 'pending' || r.host !== b.id) return send(res, 404, { error: 'gone' });
       r.bots = r.bots || [];
-      const defs = [{ name: 'AI Bot', skin: 'classic', mean: 8, sd: 4 }, { name: 'Rare AI', skin: 'panda', mean: 14, sd: 5 }];
-      while (raceCount(r) < 3) {
-        const d = defs[r.bots.length % defs.length];
-        const g = (crypto.randomInt(1000) + crypto.randomInt(1000) + crypto.randomInt(1000)) / 1000 - 1.5;
-        r.bots.push({ name: d.name, skin: d.skin, final: Math.max(2, Math.round(d.mean + g * 2 * d.sd)) });
-      }
+      while (raceCount(r) < 3) r.bots.push(makeBot(BOT_DEFS[r.bots.length % BOT_DEFS.length]));
       r.at = Date.now();
       raceMaybeStart(r);
       send(res, 200, { ok: true, status: r.status });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/race/rematch') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      const r = races[String(b.rid || '')];
+      if (!r || r.status !== 'done' || r.ids.indexOf(b.id) < 0) return send(res, 404, { error: 'gone' });
+      const ex = r.rematch && races[r.rematch];
+      if (ex) {
+        if (ex.status === 'pending' && ex.ids.indexOf(b.id) < 0 && raceCount(ex) < 3 && !inRace(b.id)) ex.ids.push(b.id);
+        if (ex.status === 'pending' && ex.ids.indexOf(b.id) > -1) { ex.acc[b.id] = true; ex.at = Date.now(); raceMaybeStart(ex); return send(res, 200, { ok: true, rid: ex.rid, joined: true }); }
+        return send(res, 409, { error: 'gone' });
+      }
+      const duelBusy = (id) => Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === id || duels[k].to === id));
+      if (duelBusy(b.id) || inRace(b.id)) return send(res, 409, { error: 'busy' });
+      const ids = [b.id];
+      r.ids.forEach((o) => { if (o !== b.id && isOnline(o) && !(lastSeen[o] && lastSeen[o].dnd) && !duelBusy(o) && !inRace(o)) ids.push(o); });
+      const bots = (r.bots || []).map((x) => makeBot(BOT_DEFS.find((d) => d.name === x.name) || BOT_DEFS[0]));
+      const rid = crypto.randomBytes(8).toString('hex');
+      const nr = { rid, host: b.id, ids, acc: { [b.id]: true }, bots, open: ids.length + bots.length < 3, status: 'pending', at: Date.now(), reports: {}, seen: {} };
+      races[rid] = nr; r.rematch = rid;
+      raceMaybeStart(nr);
+      send(res, 200, { ok: true, rid, status: nr.status });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/race/invite') {
