@@ -1320,7 +1320,7 @@ function mt5Sync(b) {
   mt5.positions = (Array.isArray(b.positions) ? b.positions : []).slice(0, 200).map((p) => ({
     id: String(p.ticket || ''), pair: mt5Pair(p.symbol), symbol: String(p.symbol || '').slice(0, 20), side: p.type === 'sell' ? 'sell' : 'buy',
     lots: n(p.volume), entry: n(p.open), stop: n(p.sl) || null, target: n(p.tp) || null, pnl: n(p.profit), opened: n(p.time) ? n(p.time) * 1000 : null }));
-  if (b.quotes && typeof b.quotes === 'object') Object.keys(b.quotes).slice(0, 60).forEach((s) => { const p = mt5Pair(s), q = b.quotes[s] || {}; if (p && n(q.bid) > 0 && n(q.ask) > 0) mt5.quotes[p] = { bp: n(q.bid), ap: n(q.ask), mid: (n(q.bid) + n(q.ask)) / 2, at: Date.now() }; });
+  if (b.quotes && typeof b.quotes === 'object') Object.keys(b.quotes).slice(0, 60).forEach((s) => { const p = mt5Pair(s), q = b.quotes[s] || {}; if (p && n(q.bid) > 0 && n(q.ask) > 0) mt5.quotes[p] = { bp: n(q.bid), ap: n(q.ask), mid: (n(q.bid) + n(q.ask)) / 2, closed: !!q.closed, at: Date.now() }; });
   // deals arrive newest first; sum every close of a position (partial closes) and keep the newest price as the exit
   const seen = {};
   (Array.isArray(b.deals) ? b.deals : []).slice(0, 500).forEach((d) => { const id = String(d.pos || ''); if (!id) return;
@@ -1340,7 +1340,7 @@ async function mt5Quote(pair) {
   if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
   mt5.want[pair] = Date.now();
   for (let i = 0; i < 40; i++) { const q = mt5.quotes[pair]; if (q && Date.now() - q.at < 6000) return q; await new Promise((ok) => setTimeout(ok, 250)); }
-  throw new TLError('no price for ' + pair + ' from MT5 (is it in your broker\'s symbol list?)');
+  throw new TLError('MT5 sent no price for ' + pair + '. ' + ((mt5.ver || 1) < 3 ? 'Update the Aleiapps EA (Menu > MT5 > How to connect: download it again, replace the old file, compile, and put it back on the chart), then try again.' : 'Check that ' + pair + ' is in Market Watch in MT5 (right-click > Show All), then try again.'));
 }
 async function mt5QuoteToUsd(pair, px) {
   const q = pair.slice(3); if (q === 'USD') return 1;
@@ -1480,7 +1480,7 @@ async function brokerApi(req, res, p, sub) {
           const usd = await B.quoteToUsd(pair, px), riskUsd = acct * rp, lots = Math.floor(riskUsd / (sp * pp * LOT * usd) * 100) / 100;
           if (lots < 0.01) return send(res, 400, { error: 'That stop is too wide for this risk: even 0.01 lots risks more than ' + (rp * 100) + '%.' });
           const stop = Number((px - sgn * sp * pp).toFixed(dec)), target = Number((px + sgn * tp * pp).toFixed(dec));
-          return send(res, 200, { pair, dir, entry: px, stop, target, lots, risk: Math.round(sp * pp * lots * LOT * usd * 100) / 100, stopPips: sp, targetPips: tp });
+          return send(res, 200, { closed: !!q.closed, pair, dir, entry: px, stop, target, lots, risk: Math.round(sp * pp * lots * LOT * usd * 100) / 100, stopPips: sp, targetPips: tp });
         }
         const posId = String(b.positionId || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 30);
         if (!posId) return send(res, 400, { error: 'bad position' });

@@ -14,7 +14,7 @@
 //| site after you tap Confirm there.                                 |
 //+------------------------------------------------------------------+
 #property copyright "Aleiapps LLC"
-#property version   "2.00"
+#property version   "3.00"
 
 #include <Trade\Trade.mqh>
 
@@ -93,7 +93,7 @@ void AddResult(string json)
 //+------------------------------------------------------------------+
 string BuildBody()
   {
-   string b = "{\"v\":1,\"ver\":2,\"account\":{";
+   string b = "{\"v\":1,\"ver\":3,\"account\":{";
    b += "\"login\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\"";
    b += ",\"server\":\"" + Esc(AccountInfoString(ACCOUNT_SERVER)) + "\"";
    b += ",\"company\":\"" + Esc(AccountInfoString(ACCOUNT_COMPANY)) + "\"";
@@ -165,11 +165,20 @@ string BuildBody()
       string sym = FindSymbol(g_want[i]);
       if(sym == "") continue;
       double bid = SymbolInfoDouble(sym, SYMBOL_BID), ask = SymbolInfoDouble(sym, SYMBOL_ASK);
-      if(bid <= 0 || ask <= 0) continue;
+      if(bid <= 0 || ask <= 0)
+        {
+         // no live tick (weekend, or symbol just added): fall back to the last candle close
+         double c = iClose(sym, PERIOD_M1, 0);
+         if(c <= 0) c = iClose(sym, PERIOD_D1, 0);
+         if(c <= 0) continue;
+         bid = c; ask = c;
+        }
+      // market closed when the last tick is more than 10 minutes older than the server's clock
+      bool closed = (TimeTradeServer() - (datetime)SymbolInfoInteger(sym, SYMBOL_TIME)) > 600;
       int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
       if(!first) b += ",";
       first = false;
-      b += "\"" + g_want[i] + "\":{\"bid\":" + Num(bid, dg) + ",\"ask\":" + Num(ask, dg) + "}";
+      b += "\"" + g_want[i] + "\":{\"bid\":" + Num(bid, dg) + ",\"ask\":" + Num(ask, dg) + ",\"closed\":" + (closed ? "true" : "false") + "}";
      }
    b += "}";
 
