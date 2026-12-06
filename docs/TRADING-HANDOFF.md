@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.20 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.21 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.21**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.22**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -55,6 +55,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - 1.0.18: AI trading advisor. Menu > "AI trading advisor" opens `#adv` (separate from people chat; Tips hidden while open). Signed-in only (server returns 401 otherwise). Page sends `advContext()` (firm rules, 1% rule, sim data only up to the replay candle, or live market/journal/news); server `advisorApi` in server.js adds date/name/journal stats and streams NDJSON from Claude Sonnet 5.5 (`claude-sonnet-5-5`, raw https, no deps). Env: ANTHROPIC_API_KEY, ADVISOR_USER_DAILY (30), ADVISOR_GLOBAL_DAILY (300), ADVISOR_MAX_TOKENS (1200), set on the droplet with `sudo bash setup-advisor.sh` (writes root-only /etc/flappy/advisor.env; `remove` turns it off). Usage counts live in trades.json (`advisor`); only counts are logged. Test: steps-advisor.js (mock streams a fake reply).
   - 1.0.19: advisor opens from a floating `#advBtn` "AI advisor" (right side, above Tips; draggable, `adv-pos-v1`), no longer in Menu. Tips and advisor share `fabDragOn(b,key)` and `fabDodgeOn(b,avoid)` in js/05; the advisor dodges Tips too.
   - 1.0.20: Next trade of the week always goes to the best-ranked pair/contract across the whole market. If nothing fits 1% it still moves there (`towPickAt` returns `over`) and says why no trade opened; when the current pair is still the best, the message says so.
+  - 1.0.21: Menu > Prop firm strategies (`openStrat`, js/25, reuses `#towPop`). Honest warning first (about 53% wins, no proven edge), account numbers from `curRules()`, then a futures set (Lucid: micros, trailing lock, flat by 4:45 PM ET, 8:30/2 PM ET news) or a forex set (The5ers/ACG: floating losses count, currency stacking, news rule, 5 PM NY rollover). NOTE: js/24 closes the page's main closure, so new feature files go BEFORE it in order.txt.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
