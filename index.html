@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.116, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.117, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -380,7 +380,7 @@ function save(){try{localStorage.setItem("flappy-v1",JSON.stringify(S));}catch(e
 var BIOMES=[
  {id:"meadow",name:"Meadow",cost:0,sky:["#6dc7f0","#b8e6f8"],skyN:["#101c33","#2d4a74"],ground:"#ded28f",top:"#73c740",tuft:"#54a02e",pipe:"#5cbd40",pipeE:"#2b6b21",hill:["#a5dc90","#82c872"],hillN:["#1c3a4a","#16303c"],cloud:["#ffffff","#c3d8ec"]},
  {id:"desert",name:"Desert",cost:150,sky:["#f4b866","#fbe3b0"],skyN:["#1a1030","#523060"],ground:"#e6c27a",top:"#d9a85a",tuft:"#c48f3f",pipe:"#c9a272",pipeE:"#8b6a3c",hill:["#ebb870","#dfa55c"],hillN:["#3a2540","#2d1d34"],cloud:["#fff7e6","#ecd2a6"],sun:"#fff0a8"},
- {id:"snow",name:"Snow",cost:300,sky:["#a9c9e8","#e8f2fb"],skyN:["#0c1626","#2a3d5c"],ground:"#f4f8fc",top:"#ffffff",tuft:"#cfe0ef",pipe:"#8fd0e8",pipeE:"#3d7fa3",hill:["#dbe8f4","#c4d8ea"],hillN:["#2b3d5a","#22324c"],cloud:["#ffffff","#d0dcea"]},
+ {id:"snow",name:"Snow",cost:300,snowfall:true,sky:["#a9c9e8","#e8f2fb"],skyN:["#0c1626","#2a3d5c"],ground:"#f4f8fc",top:"#ffffff",tuft:"#cfe0ef",pipe:"#8fd0e8",pipeE:"#3d7fa3",hill:["#dbe8f4","#c4d8ea"],hillN:["#2b3d5a","#22324c"],cloud:["#ffffff","#d0dcea"]},
  {id:"lava",name:"Lava",cost:500,sky:["#3a1214","#b3441f"],skyN:["#1a0708","#5a1d12"],ground:"#3b2b2b",top:"#ff6a2a",tuft:"#c4421a",pipe:"#5a4a52",pipeE:"#241a1e",hill:["#52272a","#3e1c1e"],hillN:["#2a1010","#200b0b"],cloud:["#7a6a72","#4a3e44"]},
  {id:"jungle",name:"Jungle",cost:800,rain:true,sky:["#5f8f7a","#a9c9b6"],skyN:["#07140f","#1d3a30"],ground:"#5b4630",top:"#2f8f3c",tuft:"#1f6b2b",pipe:"#2f6b3a",pipeE:"#143a1f",hill:["#4f8a5c","#3d7449"],hillN:["#0f2a1e","#0b2017"],cloud:["#9fb0a8","#7d8f87"]},
  {id:"nuclear",name:"Nuclear",cost:1300,sky:["#46561a","#c9e24c"],skyN:["#0b1304","#27390d"],ground:"#3a3f2a",top:"#9bff2e",tuft:"#62b81a",pipe:"#8c9c3c",pipeE:"#2f3a12",hill:["#6f8a2e","#566e22"],hillN:["#1a2608","#121c06"],cloud:["#bccb72","#8da24a"],sun:"#e8ff7a"}
@@ -592,6 +592,16 @@ function drawRain(){
   for(var i=0;i<rain.length;i++){var d=rain[i];x.moveTo(d.x,d.y);x.lineTo(d.x-d.l*0.18,d.y+d.l);}
   x.stroke();
 }
+var flakes=[];
+for(var fi2=0;fi2<110;fi2++){var fz=Math.random();flakes.push({x:Math.random()*(W+40),y:Math.random()*GY,z:fz,r:1+fz*2.3,v:28+fz*52,ph:Math.random()*6.28,sw:6+Math.random()*14});}
+function moveSnow(dt){
+  for(var i=0;i<flakes.length;i++){var f=flakes[i];f.y+=f.v*dt;f.x-=(14+f.z*18)*dt;f.ph+=dt*(1+f.z);if(f.y>GY+4){f.y=-6;f.x=Math.random()*(W+40);}if(f.x<-8)f.x+=W+30;}
+}
+function drawSnow(){
+  x.save();x.fillStyle=dark?"#e6eefa":"#ffffff";
+  for(var i=0;i<flakes.length;i++){var f=flakes[i];x.globalAlpha=(dark?0.55:0.6)+f.z*0.35;x.beginPath();x.arc(f.x+Math.sin(f.ph)*f.sw*0.5,f.y,f.r,0,6.2832);x.fill();}
+  x.restore();
+}
 function moveClouds(dt){
   for(var i=0;i<clouds.length;i++){
     var c=clouds[i];c.x-=c.v*dt;
@@ -621,7 +631,7 @@ function aiFinish(won){
   vs.finished=true;phase="over";overT=0;overReady=false;hud();setTimeout(function(){aiVsEnd(won);},900);
 }
 function update(dt){
-  t+=dt;moveClouds(dt);moveRain(dt);
+  t+=dt;moveClouds(dt);moveRain(dt);moveSnow(dt);
   for(var pi=pops.length-1;pi>=0;pi--){pops[pi].life-=dt;pops[pi].y-=30*dt;if(pops[pi].life<=0)pops.splice(pi,1);}
   if(phase==="ready"){by=GY*0.45+Math.sin(t*5)*6;off=(off+SPD*dt)%24;if(vs&&!vs.finished&&Date.now()>=vs.startLocal){phase="play";vy=-FLAP;SND.flap();hud();}return;}
   if(phase==="over"){
@@ -1291,6 +1301,7 @@ function draw(){
   drawNuclearBg(B);
   clouds.forEach(drawCloud);
   if(B.rain)drawRain();
+  if(B.snowfall)drawSnow();
   pipes.forEach(pipe);
   drawFCoins();
   x.fillStyle=B.ground;x.fillRect(0,GY,W,GH);
@@ -2455,8 +2466,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.116",verShown="";
+var GAME_VERSION="1.0.117",verShown="";
 var PATCH=[
+["1.0.117",["The Snow biome now has snow falling softly in the background, like the rain in the Jungle"]],
 ["1.0.116",["Desert mummies are now randomized: different sizes, poses (arms out, raised, hanging or both sides), facing and tilt, plus trailing bandages","New random sarcophagi in the Desert: standing, lying down, or open with glowing eyes inside"]],
 ["1.0.115",["Leaderboards now also show which biome each score was set in (only for runs from now on)"]],
 ["1.0.114",["Cancelling a friend request now updates every friend button everywhere (Match History, online list, Friends window), and Requested can be tapped to cancel in the online list too","If someone cancels a request they sent you, the friend request notification disappears from your bell"]],
