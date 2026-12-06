@@ -227,7 +227,7 @@ const races = {};
 const RACE_KEEP = 10 * 60 * 1000;
 function inRace(id) { return Object.keys(races).some((k) => { const r = races[k]; return (r.status === 'pending' || r.status === 'live') && r.ids.indexOf(id) > -1; }); }
 const BOT_PACE = 1.64, BOT_LEAD = 1.8;
-const BOT_DEFS = [{ name: 'Common AI Bot', skin: 'classic', mean: 8, sd: 4 }, { name: 'Rare AI', skin: 'panda', mean: 14, sd: 5 }];
+const BOT_DEFS = [{ id: 'common', name: 'Common AI Bot', skin: 'classic', mean: 8, sd: 4 }, { id: 'rare', name: 'Rare AI', skin: 'panda', mean: 14, sd: 5 }, { id: 'legendary', name: 'Legendary AI', skin: 'f22', mean: 22, sd: 6 }, { id: 'godlike', name: 'Godlike AI', skin: 'godcat', mean: 34, sd: 7 }];
 function makeBot(d) {
   const g = (crypto.randomInt(1000) + crypto.randomInt(1000) + crypto.randomInt(1000)) / 1000 - 1.5;
   return { name: d.name, skin: d.skin, final: Math.max(2, Math.round(d.mean + g * 2 * d.sd)) };
@@ -400,7 +400,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.100';
+const GAME_VERSION = '1.0.101';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1749,7 +1749,8 @@ const server = http.createServer((req, res) => {
       const r = races[String(b.rid || '')];
       if (!r || r.status !== 'pending' || r.host !== b.id) return send(res, 404, { error: 'gone' });
       r.bots = r.bots || [];
-      while (raceCount(r) < 3) r.bots.push(makeBot(BOT_DEFS[r.bots.length % BOT_DEFS.length]));
+      const def = BOT_DEFS.find((d) => d.id === String(b.tier || 'common')) || BOT_DEFS[0];
+      while (raceCount(r) < 3) r.bots.push(makeBot(def));
       r.at = Date.now();
       raceMaybeStart(r);
       send(res, 200, { ok: true, status: r.status });
