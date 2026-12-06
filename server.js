@@ -253,7 +253,7 @@ function raceExpire() {
   const now = Date.now();
   Object.keys(races).forEach((k) => {
     const r = races[k];
-    if (r.status === 'pending' && now - r.at > DUEL_TTL) { r.status = 'expired'; r.doneAt = now; }
+    if (r.status === 'pending' && now - r.at > (r.open ? 120000 : DUEL_TTL)) { r.status = 'expired'; r.doneAt = now; }
     if (r.status === 'live') raceResolve(r);
     if (now - (r.doneAt || r.at) > RACE_KEEP) delete races[k];
   });
@@ -264,7 +264,7 @@ function raceView(id) {
   if (!ks.length) return null;
   const r = races[ks[0]];
   return { rid: r.rid, status: r.status, isHost: r.host === id, hostName: (players[r.host] && players[r.host].name) || 'A player', by: r.by || '',
-    players: r.ids.map((p) => Object.assign(publicPlayer(p), { accepted: !!r.acc[p], me: p === id })),
+    open: !!r.open, players: r.ids.map((p) => Object.assign(publicPlayer(p), { accepted: !!r.acc[p], me: p === id })),
     seed: r.seed || 0, startIn: r.startAt ? r.startAt - Date.now() : 0,
     ranking: r.ranking ? r.ranking.map((x) => ({ pub: pubOf(x.id), name: (players[x.id] && players[x.id].name) || 'Player', rank: x.rank, score: x.score, me: x.id === id })) : null };
 }
@@ -359,7 +359,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.86';
+const GAME_VERSION = '1.0.87';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1661,20 +1661,57 @@ const server = http.createServer((req, res) => {
       send(res, 200, { ok: true, won, wager, coins: pl.coins });
     });
   }
+  if (req.method === 'POST' && url.pathname === '/api/race/open') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
+      const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === b.id || duels[k].to === b.id));
+      if (duelBusy || inRace(b.id)) return send(res, 409, { error: 'busy' });
+      const rid = crypto.randomBytes(8).toString('hex');
+      races[rid] = { rid, host: b.id, ids: [b.id], acc: { [b.id]: true }, open: true, status: 'pending', at: Date.now(), reports: {}, seen: {} };
+      send(res, 200, { ok: true, rid });
+    });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/race/lobbies') {
+    raceExpire();
+    const id = String(url.searchParams.get('id') || '');
+    const out = Object.keys(races).map((k) => races[k]).filter((r) => r.status === 'pending' && r.open && r.ids.length < 3 && r.ids.indexOf(id) < 0 && isOnline(r.host))
+      .map((r) => ({ rid: r.rid, host: publicPlayer(r.host), count: r.ids.length }));
+    return send(res, 200, { lobbies: out });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/race/join') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      const r = races[String(b.rid || '')];
+      if (!r || r.status !== 'pending' || !r.open) return send(res, 404, { error: 'gone' });
+      if (r.ids.indexOf(b.id) > -1) return send(res, 200, { ok: true, status: r.status });
+      if (r.ids.length >= 3) return send(res, 409, { error: 'full' });
+      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
+      const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === b.id || duels[k].to === b.id));
+      if (duelBusy || inRace(b.id)) return send(res, 409, { error: 'busy' });
+      r.ids.push(b.id); r.acc[b.id] = true; r.at = Date.now();
+      if (r.ids.length === 3 && r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+      send(res, 200, { ok: true, status: r.status });
+    });
+  }
   if (req.method === 'POST' && url.pathname === '/api/race/invite') {
     return readBody(req, (b) => {
       if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
       raceExpire();
+      const r = races[String(b.rid || '')];
+      if (!r || r.status !== 'pending' || r.host !== b.id) return send(res, 404, { error: 'gone' });
       const tos = Array.isArray(b.to) ? b.to.slice(0, 2).map((p) => pubToId[String(p || '')]) : [];
-      if (tos.length !== 2 || !tos[0] || !tos[1] || tos[0] === tos[1] || tos.indexOf(b.id) > -1) return send(res, 400, { error: 'bad target' });
-      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
-      for (const t of tos) { if (!isOnline(t)) return send(res, 409, { error: 'target offline' }); if (lastSeen[t] && lastSeen[t].dnd) return send(res, 409, { error: 'dnd' }); }
-      const ids = [b.id, tos[0], tos[1]];
-      const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && ids.some((i) => duels[k].from === i || duels[k].to === i));
-      if (duelBusy || ids.some(inRace)) return send(res, 409, { error: 'busy' });
-      const rid = crypto.randomBytes(8).toString('hex');
-      races[rid] = { rid, host: b.id, ids, acc: { [b.id]: true }, status: 'pending', at: Date.now(), reports: {}, seen: {} };
-      send(res, 200, { ok: true, rid });
+      if (!tos.length || tos.some((t) => !t || t === b.id)) return send(res, 400, { error: 'bad target' });
+      const fresh = tos.filter((t, i) => tos.indexOf(t) === i && r.ids.indexOf(t) < 0);
+      if (r.ids.length + fresh.length > 3) return send(res, 409, { error: 'full' });
+      for (const t of fresh) { if (!isOnline(t)) return send(res, 409, { error: 'target offline' }); if (lastSeen[t] && lastSeen[t].dnd) return send(res, 409, { error: 'dnd' }); }
+      const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && fresh.some((i) => duels[k].from === i || duels[k].to === i));
+      if (duelBusy || fresh.some(inRace)) return send(res, 409, { error: 'busy' });
+      fresh.forEach((t) => { r.ids.push(t); delete r.seen[t]; });
+      r.at = Date.now();
+      send(res, 200, { ok: true, rid: r.rid });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/race/respond') {
@@ -1683,9 +1720,12 @@ const server = http.createServer((req, res) => {
       raceExpire();
       const r = races[String(b.rid || '')];
       if (!r || r.status !== 'pending' || r.ids.indexOf(b.id) < 0) return send(res, 404, { error: 'gone' });
-      if (!b.accept) { r.status = 'declined'; r.by = (players[b.id] && players[b.id].name) || 'A player'; r.doneAt = Date.now(); if (r.host === b.id) r.by = ''; r.seen[b.id] = true; return send(res, 200, { ok: true }); }
-      r.acc[b.id] = true;
-      if (r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+      if (!b.accept) {
+        if (r.host !== b.id) { r.ids = r.ids.filter((i) => i !== b.id); delete r.acc[b.id]; r.at = Date.now(); return send(res, 200, { ok: true }); }
+        r.status = 'declined'; r.by = ''; r.doneAt = Date.now(); r.seen[b.id] = true; return send(res, 200, { ok: true });
+      }
+      r.acc[b.id] = true; r.at = Date.now();
+      if (r.ids.length === 3 && r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
       send(res, 200, { ok: true, status: r.status });
     });
   }

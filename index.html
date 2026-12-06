@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.86, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.87, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1331,7 +1331,7 @@ $("thLight").addEventListener("click",function(){S.theme="light";save();applyThe
 $("thDark").addEventListener("click",function(){S.theme="dark";save();applyTheme();syncSettings();SND.dark();});
 var lbDb=null,lbUser=null,myId=null,lbData={day:[],week:[],month:[],all:[],coins:[]},lbTab="day",lbAt=0,lbNext=0,lbErr="",FIVE=300000;
 var PERIODS=["day","week","month","all","coins"],PLABEL={day:"Daily",week:"Weekly",month:"Monthly",all:"All time",coins:"Coins"};
-var PRESET={hist:"Your recent versus matches and coin flips",day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
+var PRESET={hist:"Your recent challenges, coinflips and 3-player races",day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
 function nextTick(){return (Math.floor(Date.now()/FIVE)+1)*FIVE;}
 function pad2(n){return ("0"+n).slice(-2);}
 function keysFor(d){
@@ -1481,7 +1481,7 @@ function renderHist(){
     var av=document.createElement("canvas");av.width=60;av.height=60;drawBird(av.getContext("2d"),30,36,16,0,skin(h.opp.skin),{});
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=h.opp.name||"Player";
     if(h.opp.country){nm.insertBefore(flagEl(h.opp.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
-    var dt=document.createElement("small");dt.textContent=(h.mode==="versus"?"Versus":"Coin flip")+(h.wager>0?" \u00B7 "+h.wager+" coins":"")+" \u00B7 "+fmtDate(h.t);nm.appendChild(dt);
+    var dt=document.createElement("small");dt.textContent=(h.mode==="versus"?"Challenge":"Coinflip")+(h.wager>0?" \u00B7 "+h.wager+" coins":"")+" \u00B7 "+fmtDate(h.t);nm.appendChild(dt);
     sc.textContent=h.me!=null?h.me+" - "+h.them:(h.res==="win"?"+":h.res==="loss"?"-":"")+(h.wager||"");
     row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);row.appendChild(frBtn(h.opp));box.appendChild(row);
   });
@@ -1749,8 +1749,8 @@ function aiRow(box){
   AIT.forEach(function(T,i){
     var row=document.createElement("div");row.className="orow";row.appendChild(aiAvatar(i?T.c:null));
     var nm=document.createElement("span");nm.className="on";nm.textContent=T.n;if(i)nm.style.color=T.c;row.appendChild(nm);
-    var b=document.createElement("button");b.textContent="Duel AI";b.disabled=S.coins<1;b.addEventListener("click",function(){aiTier=i;aiOpen();});
-    var vb=document.createElement("button");vb.textContent="Versus";vb.addEventListener("click",function(){aiTier=i;aiVsOpen(0);});
+    var b=document.createElement("button");b.textContent="Coinflip AI";b.disabled=S.coins<1;b.addEventListener("click",function(){aiTier=i;aiOpen();});
+    var vb=document.createElement("button");vb.textContent="Challenge";vb.addEventListener("click",function(){aiTier=i;aiVsOpen(0);});
     row.appendChild(vb);row.appendChild(b);box.appendChild(row);
   });
 }
@@ -1761,7 +1761,7 @@ function aiRender(w){
   AIT.forEach(function(q,i){var c=document.createElement("button");c.textContent=q.n.replace(" AI","").replace("Bot","Common");c.style.cssText="border:2px solid "+(i===aiTier?q.c:"transparent")+";color:"+q.c;c.addEventListener("click",function(){aiTier=i;aiRender(Math.min(w||10,AIT[i].max));});tr.appendChild(c);});
   b.appendChild(tr);
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
-  t.textContent="Coin flip against the "+T.n+". Bet 1 to "+T.max+" coins. You only win "+T.win+"% of the time. Win and you take the bet, lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
+  t.textContent="Coinflip against the "+T.n+". Bet 1 to "+T.max+" coins. You only win "+T.win+"% of the time. Win and you take the bet, lose and you pay it. You have "+S.coins+" coins.";b.appendChild(t);
   var inp=document.createElement("input");inp.id="wagerIn";inp.type="number";inp.min="1";inp.max=String(T.max);inp.step="1";inp.value=String(Math.max(1,Math.min(w||10,S.coins,T.max)));b.appendChild(inp);
   var ch=document.createElement("div");ch.className="chips";
   [Math.round(T.max/4),Math.round(T.max/2),T.max].forEach(function(v){var c=document.createElement("button");c.textContent=String(v);c.addEventListener("click",function(){inp.value=String(Math.max(1,Math.min(v,S.coins)));});ch.appendChild(c);});
@@ -1770,7 +1770,7 @@ function aiRender(w){
 function aiOpen(){closeOnline();dCur={ai:true};dMode="aiwager";dOpen("Duel the AI");aiRender(10);}
 function aiVsOpen(w){
   var TM=AIT[aiTier].max,T=AIT[aiTier];
-  closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Versus the "+T.n);
+  closeOnline();dCur={ai:true};dMode="aivswager";dOpen("Challenge the "+T.n);
   var b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
   t.textContent="Race the "+T.n+" on the same course. If you crash first you lose; if you outlast it you win. "+T.pw+" Bet 0 to "+TM+" coins (0 = just for fun). You have "+S.coins+" coins.";b.appendChild(t);
@@ -1844,7 +1844,7 @@ function aiVsEnd(won){
   if(!vs||!vs.ai)return;var w=vs.wager,my=score,bot=vs.botFinal||0;
   var bot2=vs.bot.score;vs=null;reset();hud();
   if(w>0){duelPost("/api/duel/aivs",{wager:w,won:!!won,tier:AIT[aiTier].id}).then(function(x){if(x.s===200){coinAdopt(x.j.coins);save();hud();}});}
-  dRevealing=false;dMode="aivsover";dCur={ai:true,wager:w,vsmode:true};dOpen("Versus result");
+  dRevealing=false;dMode="aivsover";dCur={ai:true,wager:w,vsmode:true};dOpen("Challenge result");
   var b=$("dBody");b.textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.cssText="margin:6px 0;text-align:center;font-size:18px";t.textContent=won?"The AI crashed at "+bot+". You: "+my:"You crashed at "+my+". The AI had "+bot2+".";b.appendChild(t);
   var res=document.createElement("div");res.className="dres "+(won?"dwin":"dlose");
@@ -1878,16 +1878,19 @@ function renderOnline(list,total){
   var box=$("oList");box.textContent="";
   $("oSub").textContent=(total||0)+" online now.";
   aiRow(box);
-  var pr=document.createElement("div");pr.className="orow";var pn=document.createElement("span");pn.className="on";pn.textContent="3-player race";var ps=document.createElement("small");ps.textContent=pick3?"Pick 2 players below":"Race two players at once";pn.appendChild(ps);pr.appendChild(pn);
-  var pb=document.createElement("button");pb.textContent=pick3?"Cancel":"Start";pb.addEventListener("click",function(){pick3=!pick3;pick3Set={};pick3Info={};renderOnline(list,total);});pr.appendChild(pb);
-  if(pick3){var ib=document.createElement("button");var cnt=Object.keys(pick3Set).length;ib.textContent="Invite "+cnt+"/2";ib.disabled=cnt!==2;ib.style.marginLeft="6px";
-    ib.addEventListener("click",function(){ib.disabled=true;var pubs=Object.keys(pick3Set);
-      duelPost("/api/race/invite",{to:pubs}).then(function(x){
-        if(x.s===200){var pls=[{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}].concat(pubs.map(function(k){return {name:pick3Info[k].name,skin:pick3Info[k].skin,acc:pick3Info[k].acc,country:pick3Info[k].country,accepted:false};}));
-          pick3=false;pick3Set={};pick3Info={};closeOnline();dSeen[x.j.rid+"pending"]=1;showRaceWait({rid:x.j.rid,players:pls});}
-        else{$("oSub").textContent=DERR[x.j.error]||"Could not send the invites.";ib.disabled=false;}
-      }).catch(function(){$("oSub").textContent="Can\u2019t reach the server.";ib.disabled=false;});});pr.appendChild(ib);}
+  var pr=document.createElement("div");pr.className="orow";var pn=document.createElement("span");pn.className="on";pn.textContent="3-player race";var ps=document.createElement("small");ps.textContent="Open a lobby. Others can join or you can invite";pn.appendChild(ps);pr.appendChild(pn);
+  var pb=document.createElement("button");pb.textContent="Create lobby";
+  pb.addEventListener("click",function(){pb.disabled=true;duelPost("/api/race/open",{}).then(function(x){
+    if(x.s===200){closeOnline();dSeen[x.j.rid+"pending"]=1;lobbyOnline=list.filter(function(p){return true;});lobbyOnT=0;showRaceWait({rid:x.j.rid,players:[{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}]});doSync();}
+    else{$("oSub").textContent=DERR[x.j.error]||"Could not open a lobby.";pb.disabled=false;}
+  }).catch(function(){$("oSub").textContent="Can\u2019t reach the server.";pb.disabled=false;});});pr.appendChild(pb);
   box.appendChild(pr);
+  (raceLobbies||[]).forEach(function(l){var lr=document.createElement("div");lr.className="orow";lr.appendChild(avatarEl(l.host.skin,l.host.acc));
+    var ln=document.createElement("span");ln.className="on";ln.textContent=l.host.name+"\u2019s lobby";var lsm=document.createElement("small");lsm.textContent="3-player race \u00B7 "+l.count+"/3 players";ln.appendChild(lsm);lr.appendChild(ln);
+    var jb=document.createElement("button");jb.textContent="Join";jb.addEventListener("click",function(){jb.disabled=true;duelPost("/api/race/join",{rid:l.rid}).then(function(x){
+      if(x.s===200){closeOnline();dSeen[l.rid+"pending"]=1;showRaceJoined({rid:l.rid,players:[{name:l.host.name,skin:l.host.skin,acc:l.host.acc,accepted:true},{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}]});doSync();}
+      else{$("oSub").textContent=x.j.error==="full"?"That lobby is full.":x.j.error==="gone"?"That lobby closed.":DERR[x.j.error]||"Could not join.";jb.disabled=false;}
+    });});lr.appendChild(jb);box.appendChild(lr);});
   if(!list.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No other players online right now. Share the link and challenge a friend.";box.appendChild(e);return;}
   list.forEach(function(p){
     var row=document.createElement("div");row.className="orow";
@@ -1900,23 +1903,21 @@ function renderOnline(list,total){
       if(rel==="incoming")duelPost("/api/friend/respond",{pub:p.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
       else duelPost("/api/friend/request",{pub:p.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});
     });row.appendChild(fb);
-    if(pick3){var sb=document.createElement("button");var on=!!pick3Set[p.pub];sb.textContent=p.dnd?"DND":p.busy?"Busy":on?"Selected \u2713":"Select";sb.disabled=p.busy||p.dnd||(!on&&Object.keys(pick3Set).length>=2);
-      sb.addEventListener("click",function(){if(pick3Set[p.pub]){delete pick3Set[p.pub];delete pick3Info[p.pub];}else{pick3Set[p.pub]=1;pick3Info[p.pub]=p;}renderOnline(list,total);});row.appendChild(sb);box.appendChild(row);return;}
-    var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Flip";b.disabled=p.busy||p.dnd||S.coins<1;
+    var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Coinflip";b.disabled=p.busy||p.dnd||S.coins<1;
     b.addEventListener("click",function(){openWager(p,"coinflip");});row.appendChild(b);
-    var v=document.createElement("button");v.textContent="Versus";v.disabled=p.busy||p.dnd;v.style.marginLeft="6px";
+    var v=document.createElement("button");v.textContent="Challenge";v.disabled=p.busy||p.dnd;v.style.marginLeft="6px";
     v.addEventListener("click",function(){openWager(p,"versus");});row.appendChild(v);box.appendChild(row);
   });
 }
 function renderLive(ms){
   var box=$("oList");if(!ms||!ms.length)return;
-  var hd=document.createElement("div");hd.className="rhead";hd.style.margin="10px 0 6px";hd.textContent="Live versus matches";box.appendChild(hd);
+  var hd=document.createElement("div");hd.className="rhead";hd.style.margin="10px 0 6px";hd.textContent="Live challenges";box.appendChild(hd);
   ms.forEach(function(m){var row=document.createElement("div");row.className="orow";row.appendChild(avatarEl(m.a.skin,m.a.acc));row.appendChild(avatarEl(m.b.skin,m.b.acc));
     var nm=document.createElement("span");nm.className="on";nm.textContent=m.a.name+" vs "+m.b.name;var sm=document.createElement("small");sm.textContent=m.a.score+" - "+m.b.score+(m.wager?" \u00b7 bet "+m.wager:"");nm.appendChild(sm);row.appendChild(nm);
     var w=document.createElement("button");w.textContent="Watch";w.addEventListener("click",function(){openSpectate(m);});row.appendChild(w);box.appendChild(row);});
 }
 function loadOnline(){
-  Promise.all([api("/api/online?id="+encodeURIComponent(myId)),api("/api/spectate/list").catch(function(){return {matches:[]};})]).then(function(rs){var d=rs[0];if(!oModal.hidden){renderOnline(d.players||[],d.total);renderLive(rs[1].matches);}}).catch(function(){if(!oModal.hidden){$("oList").textContent="Can’t reach the server.";}});
+  Promise.all([api("/api/online?id="+encodeURIComponent(myId)),api("/api/spectate/list").catch(function(){return {matches:[]};}),api("/api/race/lobbies?id="+encodeURIComponent(myId)).catch(function(){return {lobbies:[]};})]).then(function(rs){var d=rs[0];raceLobbies=rs[2].lobbies||[];if(!oModal.hidden){renderOnline(d.players||[],d.total);renderLive(rs[1].matches);}}).catch(function(){if(!oModal.hidden){$("oList").textContent="Can’t reach the server.";}});
 }
 function openOnline(){if(phase==="play")return;oModal.hidden=false;$("oList").textContent="Loading...";loadOnline();clearInterval(oTimer);oTimer=setInterval(function(){if(oModal.hidden){clearInterval(oTimer);return;}loadOnline();},4000);}
 function closeOnline(){oModal.hidden=true;clearInterval(oTimer);}
@@ -1993,8 +1994,8 @@ function renderFriends(list,reqs){
     var sm=document.createElement("small");var d=document.createElement("span");d.className="dot"+(f.online?" on":"");sm.appendChild(d);
     sm.appendChild(document.createTextNode(f.online?(f.busy?"Online \u00b7 in a match":"Online"):agoTxt(f.ago)));nm.appendChild(sm);row.appendChild(nm);
     if(f.online&&!f.busy){
-      var b1=document.createElement("button");b1.textContent="Flip";b1.disabled=S.coins<1;b1.addEventListener("click",function(){closeFriends();openWager(f,"coinflip");});row.appendChild(b1);
-      var b2=document.createElement("button");b2.textContent="Versus";b2.addEventListener("click",function(){closeFriends();openWager(f,"versus");});row.appendChild(b2);
+      var b1=document.createElement("button");b1.textContent="Coinflip";b1.disabled=S.coins<1;b1.addEventListener("click",function(){closeFriends();openWager(f,"coinflip");});row.appendChild(b1);
+      var b2=document.createElement("button");b2.textContent="Challenge";b2.addEventListener("click",function(){closeFriends();openWager(f,"versus");});row.appendChild(b2);
     }
     var rb=document.createElement("button");rb.className="ghostb";rb.textContent="\u2715";rb.setAttribute("aria-label","Remove friend");rb.addEventListener("click",function(){duelPost("/api/friend/remove",{pub:f.pub}).then(function(){loadFriends();});});row.appendChild(rb);
     box.appendChild(row);
@@ -2019,7 +2020,7 @@ function duelPost(path,body){body.id=myId;return fetch(path,{method:"POST",heade
 var DERR={"not enough coins":"Not enough coins.","target short":"They don\u2019t have enough coins for that bet. Try a smaller amount.","target offline":"That player just went offline.","already challenging":"You already have a challenge waiting.","busy":"That player is busy right now.","bad wager":"Enter a valid amount.","offline":"You look offline. Try again.","dnd":"That player has Do Not Disturb on."};
 function openWager(p,mode){
   mode=mode||"coinflip";var vsm=mode==="versus";
-  dCur={other:p,mode:mode};dMode="wager";dOpen((vsm?"Versus ":"Coin flip ")+p.name);
+  dCur={other:p,mode:mode};dMode="wager";dOpen((vsm?"Challenge ":"Coinflip ")+p.name);
   var b=$("dBody");b.textContent="";
   var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0 10px";
   t.textContent=vsm?"Both of you fly the same course at the same time. Whoever scores higher wins. Bet coins if you like (0 = just for fun). The winner takes the bet. You have "+S.coins+" coins.":"A 50/50 coin flip. Pick how many coins to bet. The winner takes the whole pot, so the loser pays the bet to the winner. You have "+S.coins+" coins.";b.appendChild(t);
@@ -2030,11 +2031,11 @@ function openWager(p,mode){
 }
 function showWaiting(p,wager,mode){
   dMode="waiting";dOpen("Waiting for "+p.name);
-  $("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=(mode==="versus"?"Versus challenge sent":"Challenge sent")+(wager>0?" for "+wager+" coins":" (no bet)")+". It expires in 60 seconds.";$("dBody").appendChild(t);
+  $("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=(mode==="versus"?"Challenge sent":"Coinflip challenge sent")+(wager>0?" for "+wager+" coins":" (no bet)")+". It expires in 60 seconds.";$("dBody").appendChild(t);
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";$("dBody").appendChild(c);dBtn("Cancel challenge","");
 }
 $("dA").addEventListener("click",function(){
-  if(dMode==="raceinvite"){$("dA").disabled=true;$("dB").disabled=true;duelPost("/api/race/respond",{rid:dCur.rid,accept:true}).then(function(x){if(x.s===200){dMode="racejoined";dBtn("Leave race","");$("dMsg").textContent="Accepted. Waiting for the others...";doSync();}else{dMode="info";$("dMsg").textContent="That race is no longer available.";$("dB").hidden=true;$("dA").disabled=false;$("dA").textContent="OK";}});return;}
+  if(dMode==="raceinvite"){$("dA").disabled=true;$("dB").disabled=true;duelPost("/api/race/respond",{rid:dCur.rid,accept:true}).then(function(x){if(x.s===200){dMode="racejoined";dBtn("Leave lobby","");doSync();}else{dMode="info";$("dMsg").textContent="That race is no longer available.";$("dB").hidden=true;$("dA").disabled=false;$("dA").textContent="OK";}});return;}
   if(dMode==="racewait"||dMode==="racejoined"){var rr=dCur&&dCur.rid;if(rr)duelPost("/api/race/respond",{rid:rr,accept:false}).then(function(){dClose();});else dClose();return;}
   if(dMode==="raceover"){dClose();return;}
   if(dMode==="gswitch"||dMode==="glogout"){gLogout(dMode==="gswitch");return;}
@@ -2089,12 +2090,12 @@ function queueDuel(d,fn){if(dSeen[d.did+d.status])return;dSeen[d.did+d.status]=1
 function showIncoming(d){
   dCur={did:d.did,wager:d.wager,other:d.other,mode:d.mode};dMode="incoming";dOpen(d.other.name+" challenges you!");
   var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";
-  t.textContent=d.mode==="versus"?"Versus race"+(d.wager>0?" for "+d.wager+" coins":" with no bet")+". You both fly the same course and the higher score wins. You have "+S.coins+" coins.":"Coin flip for "+d.wager+" coins. Winner takes it all. You have "+S.coins+" coins.";b.appendChild(t);
+  t.textContent=d.mode==="versus"?"Challenge race"+(d.wager>0?" for "+d.wager+" coins":" with no bet")+". You both fly the same course and the higher score wins. You have "+S.coins+" coins.":"Coinflip for "+d.wager+" coins. Winner takes it all. You have "+S.coins+" coins.";b.appendChild(t);
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";b.appendChild(c);dBtn("Accept","Decline");
 }
 function showInfo(title,text){dMode="info";dCur=null;dOpen(title);$("dBody").innerHTML="";var t=document.createElement("p");t.className="lbempty";t.style.margin="10px 0";t.textContent=text;$("dBody").appendChild(t);dBtn("OK","");}
 function showFlip(d){
-  dRevealing=true;dMode="flip";dCur={did:d.did,other:d.other,wager:d.wager,mode:"coinflip"};dOpen("Coin flip!");
+  dRevealing=true;dMode="flip";dCur={did:d.did,other:d.other,wager:d.wager,mode:"coinflip"};dOpen("Coinflip!");
   var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="6px 0";t.style.textAlign="center";t.textContent="You vs "+d.other.name+" for "+d.wager+" coins";b.appendChild(t);
   var c=document.createElement("div");c.className="flipcoin spin";c.textContent="$";b.appendChild(c);
   var res=document.createElement("div");res.className="dres";res.textContent=" ";b.appendChild(res);
@@ -2177,7 +2178,7 @@ function startVersus(d){
 }
 function showVersusResult(d){
   vs=null;reset();hud();
-  dRevealing=false;dMode="rematch";dCur={did:d.did,other:d.other,wager:d.wager,mode:"versus"};dOpen("Versus result");
+  dRevealing=false;dMode="rematch";dCur={did:d.did,other:d.other,wager:d.wager,mode:"versus"};dOpen("Challenge result");
   var me=d.scores?d.scores.me:0,op=d.scores?d.scores.opp:0;
   if(S.dDone.indexOf(d.did)<0){
     S.dDone.push(d.did);if(S.dDone.length>100)S.dDone.shift();
@@ -2197,14 +2198,14 @@ var chToastT=0;
 function chToast(d,snd){
   var el=$("chToast");if(!el)return;el.textContent="";
   var b=document.createElement("b");b.textContent="\u2694 "+d.other.name+" challenges you!";
-  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Versus race":d.mode==="race"?"3-player race":"Coin flip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
+  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Challenge":d.mode==="race"?"3-player race":"Coinflip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
   var sm=document.createElement("small");sm.textContent="Answer after your run";
   el.appendChild(b);el.appendChild(t);el.appendChild(sm);el.hidden=false;
   clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},9000);
   if(snd!==false)try{SND.debuff();}catch(e){}
 }
 setInterval(function(){dNext();},600);
-var raceStarted={},raceAcks=[],raceGone={},pick3=false,pick3Set={},pick3Info={};
+var raceStarted={},raceAcks=[],raceGone={},raceLobbies=[];
 function raceListEl(players){
   var wrap=document.createElement("div");wrap.style.cssText="margin:8px 0";
   players.forEach(function(p){var r=document.createElement("div");r.className="orow";r.appendChild(avatarEl(p.skin||"classic",p.acc||{}));
@@ -2212,16 +2213,49 @@ function raceListEl(players){
     var sm=document.createElement("small");sm.textContent=p.accepted?"Ready \u2713":"Waiting...";nm.appendChild(sm);r.appendChild(nm);wrap.appendChild(r);});
   return wrap;
 }
-function raceBody(txt,players){
-  var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=txt;b.appendChild(t);b.appendChild(raceListEl(players));
+var lobbyOnline=[],lobbyOnT=0,lobbyR=null;
+function lobbyFetchOnline(){
+  if(Date.now()-lobbyOnT<3500)return;lobbyOnT=Date.now();
+  api("/api/online?id="+encodeURIComponent(myId)).then(function(d){lobbyOnline=d.players||[];if(dMode==="racewait"&&lobbyR)raceBody(lobbyR);}).catch(function(){});
 }
-function showRaceWait(r){dMode="racewait";dCur={rid:r.rid};dOpen("3-player race");raceBody("Invites sent. The race starts when both players accept. Expires in 60 seconds.",r.players);dBtn("Cancel race","");}
+function raceBody(r){
+  lobbyR=r;var b=$("dBody");b.textContent="";var host=dMode==="racewait";
+  var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";
+  t.textContent=host?"Your lobby is open: other players can join from their Duels list, or you can invite someone below. The race starts when 3 players are in.":"You are in the lobby. The race starts when 3 players are in.";b.appendChild(t);
+  var pl=r.players.slice();while(pl.length<3)pl.push(null);
+  b.appendChild(raceListEl(pl));
+  if(host){
+    var inL={};r.players.forEach(function(p){if(p.pub)inL[p.pub]=1;});
+    var h=document.createElement("div");h.className="rhead";h.style.margin="10px 0 6px";h.textContent="Invite a player";b.appendChild(h);
+    var cands=lobbyOnline.filter(function(p){return !inL[p.pub];});
+    if(r.players.length>=3)cands=[];
+    if(!cands.length){var e=document.createElement("p");e.className="lbempty";e.textContent=r.players.length>=3?"Lobby is full.":"No other players online to invite.";b.appendChild(e);}
+    cands.forEach(function(p){var row=document.createElement("div");row.className="orow";row.appendChild(avatarEl(p.skin,p.acc));
+      var nm=document.createElement("span");nm.className="on";if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.name));row.appendChild(nm);
+      var bt=document.createElement("button");bt.textContent=p.dnd?"DND":p.busy?"Busy":"Invite";bt.disabled=p.busy||p.dnd;
+      bt.addEventListener("click",function(){bt.disabled=true;duelPost("/api/race/invite",{rid:r.rid,to:[p.pub]}).then(function(x){if(x.s===200){bt.textContent="Invited";doSync();}else{bt.textContent=DERR[x.j.error]?"Unavailable":"Try again";}});});
+      row.appendChild(bt);b.appendChild(row);});
+    lobbyFetchOnline();
+  }
+}
+function raceListEl(players){
+  var wrap=document.createElement("div");wrap.style.cssText="margin:8px 0";
+  players.forEach(function(p){var r=document.createElement("div");r.className="orow";
+    var nm=document.createElement("span");nm.className="on";
+    if(!p){nm.textContent="Open slot";nm.style.opacity=".6";r.appendChild(nm);wrap.appendChild(r);return;}
+    r.appendChild(avatarEl(p.skin||"classic",p.acc||{}));
+    if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.me?"You":p.name));
+    var sm=document.createElement("small");sm.textContent=p.accepted?"Ready \u2713":"Invited...";nm.appendChild(sm);r.appendChild(nm);wrap.appendChild(r);});
+  return wrap;
+}
+function showRaceWait(r){dMode="racewait";dCur={rid:r.rid};dOpen("3-player lobby");raceBody(r);dBtn("Close lobby","");}
+function showRaceJoined(r){dMode="racejoined";dCur={rid:r.rid};dOpen("3-player lobby");raceBody(r);dBtn("Leave lobby","");}
 function showRaceInvite(r){
   if(raceGone[r.rid])return;
   dMode="raceinvite";dCur={rid:r.rid};dOpen(r.hostName+" invites you!");
-  raceBody("3-player versus race, no bet. All three of you fly the same course. Highest score wins.",r.players);dBtn("Accept","Decline");
+  var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent="3-player versus race, no bet. All three of you fly the same course. Highest score wins.";b.appendChild(t);b.appendChild(raceListEl(r.players));dBtn("Accept","Decline");
 }
-function refreshRaceWait(r){if(dMode==="racewait")raceBody("Invites sent. The race starts when both players accept. Expires in 60 seconds.",r.players);else if(dMode==="racejoined")raceBody("You are in. Waiting for the others...",r.players);}
+function refreshRaceWait(r){if(dMode==="racewait"||dMode==="racejoined")raceBody(r);}
 function showRaceOver(r){
   vs=null;reset();hud();dRevealing=false;dMode="raceover";dCur=null;raceAcks.push(r.rid);
   var mine=(r.ranking||[]).filter(function(x){return x.me;})[0]||{rank:3};
@@ -2268,14 +2302,18 @@ function handleRace(r){
   if(!r)return;var did=r.rid;
   if(r.status==="pending"){
     if((dMode==="racewait"||dMode==="racejoined")&&dCur&&dCur.rid===did)refreshRaceWait(r);
+    var meP=r.players.filter(function(p){return p.me;})[0];
     if(r.isHost)return;
+    if(meP&&meP.accepted){if(dMode!=="racejoined"&&dMode!=="racewait"&&!raceGone[did]&&dModal.hidden&&phase!=="play"&&!vs)showRaceJoined(r);return;}
     if(phase==="play"&&Date.now()-(dSeen[did+"toast"]||0)>9000){chToast({other:{name:r.hostName},mode:"race",wager:0},!dSeen[did+"toast"]);dSeen[did+"toast"]=Date.now();}
     queueDuel({did:did,status:"pending"},function(){showRaceInvite(r);});
   }else if(r.status==="live"){if(!raceStarted[did])startRace(r);}
   else if(r.status==="done"){queueDuel({did:did,status:"done"},function(){showRaceOver(r);});}
   else{
     raceGone[did]=1;raceAcks.push(did);
+    var wasJoined=dMode==="racejoined"&&dCur&&dCur.rid===did;
     if(dCur&&dCur.rid===did&&(dMode==="raceinvite"||dMode==="racewait"||dMode==="racejoined"))dClose();
+    if(wasJoined&&!r.isHost)queueDuel({did:did,status:r.status},function(){showInfo("Lobby closed","The host closed the lobby.");});
     if(r.isHost)queueDuel({did:did,status:r.status},function(){showInfo(r.status==="declined"?(r.by||"Someone")+" declined":"Race expired","The 3-player race was cancelled.");});
   }
 }
@@ -2305,8 +2343,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.86",verShown="";
+var GAME_VERSION="1.0.87",verShown="";
 var PATCH=[
+["1.0.87",["3-player race now opens a lobby: other players can join it from their Duels list, and you can still invite people into it","Versus renamed to Challenge, Flip and Duel AI renamed to Coinflip"]],
 ["1.0.86",["Add friend straight from Match History","Challenge notification now sits at the top right during a run and keeps showing until you answer it","New 3-player versus race: invite two online players from the Duels list (3-player race > Start). All three fly the same course, highest score wins, and the race ends once the last bird passes the best crashed score or crashes"]],
 ["1.0.85",["Match History: a new tab in the Leaderboard shows your recent versus matches and coin flips, who you played, the score and whether you won"]],
 ["1.0.84",["Added back the +1000 coins testing button in Settings (coins are granted by the server)"]],
