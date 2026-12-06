@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.83, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.84, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -254,6 +254,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <p class="hint">When on, other players cannot duel or race you. Your market listings can still be bought.</p>
       <div class="row" id="gRow" hidden><span id="gWho">Google account</span><div style="display:flex;gap:6px"><button id="gSwitch" class="tog">Switch</button><button id="gOut" class="tog">Log out</button></div></div>
       <div class="row"><span>Country</span><button id="cBtn" class="tog">Select</button></div>
+      <div class="row"><span>Testing</span><button id="testCoins" class="tog">+1000 coins</button></div>
       <p class="hint" id="cHint">You can only change your country once every 10 minutes.</p>
     </div>
   </div>
@@ -1313,6 +1314,11 @@ $("setBtn").addEventListener("click",openSettings);
 $("setClose").addEventListener("click",closeSettings);
 setModal.addEventListener("pointerdown",function(e){if(e.target===setModal)closeSettings();});
 
+$("testCoins").addEventListener("click",function(){
+  var b=$("testCoins");b.disabled=true;
+  postJSON("/api/testcoins",{id:myId}).then(function(j){coinAdopt(j.coins);save();hud();SND.buy();b.textContent="Added. You have "+S.coins;})
+  .catch(function(){b.textContent="Try again";}).then(function(){b.disabled=false;setTimeout(function(){b.textContent="+1000 coins";},2000);});
+});
 $("sndOn").addEventListener("click",function(){if(S.sound)return;S.sound=true;save();syncSettings();SND.buy();});
 $("glOn").addEventListener("click",function(){S.glow=true;save();syncSettings();});
 $("glOff").addEventListener("click",function(){S.glow=false;save();syncSettings();});
@@ -2167,8 +2173,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.83",verShown="";
+var GAME_VERSION="1.0.84",verShown="";
 var PATCH=[
+["1.0.84",["Added back the +1000 coins testing button in Settings (coins are granted by the server)"]],
 ["1.0.83",["Versus: if you crash with the higher score, the match only ends when your opponent passes your score or crashes too (and the same if your opponent crashes first)"]],
 ["1.0.82",["Challenges now show a notification in the top right while you are playing, and the challenge window pops up as soon as your run ends","Fixed challenges sometimes never popping up"]],
 ["1.0.81",["Versus matches (players and AI) now only take place in the Jungle or Nuclear biome","Debuffs now appear 1.5x as often, in solo and versus"]],
