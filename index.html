@@ -19,7 +19,7 @@ canvas{width:100%;height:100%;display:block}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
 #betaTag{position:absolute;bottom:4px;left:8px;display:flex;flex-direction:row;align-items:baseline;gap:4px;line-height:1.2;font-size:9px;color:#fff;background:rgba(18,28,40,.5);border-radius:6px;padding:2px 6px;pointer-events:auto;cursor:pointer;text-align:left;border:0;font-family:inherit}
-#chToast{position:absolute;top:112px;right:10px;max-width:210px;z-index:30;background:rgba(18,28,40,.92);color:#fff;border:2px solid #ffd84a;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.3;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;animation:chIn .25s ease-out}
+#chToast{position:absolute;top:58px;right:10px;max-width:210px;z-index:30;background:rgba(18,28,40,.92);color:#fff;border:2px solid #ffd84a;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.3;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;animation:chIn .25s ease-out}
 #chToast b{display:block;font-size:14px;color:#ffd84a}
 #chToast small{opacity:.8}
 @keyframes chIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.85, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.86, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1202,7 +1202,7 @@ function draw(){
   for(var gx=-off;gx<W;gx+=24)x.fillRect(gx,GY,12,12);
   drawScenery(B);drawLavaFx(B);drawNuclearFx(B);
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
-  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
+  if(vs&&vs.race){drawRaceGhosts();}else if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
@@ -1233,7 +1233,8 @@ function draw(){
   if(colT>0)label("COLLAPSE "+colT.toFixed(1)+"s",24,150);
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
-  if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed, beat it!)":vs.mineDead?" (needs "+(score+1)+")":""),16,130);}
+  if(vs&&vs.race){label(vs.opps.map(function(o){return String(o.name).slice(0,8)+" "+o.score+(o.dead?" \u2715":"");}).join("   "),14,130);}
+  else if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed, beat it!)":vs.mineDead?" (needs "+(score+1)+")":""),16,130);}
   if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);label("Random biome: "+biome("").name,16,354);label("Debuffs from 15s, harder at 40s and 80s",13,328);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
   if(vs&&phase==="over"){label("You crashed: "+score,34,190);label("Match over",20,236);}
   if(!vs&&phase==="ready"){label("Tap to flap",34,200);label("Space, click or tap",16,238);}
@@ -1456,15 +1457,33 @@ function renderHist(){
   $("lbReset").textContent=PRESET.hist;$("lbNote").textContent="";
   if(histRows===null){var l=document.createElement("p");l.className="lbempty";l.textContent="Loading...";box.appendChild(l);return;}
   if(!histRows.length){var em=document.createElement("p");em.className="lbempty";em.textContent="No matches yet. Challenge a friend to a versus race and it will show up here.";box.appendChild(em);return;}
+  function frBtn(o){
+    var fb=document.createElement("button");fb.className="ghostb";fb.style.cssText="margin:0 0 0 6px;padding:4px 8px;font-size:12px";var rel=o.rel||"";
+    fb.textContent=rel==="friend"?"Friend \u2713":rel==="sent"?"Requested":rel==="incoming"?"Accept":"+ Friend";fb.disabled=rel==="friend"||rel==="sent"||!o.pub;
+    fb.addEventListener("click",function(){fb.disabled=true;
+      if(rel==="incoming")duelPost("/api/friend/respond",{pub:o.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
+      else duelPost("/api/friend/request",{pub:o.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});});
+    return fb;
+  }
   histRows.forEach(function(h){
-    var row=document.createElement("div");row.className="lbrow"+(h.res==="win"?" me":"");
+    var row=document.createElement("div");row.className="lbrow"+(h.res==="win"?" me":"");row.style.flexWrap="wrap";
     var rk=document.createElement("span");rk.className="rk";rk.textContent=h.res==="win"?"W":h.res==="loss"?"L":"D";rk.style.color=h.res==="win"?"#2e9e4f":h.res==="loss"?"#d04a3a":"#8a94a6";
+    var sc=document.createElement("b");
+    if(h.mode==="versus3"){
+      rk.textContent=h.rank===1?(h.res==="draw"?"D":"1st"):h.rank===2?"2nd":"3rd";
+      var nm3=document.createElement("span");nm3.className="nm2";nm3.textContent="3-player race";var dt3=document.createElement("small");dt3.textContent="Your score "+h.me+" \u00B7 "+fmtDate(h.t);nm3.appendChild(dt3);
+      row.appendChild(rk);row.appendChild(nm3);box.appendChild(row);
+      (h.opps||[]).forEach(function(o){var r2=document.createElement("div");r2.className="lbrow";r2.style.cssText="margin-left:18px";var av2=document.createElement("canvas");av2.width=60;av2.height=60;drawBird(av2.getContext("2d"),30,36,16,0,skin(o.skin),{});
+        var n2=document.createElement("span");n2.className="nm2";n2.textContent=o.name||"Player";if(o.country){n2.insertBefore(flagEl(o.country),n2.firstChild);n2.insertBefore(document.createTextNode(" "),n2.children[0].nextSibling);}
+        var s2=document.createElement("b");s2.textContent=String(o.score);r2.appendChild(av2);r2.appendChild(n2);r2.appendChild(s2);r2.appendChild(frBtn(o));box.appendChild(r2);});
+      return;
+    }
     var av=document.createElement("canvas");av.width=60;av.height=60;drawBird(av.getContext("2d"),30,36,16,0,skin(h.opp.skin),{});
     var nm=document.createElement("span");nm.className="nm2";nm.textContent=h.opp.name||"Player";
     if(h.opp.country){nm.insertBefore(flagEl(h.opp.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
     var dt=document.createElement("small");dt.textContent=(h.mode==="versus"?"Versus":"Coin flip")+(h.wager>0?" \u00B7 "+h.wager+" coins":"")+" \u00B7 "+fmtDate(h.t);nm.appendChild(dt);
-    var sc=document.createElement("b");sc.textContent=h.me!=null?h.me+" - "+h.them:(h.res==="win"?"+":h.res==="loss"?"-":"")+(h.wager||"");
-    row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);box.appendChild(row);
+    sc.textContent=h.me!=null?h.me+" - "+h.them:(h.res==="win"?"+":h.res==="loss"?"-":"")+(h.wager||"");
+    row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);row.appendChild(frBtn(h.opp));box.appendChild(row);
   });
 }
 async function renderLB(){
@@ -1859,6 +1878,16 @@ function renderOnline(list,total){
   var box=$("oList");box.textContent="";
   $("oSub").textContent=(total||0)+" online now.";
   aiRow(box);
+  var pr=document.createElement("div");pr.className="orow";var pn=document.createElement("span");pn.className="on";pn.textContent="3-player race";var ps=document.createElement("small");ps.textContent=pick3?"Pick 2 players below":"Race two players at once";pn.appendChild(ps);pr.appendChild(pn);
+  var pb=document.createElement("button");pb.textContent=pick3?"Cancel":"Start";pb.addEventListener("click",function(){pick3=!pick3;pick3Set={};pick3Info={};renderOnline(list,total);});pr.appendChild(pb);
+  if(pick3){var ib=document.createElement("button");var cnt=Object.keys(pick3Set).length;ib.textContent="Invite "+cnt+"/2";ib.disabled=cnt!==2;ib.style.marginLeft="6px";
+    ib.addEventListener("click",function(){ib.disabled=true;var pubs=Object.keys(pick3Set);
+      duelPost("/api/race/invite",{to:pubs}).then(function(x){
+        if(x.s===200){var pls=[{me:true,name:"You",skin:S.skin,acc:S.acc,accepted:true}].concat(pubs.map(function(k){return {name:pick3Info[k].name,skin:pick3Info[k].skin,acc:pick3Info[k].acc,country:pick3Info[k].country,accepted:false};}));
+          pick3=false;pick3Set={};pick3Info={};closeOnline();dSeen[x.j.rid+"pending"]=1;showRaceWait({rid:x.j.rid,players:pls});}
+        else{$("oSub").textContent=DERR[x.j.error]||"Could not send the invites.";ib.disabled=false;}
+      }).catch(function(){$("oSub").textContent="Can\u2019t reach the server.";ib.disabled=false;});});pr.appendChild(ib);}
+  box.appendChild(pr);
   if(!list.length){var e=document.createElement("p");e.className="lbempty";e.textContent="No other players online right now. Share the link and challenge a friend.";box.appendChild(e);return;}
   list.forEach(function(p){
     var row=document.createElement("div");row.className="orow";
@@ -1871,6 +1900,8 @@ function renderOnline(list,total){
       if(rel==="incoming")duelPost("/api/friend/respond",{pub:p.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
       else duelPost("/api/friend/request",{pub:p.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});
     });row.appendChild(fb);
+    if(pick3){var sb=document.createElement("button");var on=!!pick3Set[p.pub];sb.textContent=p.dnd?"DND":p.busy?"Busy":on?"Selected \u2713":"Select";sb.disabled=p.busy||p.dnd||(!on&&Object.keys(pick3Set).length>=2);
+      sb.addEventListener("click",function(){if(pick3Set[p.pub]){delete pick3Set[p.pub];delete pick3Info[p.pub];}else{pick3Set[p.pub]=1;pick3Info[p.pub]=p;}renderOnline(list,total);});row.appendChild(sb);box.appendChild(row);return;}
     var b=document.createElement("button");b.textContent=p.dnd?"DND":p.busy?"Busy":"Flip";b.disabled=p.busy||p.dnd||S.coins<1;
     b.addEventListener("click",function(){openWager(p,"coinflip");});row.appendChild(b);
     var v=document.createElement("button");v.textContent="Versus";v.disabled=p.busy||p.dnd;v.style.marginLeft="6px";
@@ -2003,6 +2034,9 @@ function showWaiting(p,wager,mode){
   var c=document.createElement("div");c.className="flipcoin";c.textContent="$";$("dBody").appendChild(c);dBtn("Cancel challenge","");
 }
 $("dA").addEventListener("click",function(){
+  if(dMode==="raceinvite"){$("dA").disabled=true;$("dB").disabled=true;duelPost("/api/race/respond",{rid:dCur.rid,accept:true}).then(function(x){if(x.s===200){dMode="racejoined";dBtn("Leave race","");$("dMsg").textContent="Accepted. Waiting for the others...";doSync();}else{dMode="info";$("dMsg").textContent="That race is no longer available.";$("dB").hidden=true;$("dA").disabled=false;$("dA").textContent="OK";}});return;}
+  if(dMode==="racewait"||dMode==="racejoined"){var rr=dCur&&dCur.rid;if(rr)duelPost("/api/race/respond",{rid:rr,accept:false}).then(function(){dClose();});else dClose();return;}
+  if(dMode==="raceover"){dClose();return;}
   if(dMode==="gswitch"||dMode==="glogout"){gLogout(dMode==="gswitch");return;}
   if(dMode==="aiwager"){aiRun(Math.floor(Number($("wagerIn").value)));return;}
   if(dMode==="aiover"||dMode==="aivsover"){dClose();return;}
@@ -2030,6 +2064,7 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
+  if(dMode==="raceinvite"){var rr2=dCur.rid;duelPost("/api/race/respond",{rid:rr2,accept:false}).then(function(){raceGone[rr2]=1;dClose();});return;}
   if(dMode==="aivsover"){var wv=Math.min(dCur.wager||0,S.coins,AIT[aiTier].max);if((dCur.wager||0)>wv){aiVsOpen(wv);return;}aiVsStart(wv);return;}
   if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIT[aiTier].max);if(w0<1){dClose();return;}if((dCur.wager||10)>w0){aiOpen2(w0);return;}aiRun(w0);return;}
   if(dMode==="rematch"){
@@ -2122,6 +2157,7 @@ function pollChat(){
 }
 
 function vsReport(){
+  if(vs&&vs.race){raceReport();return;}
   if(!vs||vs.ai||vs.busy)return;vs.busy=1;var did=vs.did;S.vsDid=did;S.vsScore=score;save();
   fetch("/api/versus/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:did,score:score,dead:vs.mineDead,y:Math.round(by),d:Math.round(dist),bo:boostT>0?1:0,p:pipes.filter(function(q){return q.x>-90&&q.x<W+20;}).map(function(q){return [Math.round(q.x),Math.round(q.gy),q.eat?-(+q.eat).toFixed(2):q.fall?+(+q.fall).toFixed(2):0];})})}).then(function(r){return r.ok?r.json():null;}).then(function(j){
     if(!j||!vs||vs.did!==did)return;
@@ -2158,16 +2194,91 @@ function showVersusResult(d){
   openChat(d);
 }
 var chToastT=0;
-function chToast(d){
+function chToast(d,snd){
   var el=$("chToast");if(!el)return;el.textContent="";
   var b=document.createElement("b");b.textContent="\u2694 "+d.other.name+" challenges you!";
-  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Versus race":"Coin flip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
+  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Versus race":d.mode==="race"?"3-player race":"Coin flip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
   var sm=document.createElement("small");sm.textContent="Answer after your run";
   el.appendChild(b);el.appendChild(t);el.appendChild(sm);el.hidden=false;
-  clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},7000);
-  try{SND.debuff();}catch(e){}
+  clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},9000);
+  if(snd!==false)try{SND.debuff();}catch(e){}
 }
 setInterval(function(){dNext();},600);
+var raceStarted={},raceAcks=[],raceGone={},pick3=false,pick3Set={},pick3Info={};
+function raceListEl(players){
+  var wrap=document.createElement("div");wrap.style.cssText="margin:8px 0";
+  players.forEach(function(p){var r=document.createElement("div");r.className="orow";r.appendChild(avatarEl(p.skin||"classic",p.acc||{}));
+    var nm=document.createElement("span");nm.className="on";if(p.country){nm.appendChild(flagEl(p.country));nm.appendChild(document.createTextNode(" "));}nm.appendChild(document.createTextNode(p.me?"You":p.name));
+    var sm=document.createElement("small");sm.textContent=p.accepted?"Ready \u2713":"Waiting...";nm.appendChild(sm);r.appendChild(nm);wrap.appendChild(r);});
+  return wrap;
+}
+function raceBody(txt,players){
+  var b=$("dBody");b.textContent="";var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";t.textContent=txt;b.appendChild(t);b.appendChild(raceListEl(players));
+}
+function showRaceWait(r){dMode="racewait";dCur={rid:r.rid};dOpen("3-player race");raceBody("Invites sent. The race starts when both players accept. Expires in 60 seconds.",r.players);dBtn("Cancel race","");}
+function showRaceInvite(r){
+  if(raceGone[r.rid])return;
+  dMode="raceinvite";dCur={rid:r.rid};dOpen(r.hostName+" invites you!");
+  raceBody("3-player versus race, no bet. All three of you fly the same course. Highest score wins.",r.players);dBtn("Accept","Decline");
+}
+function refreshRaceWait(r){if(dMode==="racewait")raceBody("Invites sent. The race starts when both players accept. Expires in 60 seconds.",r.players);else if(dMode==="racejoined")raceBody("You are in. Waiting for the others...",r.players);}
+function showRaceOver(r){
+  vs=null;reset();hud();dRevealing=false;dMode="raceover";dCur=null;raceAcks.push(r.rid);
+  var mine=(r.ranking||[]).filter(function(x){return x.me;})[0]||{rank:3};
+  var tiedTop=mine.rank===1&&(r.ranking||[]).filter(function(x){return x.rank===1;}).length>1;
+  dOpen(mine.rank===1?(tiedTop?"Draw!":"You win!"):"3-player result");
+  var b=$("dBody");b.textContent="";
+  (r.ranking||[]).forEach(function(x){var row=document.createElement("div");row.className="orow";var ord=x.rank===1?"1st":x.rank===2?"2nd":"3rd";
+    var k=document.createElement("b");k.textContent=ord;k.style.cssText="width:34px;display:inline-block";row.appendChild(k);
+    var nm=document.createElement("span");nm.className="on";nm.textContent=x.me?"You":x.name;row.appendChild(nm);
+    var sc=document.createElement("b");sc.textContent=String(x.score);row.appendChild(sc);if(x.me)row.style.fontWeight="800";b.appendChild(row);});
+  if(mine.rank===1&&!tiedTop)SND.buy();else if(mine.rank>1)SND.die();
+  dBtn("Close","");
+}
+function startRace(r){
+  raceStarted[r.rid]=1;
+  if(S.vsDid==="race-"+r.rid){duelPost("/api/race/progress",{rid:r.rid,score:S.vsScore||0,dead:true});return;}
+  [oModal,iModal,setModal,lbModal,modal,$("cModal")].forEach(function(m){m.hidden=true;});
+  bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
+  vs=null;reset();
+  vs={race:true,rid:r.rid,did:"race-"+r.rid,other:{name:"2 opponents",skin:"classic",acc:{}},wager:0,seed:r.seed,startLocal:Date.now()+Math.max(0,r.startIn),oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,
+    opps:r.players.filter(function(p){return !p.me;}).map(function(p){return {pub:p.pub,name:p.name,skin:p.skin,acc:p.acc,score:0,dead:false,y:0,ys:0,d:0,at:0,vel:0};})};
+  vsRng=mulberry32(r.seed);vs.dbSched=dbGen(r.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((r.seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
+}
+function raceReport(){
+  if(!vs||!vs.race||vs.busy)return;vs.busy=1;var rid=vs.rid;S.vsDid="race-"+rid;S.vsScore=score;save();
+  fetch("/api/race/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,rid:rid,score:score,dead:vs.mineDead,y:Math.round(by),d:Math.round(dist)})}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+    if(!j||!vs||vs.rid!==rid)return;
+    var nw=performance.now();
+    j.opps.forEach(function(o){var m=vs.opps.filter(function(q){return q.pub===o.pub;})[0];if(!m)return;m.score=o.score;m.dead=o.dead;if(o.y)m.y=o.y;if(typeof o.d==="number"){if(m.at&&o.d>m.d&&nw>m.at){var v=(o.d-m.d)/(nw-m.at);m.vel=m.vel?m.vel*0.5+v*0.5:v;}m.d=o.d;m.at=nw;}});
+    if(j.status==="done"){vs.finished=true;if(phase==="play"){phase="over";overT=0;overReady=false;hud();}doSync();}
+  }).catch(function(){}).then(function(){if(vs&&vs.rid===rid)vs.busy=0;});
+}
+function drawRaceGhosts(){
+  if(phase==="ready")return;var nw=performance.now();
+  vs.opps.forEach(function(o){
+    if(o.dead||!o.y)return;o.ys=o.ys?o.ys+(o.y-o.ys)*0.5:o.y;
+    if(!o.cv){o.cv=document.createElement("canvas");o.cv.width=o.cv.height=110;}
+    var gc=o.cv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(o.skin||"classic"),{rarity:"common"}),o.acc||{});
+    var est=(o.d||0)+(o.vel||0)*Math.min(300,nw-(o.at||0));o.ds=(o.ds===undefined?est:o.ds+(est-o.ds)*0.5);var gdx=o.ds-dist;
+    if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(o.cv,BX+gdx-55,o.ys-55);x.restore();}
+  });
+}
+function handleRace(r){
+  if(!r)return;var did=r.rid;
+  if(r.status==="pending"){
+    if((dMode==="racewait"||dMode==="racejoined")&&dCur&&dCur.rid===did)refreshRaceWait(r);
+    if(r.isHost)return;
+    if(phase==="play"&&Date.now()-(dSeen[did+"toast"]||0)>9000){chToast({other:{name:r.hostName},mode:"race",wager:0},!dSeen[did+"toast"]);dSeen[did+"toast"]=Date.now();}
+    queueDuel({did:did,status:"pending"},function(){showRaceInvite(r);});
+  }else if(r.status==="live"){if(!raceStarted[did])startRace(r);}
+  else if(r.status==="done"){queueDuel({did:did,status:"done"},function(){showRaceOver(r);});}
+  else{
+    raceGone[did]=1;raceAcks.push(did);
+    if(dCur&&dCur.rid===did&&(dMode==="raceinvite"||dMode==="racewait"||dMode==="racejoined"))dClose();
+    if(r.isHost)queueDuel({did:did,status:r.status},function(){showInfo(r.status==="declined"?(r.by||"Someone")+" declined":"Race expired","The 3-player race was cancelled.");});
+  }
+}
 function handleDuels(list){
   list.forEach(function(d){
     if(d.status==="done"){
@@ -2177,7 +2288,7 @@ function handleDuels(list){
       else queueDuel(d,function(){showFlip(d);});
     }else if(d.status==="pending"&&d.dir==="in"){
       if(dMode==="rematch"&&dCur&&dCur.other&&dCur.other.pub===d.other.pub){leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;}
-      if(phase==="play"&&!dSeen[d.did+"toast"]){dSeen[d.did+"toast"]=1;chToast(d);}
+      if(phase==="play"&&Date.now()-(dSeen[d.did+"toast"]||0)>9000){chToast(d,!dSeen[d.did+"toast"]);dSeen[d.did+"toast"]=Date.now();}
       queueDuel(d,function(){showIncoming(d);});
     }else if(d.status==="pending"&&d.dir==="out"){
       if(dMode==="" && dModal.hidden && !dSeen[d.did+"w"]){dSeen[d.did+"w"]=1;dCur={did:d.did,other:d.other,wager:d.wager,mode:d.mode};showWaiting(d.other,d.wager,d.mode);}
@@ -2194,8 +2305,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.85",verShown="";
+var GAME_VERSION="1.0.86",verShown="";
 var PATCH=[
+["1.0.86",["Add friend straight from Match History","Challenge notification now sits at the top right during a run and keeps showing until you answer it","New 3-player versus race: invite two online players from the Duels list (3-player race > Start). All three fly the same course, highest score wins, and the race ends once the last bird passes the best crashed score or crashes"]],
 ["1.0.85",["Match History: a new tab in the Leaderboard shows your recent versus matches and coin flips, who you played, the score and whether you won"]],
 ["1.0.84",["Added back the +1000 coins testing button in Settings (coins are granted by the server)"]],
 ["1.0.83",["Versus: if you crash with the higher score, the match only ends when your opponent passes your score or crashes too (and the same if your opponent crashes first)"]],
@@ -2303,11 +2415,11 @@ function doSync(){
   if(syncBusy||!myId)return;syncBusy=true;
   var send=acks.slice(0,50);
   if(!S.inf&&(S.cp||0)!==0){S.cc=Math.max(Date.now(),(S.cc||0)+1);S.inf={cid:S.cc,d:S.cp};save();}
-  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,cp:S.inf?S.inf.d:0,cid:S.inf?S.inf.cid:0,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
+  fetch("/api/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,name:myName(),coins:S.coins,cp:S.inf?S.inf.d:0,cid:S.inf?S.inf.cid:0,skin:S.skin,acc:S.acc,dnd:!!S.dnd,items:accCounts(),mack:macks.slice(0,50),ack:send,rack:raceAcks.slice(0,20)})}).then(function(r){verCheck(r.headers.get("X-Game-Version")||"older");return r.ok?r.json():null;}).then(function(d){
     syncBusy=false;if(!d)return;if(d.me)myPubId=d.me;
     if(typeof d.frReq==="number")setFrBadge(d.frReq);if(S.friends.length)migrateFriends();
     acks=acks.filter(function(a){return send.indexOf(a)<0||(d.duels||[]).some(function(x){return x.did===a;});});
-    handleDuels(d.duels||[]);
+    handleDuels(d.duels||[]);handleRace(d.race||null);if(!d.race)raceAcks=[];
     if(typeof d.coins==="number"){if(S.inf&&d.ack===S.inf.cid){S.cp=(S.cp||0)-S.inf.d;S.inf=null;}if(!dRevealing){coinAdopt(d.coins);save();hud();}else if(!S.inf){S.srv=d.coins;}}
     handleMarket(d.market||{sales:[],buys:[]});
   }).catch(function(){syncBusy=false;});

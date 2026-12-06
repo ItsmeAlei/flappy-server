@@ -164,7 +164,7 @@ function recordHist(d) {
     if (!me) return;
     if (!me.hist) me.hist = [];
     me.hist.unshift({ t: Date.now(), mode: d.mode === 'versus' ? 'versus' : 'coinflip', wager: d.wager || 0,
-      opp: { name: (op && op.name) || 'Player', country: (op && op.country) || '', skin: (lastSeen[p[1]] && lastSeen[p[1]].skin) || (op && op.skin) || 'classic' },
+      opp: { pub: pubOf(p[1]), name: (op && op.name) || 'Player', country: (op && op.country) || '', skin: (lastSeen[p[1]] && lastSeen[p[1]].skin) || (op && op.skin) || 'classic' },
       me: d.scores ? (d.scores[p[0]] || 0) : null, them: d.scores ? (d.scores[p[1]] || 0) : null,
       res: !d.winner ? 'draw' : d.winner === p[0] ? 'win' : 'loss' });
     if (me.hist.length > 40) me.hist.length = 40;
@@ -220,6 +220,54 @@ function adoptName(pl, id, name) {
 }
 function frInit(pl) { if (!Array.isArray(pl.friends)) pl.friends = []; if (!Array.isArray(pl.reqIn)) pl.reqIn = []; }
 function relOf(a, bid) { const p = players[a]; if (!p) return ''; frInit(p); if (p.friends.indexOf(bid) > -1) return 'friend'; if (p.reqIn.indexOf(bid) > -1) return 'incoming'; const q = players[bid]; if (q) { frInit(q); if (q.reqIn.indexOf(a) > -1) return 'sent'; } return ''; }
+
+// ---- 3-player races ----
+const races = {};
+const RACE_KEEP = 10 * 60 * 1000;
+function inRace(id) { return Object.keys(races).some((k) => { const r = races[k]; return (r.status === 'pending' || r.status === 'live') && r.ids.indexOf(id) > -1; }); }
+function raceResolve(r) {
+  if (r.status !== 'live') return;
+  const now = Date.now();
+  r.ids.forEach((id) => { r.reports[id] = r.reports[id] || { score: 0, dead: false, t: r.startAt }; });
+  r.ids.forEach((id) => { const p = r.reports[id]; if (!p.dead && now > r.startAt + 20000 && now - p.t > 20000) p.dead = true; });
+  const alive = r.ids.filter((id) => !r.reports[id].dead), dead = r.ids.filter((id) => r.reports[id].dead);
+  const maxDead = dead.reduce((m, id) => Math.max(m, r.reports[id].score), -1);
+  const timeout = now - r.startAt > 10 * 60 * 1000;
+  if (!(alive.length === 0 || timeout || (alive.length === 1 && r.reports[alive[0]].score > maxDead))) return;
+  r.status = 'done'; r.doneAt = now;
+  const order = r.ids.slice().sort((a, b) => r.reports[b].score - r.reports[a].score);
+  let rank = 0, prev = null;
+  r.ranking = order.map((id, i) => { if (r.reports[id].score !== prev) { rank = i + 1; prev = r.reports[id].score; } return { id, rank, score: r.reports[id].score }; });
+  r.ids.forEach((id) => {
+    const me = players[id]; if (!me) return;
+    if (!me.hist) me.hist = [];
+    const mine = r.ranking.find((x) => x.id === id);
+    const tiedTop = mine.rank === 1 && r.ranking.filter((x) => x.rank === 1).length > 1;
+    me.hist.unshift({ t: now, mode: 'versus3', wager: 0, rank: mine.rank, me: mine.score, res: tiedTop ? 'draw' : mine.rank === 1 ? 'win' : 'loss',
+      opps: r.ids.filter((o) => o !== id).map((o) => ({ pub: pubOf(o), name: (players[o] && players[o].name) || 'Player', country: (players[o] && players[o].country) || '', skin: (lastSeen[o] && lastSeen[o].skin) || 'classic', score: r.reports[o].score })) });
+    if (me.hist.length > 40) me.hist.length = 40;
+  });
+  persist();
+}
+function raceExpire() {
+  const now = Date.now();
+  Object.keys(races).forEach((k) => {
+    const r = races[k];
+    if (r.status === 'pending' && now - r.at > DUEL_TTL) { r.status = 'expired'; r.doneAt = now; }
+    if (r.status === 'live') raceResolve(r);
+    if (now - (r.doneAt || r.at) > RACE_KEEP) delete races[k];
+  });
+}
+function raceView(id) {
+  raceExpire();
+  const ks = Object.keys(races).filter((k) => races[k].ids.indexOf(id) > -1 && !(races[k].status !== 'pending' && races[k].status !== 'live' && races[k].seen[id])).sort((a, b) => races[b].at - races[a].at);
+  if (!ks.length) return null;
+  const r = races[ks[0]];
+  return { rid: r.rid, status: r.status, isHost: r.host === id, hostName: (players[r.host] && players[r.host].name) || 'A player', by: r.by || '',
+    players: r.ids.map((p) => Object.assign(publicPlayer(p), { accepted: !!r.acc[p], me: p === id })),
+    seed: r.seed || 0, startIn: r.startAt ? r.startAt - Date.now() : 0,
+    ranking: r.ranking ? r.ranking.map((x) => ({ pub: pubOf(x.id), name: (players[x.id] && players[x.id].name) || 'Player', rank: x.rank, score: x.score, me: x.id === id })) : null };
+}
 function syncFor(id) {
   expireDuels();
   const me = pubOf(id), out = [];
@@ -311,7 +359,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.85';
+const GAME_VERSION = '1.0.86';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1518,7 +1566,9 @@ const server = http.createServer((req, res) => {
           if (d.to === b.id) d.seen.to = true;
         });
       }
-      const sy = syncFor(b.id); frInit(pl); sy.frReq = pl.reqIn.length; sy.coins = pl.coins; sy.ack = pl.lastCid || 0; send(res, 200, sy);
+      const sy = syncFor(b.id); frInit(pl); if (Array.isArray(b.rack)) b.rack.slice(0, 20).forEach((rid) => { const r = races[String(rid)]; if (r && r.ids.indexOf(b.id) > -1) r.seen[b.id] = true; });
+      sy.race = raceView(b.id);
+      sy.frReq = pl.reqIn.length; sy.coins = pl.coins; sy.ack = pl.lastCid || 0; send(res, 200, sy);
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/census') {
@@ -1535,7 +1585,7 @@ const server = http.createServer((req, res) => {
       if (!isOnline(id) || id === qid) return;
       const pp = publicPlayer(id);
       const busy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === id || duels[k].to === id));
-      pp.busy = busy;
+      pp.busy = busy || inRace(id);
       pp.dnd = !!(lastSeen[id] && lastSeen[id].dnd);
       pp.rel = relOf(qid, id);
       list.push(pp);
@@ -1611,10 +1661,61 @@ const server = http.createServer((req, res) => {
       send(res, 200, { ok: true, won, wager, coins: pl.coins });
     });
   }
+  if (req.method === 'POST' && url.pathname === '/api/race/invite') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id) || !players[b.id]) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      const tos = Array.isArray(b.to) ? b.to.slice(0, 2).map((p) => pubToId[String(p || '')]) : [];
+      if (tos.length !== 2 || !tos[0] || !tos[1] || tos[0] === tos[1] || tos.indexOf(b.id) > -1) return send(res, 400, { error: 'bad target' });
+      if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
+      for (const t of tos) { if (!isOnline(t)) return send(res, 409, { error: 'target offline' }); if (lastSeen[t] && lastSeen[t].dnd) return send(res, 409, { error: 'dnd' }); }
+      const ids = [b.id, tos[0], tos[1]];
+      const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && ids.some((i) => duels[k].from === i || duels[k].to === i));
+      if (duelBusy || ids.some(inRace)) return send(res, 409, { error: 'busy' });
+      const rid = crypto.randomBytes(8).toString('hex');
+      races[rid] = { rid, host: b.id, ids, acc: { [b.id]: true }, status: 'pending', at: Date.now(), reports: {}, seen: {} };
+      send(res, 200, { ok: true, rid });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/race/respond') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      const r = races[String(b.rid || '')];
+      if (!r || r.status !== 'pending' || r.ids.indexOf(b.id) < 0) return send(res, 404, { error: 'gone' });
+      if (!b.accept) { r.status = 'declined'; r.by = (players[b.id] && players[b.id].name) || 'A player'; r.doneAt = Date.now(); if (r.host === b.id) r.by = ''; r.seen[b.id] = true; return send(res, 200, { ok: true }); }
+      r.acc[b.id] = true;
+      if (r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+      send(res, 200, { ok: true, status: r.status });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/race/progress') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      const r = races[String(b.rid || '')];
+      if (!r || r.ids.indexOf(b.id) < 0) return send(res, 404, { error: 'gone' });
+      if (r.status === 'live') {
+        const prev = r.reports[b.id] || { score: 0, dead: false, t: 0 };
+        const sc = Math.max(prev.score, Math.min(10000, Math.max(0, Math.floor(Number(b.score) || 0))));
+        const nm = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+        r.reports[b.id] = { score: sc, dead: prev.dead || !!b.dead, t: Date.now(), y: nm(b.y, 0, 640), d: nm(b.d, 0, 10000000) };
+        raceResolve(r);
+      }
+      send(res, 200, { status: r.status, opps: r.ids.filter((i) => i !== b.id).map((i) => { const o = r.reports[i] || { score: 0, dead: false }; return { pub: pubOf(i), score: o.score, dead: o.dead, y: o.y || 0, d: o.d || 0 }; }) });
+    }, 4000);
+  }
   if (req.method === 'GET' && url.pathname === '/api/history') {
     const id = String(url.searchParams.get('id') || '');
     if (!validId(id) || !players[id]) return send(res, 200, { hist: [] });
-    return send(res, 200, { hist: players[id].hist || [] });
+    const me = players[id]; frInit(me);
+    const hist = (me.hist || []).map((h) => {
+      const f = (o) => { const oid = pubToId[o.pub]; return !o.pub || !oid ? '' : me.friends.indexOf(oid) > -1 ? 'friend' : me.reqIn.indexOf(oid) > -1 ? 'incoming' : (players[oid] && players[oid].reqIn && players[oid].reqIn.indexOf(id) > -1) ? 'sent' : ''; };
+      const c = JSON.parse(JSON.stringify(h));
+      if (c.opp) c.opp.rel = f(c.opp);
+      (c.opps || []).forEach((o) => { o.rel = f(o); });
+      return c;
+    });
+    return send(res, 200, { hist });
   }
   if (req.method === 'POST' && url.pathname === '/api/testcoins') {
     return readBody(req, (b) => {
@@ -1651,7 +1752,7 @@ const server = http.createServer((req, res) => {
       if (wager > 0 && pcoins(b.id) < wager) return send(res, 400, { error: 'not enough coins' });
       if (wager > 0 && (!lastSeen[to] || pcoins(to) < wager)) return send(res, 400, { error: 'target short' });
       const live = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'live');
-      if (live.some((d) => d.from === b.id || d.to === b.id || d.from === to || d.to === to)) return send(res, 409, { error: 'busy' });
+      if (live.some((d) => d.from === b.id || d.to === b.id || d.from === to || d.to === to) || inRace(b.id) || inRace(to)) return send(res, 409, { error: 'busy' });
       const open = Object.keys(duels).map((k) => duels[k]).filter((d) => d.status === 'pending');
       open.forEach((d) => { if (d.from === b.id) { d.status = 'cancelled'; d.doneAt = Date.now(); d.seen.from = true; } });
       if (open.filter((d) => d.to === to).length >= 3 || open.some((d) => d.from === to)) return send(res, 409, { error: 'busy' });
