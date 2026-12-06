@@ -1297,8 +1297,108 @@ const CT = {
     return out;
   },
 };
-// cTrader wins when both are set up.
-function activeBroker() { if (ctConf().ready) return CT; if (tlConf().ready) return TL; return null; }
+// ---- MT5 bridge: an EA (tools/mt5/AleiappsBridge.mq5) on the owner's own PC checks in every 2 seconds ----
+// Env (root-only /etc/flappy/mt5.env via `sudo bash setup-mt5.sh`): MT5_KEY (shared secret typed into the EA), MT5_ALLOW (emails
+// allowed to send orders). The EA posts account, positions, quotes and closed deals; the server answers with order commands.
+// Each command is handed to the EA once, so a restart can never place it twice. Works only while the PC is on with MT5 + EA running.
+function mt5Conf() {
+  const key = String(process.env.MT5_KEY || '').trim();
+  const allow = String(process.env.MT5_ALLOW || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  return { key, allow, ready: key.length >= 24 && allow.length > 0, demo: false };
+}
+const MT5_ONLINE_MS = 15000;
+const mt5 = { at: 0, account: null, positions: [], quotes: {}, deals: {}, want: {}, cmds: [], results: {}, waiters: new Set(), demo: false, lastErr: '' };
+function mt5Online() { return Date.now() - mt5.at < MT5_ONLINE_MS; }
+function mt5Pair(sym) { const m = /^([A-Z]{6})/.exec(String(sym || '').toUpperCase()); return m && FX_PAIRS.indexOf(m[1]) > -1 ? m[1] : null; }
+function mt5Sync(b) {
+  if (!b || typeof b !== 'object') return null;
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  const a = b.account || {};
+  mt5.at = Date.now(); mt5.demo = !!a.demo;
+  mt5.account = { name: String(a.company || 'MT5').slice(0, 60) + (a.demo ? ' demo' : ' live'), id: String(a.login || '').slice(0, 20), server: String(a.server || '').slice(0, 60),
+    currency: String(a.currency || 'USD').slice(0, 6), balance: n(a.balance), equity: n(a.equity), openPnl: n(a.profit), todayNet: n(a.today) };
+  mt5.positions = (Array.isArray(b.positions) ? b.positions : []).slice(0, 200).map((p) => ({
+    id: String(p.ticket || ''), pair: mt5Pair(p.symbol), symbol: String(p.symbol || '').slice(0, 20), side: p.type === 'sell' ? 'sell' : 'buy',
+    lots: n(p.volume), entry: n(p.open), stop: n(p.sl) || null, target: n(p.tp) || null, pnl: n(p.profit), opened: n(p.time) ? n(p.time) * 1000 : null }));
+  if (b.quotes && typeof b.quotes === 'object') Object.keys(b.quotes).slice(0, 60).forEach((s) => { const p = mt5Pair(s), q = b.quotes[s] || {}; if (p && n(q.bid) > 0 && n(q.ask) > 0) mt5.quotes[p] = { bp: n(q.bid), ap: n(q.ask), mid: (n(q.bid) + n(q.ask)) / 2, at: Date.now() }; });
+  // deals arrive newest first; sum every close of a position (partial closes) and keep the newest price as the exit
+  const seen = {};
+  (Array.isArray(b.deals) ? b.deals : []).slice(0, 500).forEach((d) => { const id = String(d.pos || ''); if (!id) return;
+    if (!seen[id]) { seen[id] = true; mt5.deals[id] = { exit: n(d.price), pnl: n(d.net) || 0, time: n(d.time) }; } else mt5.deals[id].pnl += n(d.net) || 0; });
+  const dk = Object.keys(mt5.deals); if (dk.length > 2000) dk.slice(0, dk.length - 2000).forEach((k) => delete mt5.deals[k]);
+  (Array.isArray(b.results) ? b.results : []).slice(0, 50).forEach((r) => { const id = String(r.id || ''); if (id && !mt5.results[id]) { mt5.results[id] = { ok: !!r.ok, error: String(r.error || '').slice(0, 200), positionId: String(r.position || ''), orderId: String(r.order || ''), entry: n(r.price), at: Date.now() }; } });
+  Object.keys(mt5.results).forEach((k) => { if (Date.now() - mt5.results[k].at > 10 * 60000) delete mt5.results[k]; });
+  mt5.waiters.forEach((w) => w());
+  // answer: one line per item, easy to read in MQL5. CMD|id|buy/sell|PAIR|lots|sl|tp  and  WANT|PAIR,PAIR
+  const now = Date.now(); Object.keys(mt5.want).forEach((p) => { if (now - mt5.want[p] > 120000) delete mt5.want[p]; });
+  const out = mt5.cmds.splice(0).map((c) => ['CMD', c.id, c.side, c.pair, c.lots, c.stop, c.target].join('|'));
+  const want = Object.keys(mt5.want); if (want.length) out.push('WANT|' + want.join(','));
+  out.push('OK|' + now);
+  return out.join('\n') + '\n';
+}
+async function mt5Quote(pair) {
+  if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+  mt5.want[pair] = Date.now();
+  for (let i = 0; i < 40; i++) { const q = mt5.quotes[pair]; if (q && Date.now() - q.at < 6000) return q; await new Promise((ok) => setTimeout(ok, 250)); }
+  throw new TLError('no price for ' + pair + ' from MT5 (is it in your broker\'s symbol list?)');
+}
+async function mt5QuoteToUsd(pair, px) {
+  const q = pair.slice(3); if (q === 'USD') return 1;
+  if (pair.slice(0, 3) === 'USD') return 1 / px;
+  if (FX_PAIRS.indexOf(q + 'USD') > -1) return (await mt5Quote(q + 'USD')).mid;
+  return 1 / (await mt5Quote('USD' + q)).mid;
+}
+const MT5B = {
+  name: 'MT5',
+  conf: () => Object.assign(mt5Conf(), { demo: mt5.demo }),
+  async snapshot() {
+    if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+    return { account: mt5.account, positions: mt5.positions.map((x) => Object.assign({}, x)) };
+  },
+  quote: mt5Quote,
+  quoteToUsd: mt5QuoteToUsd,
+  async place(o) {
+    if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+    const id = String(o.nonce).slice(0, 40);
+    mt5.cmds.push({ id, side: o.side, pair: o.pair, lots: o.lots, stop: o.stop, target: o.target });
+    let wake = null; const w = () => { if (mt5.results[id] && wake) wake(); };
+    mt5.waiters.add(w);
+    try {
+      if (!mt5.results[id]) await new Promise((ok) => { wake = ok; setTimeout(ok, 20000); });
+    } finally { mt5.waiters.delete(w); mt5.cmds = mt5.cmds.filter((c) => c.id !== id); }
+    const r = mt5.results[id];
+    if (!r) throw new TLError('MT5 did not confirm the order in time. Check MT5 before trying again.');
+    if (!r.ok) throw new TLError('MT5 rejected the order: ' + (r.error || 'unknown error'));
+    return { orderId: r.orderId, positionId: r.positionId || null, entry: r.entry };
+  },
+  async closed(waiting) {
+    const out = {};
+    waiting.forEach((t) => { const d = mt5.deals[t.broker.positionId]; if (d && d.exit > 0) out[t.id] = { exit: d.exit, pnl: Math.round((d.pnl || 0) * 100) / 100, estimated: false }; });
+    return out;
+  },
+};
+function mt5Api(req, res, url) {
+  const c = mt5Conf();
+  if (url.pathname === '/api/mt5/sync') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    const got = Buffer.from(String(req.headers['x-mt5-key'] || '')), want = Buffer.from(c.key);
+    if (!c.ready || got.length !== want.length || !crypto.timingSafeEqual(got, want)) { mt5.lastErr = 'bad key'; return send(res, 401, { error: 'bad key' }); }
+    return readBody(req, (b) => {
+      const txt = mt5Sync(b); if (txt == null) return send(res, 400, { error: 'bad body' });
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(txt);
+    }, 262144);
+  }
+  if (url.pathname === '/api/mt5/status') {
+    const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+    const allowed = !!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
+    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, active: activeBroker() === MT5B };
+    if (!allowed) return send(res, 200, base);
+    return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr }));
+  }
+  return send(res, 404, { error: 'not found' });
+}
+// MT5 wins while its EA is checking in; otherwise cTrader, then TradeLocker.
+function activeBroker() { if (mt5Conf().ready && mt5Online()) return MT5B; if (ctConf().ready) return CT; if (tlConf().ready) return TL; if (mt5Conf().ready) return MT5B; return null; }
 
 const brokerRecent = {}; // nonce -> result, and pair -> last send time
 let brokerBusy = false;
@@ -1792,6 +1892,8 @@ const server = http.createServer((req, res) => {
       });
     }
     if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
+    if (url.pathname === '/api/mt5/sync' || url.pathname === '/api/mt5/status') return mt5Api(req, res, url);
+    if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
