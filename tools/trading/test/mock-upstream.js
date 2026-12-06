@@ -58,5 +58,27 @@ https.get = function (url, opts, cb) {
   if (process.env.MOCK_JWKS && u.hostname === 'www.googleapis.com' && u.pathname === '/oauth2/v3/certs') return reply(cb, 200, require('fs').readFileSync(process.env.MOCK_JWKS, 'utf8'));
   return realGet.apply(this, arguments);
 };
+// Anthropic Messages API (advisor): streams a short reply that quotes what it received, so tests can check the plumbing.
+const realRequest = https.request;
+https.request = function (opts, cb) {
+  const host = typeof opts === 'string' ? new URL(opts).hostname : opts.hostname || opts.host;
+  if (host !== 'api.anthropic.com') return realRequest.apply(this, arguments);
+  const req = new EventEmitter(); let body = '';
+  req.write = (c) => { body += c; return true; }; req.setTimeout = () => req; req.destroy = () => {};
+  req.end = (c) => { if (c) body += c; setImmediate(() => {
+    let j = {}; try { j = JSON.parse(body); } catch (e) {}
+    globalThis.__lastAdvisorRequest = j;
+    const sys = (j.system || []).map((x) => x.text).join('\n'), m = sys.match(/"(?:pair|selectedMarket)":"([A-Z0-9]+)"/), q = (j.messages || []).slice(-1)[0];
+    const text = 'Mock advisor (' + j.model + '): you asked "' + String(q && q.content).slice(0, 60) + '". Pair in context: ' + (m ? m[1] : 'none') + '. Risk 1% per trade.';
+    const ev = [{ type: 'message_start', message: { id: 'msg_mock', model: j.model } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }]
+      .concat(text.match(/.{1,12}/g).map((t) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } })))
+      .concat([{ type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 30 } }, { type: 'message_stop' }]);
+    const res = Readable.from(ev.map((e) => 'event: ' + e.type + '\ndata: ' + JSON.stringify(e) + '\n\n'));
+    res.statusCode = process.env.ADVISOR_MOCK_STATUS ? Number(process.env.ADVISOR_MOCK_STATUS) : 200; res.headers = {}; res.setEncoding = () => {};
+    if (cb) cb(res);
+  }); };
+  return req;
+};
+if (!process.env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = 'mock-anthropic-key';
 if (!process.env.TWELVEDATA_API_KEY) process.env.TWELVEDATA_API_KEY = 'mock-key';
 console.log('[mock] Twelve Data, Yahoo and Forex Factory are mocked');

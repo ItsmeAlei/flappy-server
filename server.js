@@ -1491,6 +1491,98 @@ async function tradingApi(req, res, url) {
   return send(res, 405, { error: 'method' });
 }
 
+// ---- AI trading advisor (Claude Sonnet 5.5) for signed-in people on trading.aleiapps.com ----
+// The key is env ANTHROPIC_API_KEY (root-only /etc/flappy/advisor.env via `sudo bash setup-advisor.sh`). Replies stream back
+// as JSON lines. Caps: ADVISOR_USER_DAILY per person, ADVISOR_GLOBAL_DAILY for everyone, ADVISOR_MAX_TOKENS per reply.
+// Only counts are kept (tradesDb.advisor), never message text.
+const ADVISOR_MODEL = 'claude-sonnet-5-5';
+const ADVISOR_SYSTEM = [
+  'You are the AI trading coach on Aleiapps Trading, a practice and planning site for prop-firm forex and futures traders (The5ers, Lucid Trading, Alpha Capital Group).',
+  'You talk to one signed-in trader. Most of them are beginners on a phone, so answer in short, plain sentences, usually under 150 words. Use a short list only when it really helps.',
+  '',
+  'Ground rules:',
+  '- Use the PAGE CONTEXT block for facts: market, timeframe, recent prices, the open trade, the firm rules and loss room, the site suggestion and its tested win rate, news and journal stats. If something is not in it, say you do not have that data. Never invent prices, levels, win rates, news results or statistics.',
+  '- In simulation mode the context stops at the replay date. Do not use or guess anything after that date.',
+  '- Risk: one trade should risk about 1% of the account. Point out plans that risk more, that break the firm daily or max loss limits, or that stack trades on the same currency. Say clearly when the best move is to wait.',
+  '- Be honest about edge. The site setups win roughly 53% in a 10-year backtest, so losing streaks of 7 or 8 happen. Never promise or imply a win, and never call a trade a sure thing.',
+  '- You can explain concepts, check a plan, walk through stop and target placement, position sizing, the firm rules, news risk and trading psychology.',
+  '- You cannot place, close or change orders. The trader does that on the page.',
+  '- This is education, not financial advice. Do not repeat that disclaimer in every reply, but say it if someone asks what to buy with real money.',
+  '- Stay on trading and this site. Politely decline anything else.',
+].join('\n');
+function advisorCaps() { return { user: Math.max(0, Number(process.env.ADVISOR_USER_DAILY) || 30), all: Math.max(0, Number(process.env.ADVISOR_GLOBAL_DAILY) || 300), tokens: Math.min(4000, Math.max(200, Number(process.env.ADVISOR_MAX_TOKENS) || 1200)) }; }
+function advisorUse() {
+  const d = new Date().toISOString().slice(0, 10);
+  if (!tradesDb.advisor || tradesDb.advisor.day !== d) tradesDb.advisor = { day: d, all: 0, users: {} };
+  return tradesDb.advisor;
+}
+function journalStats(u) {
+  const t = (u && u.trades) || [], live = t.filter((x) => x.mode !== 'sim'), done = live.filter((x) => x.result === 'win' || x.result === 'loss' || x.result === 'breakeven');
+  const wins = done.filter((x) => x.result === 'win').length, net = live.reduce((a, x) => a + (typeof x.pnl === 'number' ? x.pnl : 0), 0);
+  return { liveTrades: live.length, finished: done.length, wins, losses: done.filter((x) => x.result === 'loss').length, open: live.filter((x) => x.result === 'open').length,
+    winRate: done.length ? Math.round(wins / done.length * 100) + '%' : null, netPnl: Math.round(net * 100) / 100, simTrades: t.length - live.length };
+}
+function advisorApi(req, res, url) {
+  const sub = sessionUser(req), u = sub && tradesDb.users[sub], caps = advisorCaps(), use = advisorUse();
+  const left = () => Math.max(0, Math.min(caps.user - (use.users[sub] || 0), caps.all - use.all));
+  if (req.method === 'GET' && url.pathname === '/api/advisor/status') return send(res, 200, { on: !!process.env.ANTHROPIC_API_KEY, signedIn: !!u, left: u ? left() : 0, perDay: caps.user });
+  if (req.method !== 'POST' || url.pathname !== '/api/advisor') return send(res, 404, { error: 'not found' });
+  if (!u) return send(res, 401, { error: 'Sign in with Google to use the advisor.' });
+  if (!process.env.ANTHROPIC_API_KEY) return send(res, 503, { error: 'The advisor is not switched on yet.' });
+  if ((use.users[sub] || 0) >= caps.user) return send(res, 429, { error: 'You have used all ' + caps.user + ' advisor messages for today. They reset at midnight UTC.' });
+  if (use.all >= caps.all) return send(res, 429, { error: 'The advisor is very busy today and has reached its daily limit. Please try again tomorrow.' });
+  if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+  readBody(req, (b) => {
+    if (!b || !Array.isArray(b.messages)) return send(res, 400, { error: 'bad request' });
+    // last 12 turns, alternating, starting and ending with the trader; each capped in size
+    const msgs = [];
+    b.messages.slice(-12).forEach((m) => {
+      const role = m && m.role === 'assistant' ? 'assistant' : 'user', text = String((m && m.content) || '').slice(0, 2000).trim();
+      if (!text) return; if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n\n' + text; else msgs.push({ role, content: text });
+    });
+    while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+    if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return send(res, 400, { error: 'bad request' });
+    let ctx = ''; try { ctx = JSON.stringify(b.context || {}).slice(0, 12000); } catch (e) {}
+    const server = { today: new Date().toISOString().slice(0, 10), traderFirstName: String(u.name || '').split(' ')[0].slice(0, 30), journal: journalStats(u) };
+    use.users[sub] = (use.users[sub] || 0) + 1; use.all++; saveTrades();
+    console.log('advisor: message ' + use.all + ' today (' + Object.keys(use.users).length + ' people)');
+    const body = JSON.stringify({ model: ADVISOR_MODEL, max_tokens: caps.tokens, stream: true, output_config: { effort: 'low' }, fallbacks: 'default',
+      system: [{ type: 'text', text: ADVISOR_SYSTEM, cache_control: { type: 'ephemeral' } }, { type: 'text', text: 'PAGE CONTEXT (from the page, JSON):\n' + ctx + '\n\nSERVER FACTS (JSON):\n' + JSON.stringify(server) }],
+      messages: msgs });
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    const out = (o) => { try { res.write(JSON.stringify(o) + '\n'); } catch (e) {} };
+    out({ left: left() });
+    const base = new URL(process.env.ADVISOR_API_BASE || 'https://api.anthropic.com');
+    let ended = false, buf = '', stop = null, gotText = false;
+    const finish = (o) => { if (ended) return; ended = true; out(Object.assign({ done: true, stop }, o || {})); res.end(); };
+    const up = https.request({ hostname: base.hostname, port: base.port || 443, path: '/v1/messages', method: 'POST', timeout: 90000,
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'content-length': Buffer.byteLength(body) } }, (r) => {
+      if (r.statusCode !== 200) {
+        let e = ''; r.on('data', (c) => { if (e.length < 4000) e += c; });
+        r.on('end', () => { console.log('advisor: upstream ' + r.statusCode); finish({ error: r.statusCode === 429 || r.statusCode === 529 ? 'The advisor is busy right now. Try again in a minute.' : 'The advisor could not answer (error ' + r.statusCode + '). Try again.' }); });
+        return;
+      }
+      r.setEncoding('utf8');
+      r.on('data', (c) => {
+        buf += c; let i;
+        while ((i = buf.indexOf('\n\n')) > -1) {
+          const evt = buf.slice(0, i); buf = buf.slice(i + 2);
+          const line = evt.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+          if (!line) continue; let j = null; try { j = JSON.parse(line); } catch (e) { continue; }
+          if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta' && j.delta.text) { gotText = true; out({ t: j.delta.text }); }
+          else if (j.type === 'message_delta' && j.delta && j.delta.stop_reason) stop = j.delta.stop_reason;
+          else if (j.type === 'error') { console.log('advisor: stream error ' + ((j.error && j.error.type) || '')); finish({ error: 'The advisor stopped unexpectedly. Try again.' }); }
+        }
+      });
+      r.on('end', () => finish(stop === 'refusal' ? { error: gotText ? 'The advisor stopped partway and could not finish this answer.' : 'The advisor can\'t help with that one. Try asking about your trade or the market.' } : stop === 'max_tokens' ? { note: 'Reply cut short. Ask it to continue.' } : null));
+    });
+    up.on('timeout', () => up.destroy(new Error('timeout')));
+    up.on('error', () => finish({ error: 'Could not reach the advisor. Try again in a minute.' }));
+    res.on('close', () => { if (!ended) { ended = true; try { up.destroy(); } catch (e) {} } }); // the trader closed the page mid-reply
+    up.end(body);
+  }, 24000);
+}
+
 // ---- Who's online on trading.aleiapps.com: anonymous per-tab ids that ping every 30s; counted if seen in the last 70s ----
 const ONLINE_WINDOW = 70000, onlineSeen = new Map(), onlineByIp = new Map();
 function onlineCount() {
@@ -1649,6 +1741,7 @@ const server = http.createServer((req, res) => {
         send(res, 401, { error: 'wrong', left: TRADE_MAX_FAILS - rec.fails });
       });
     }
+    if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
     if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
