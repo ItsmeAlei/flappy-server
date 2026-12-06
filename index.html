@@ -217,7 +217,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.105, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.106, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -365,8 +365,8 @@ var SK=[
  {id:"alphacat",name:"Alpha Mogger Cat",body:"#1b1b22",wing:"#34343f",cost:1000,kind:"img",rarity:"legendary",ab:"collapse",abTxt:"Ability: Pipe Collapse. When it gets hit, every pipe falls and topples, and for 10 seconds every pipe keeps collapsing while you fly through. Recharges every 40 coins."},
  {id:"f22",name:"F-22",body:"#7f8c9a",wing:"#66727f",cost:1000,kind:"jet",rarity:"legendary",ab:"boost",abTxt:"Ability: Booster. Tap Booster for 10 seconds of self-flight with no pipe damage. Recharges every 40 coins."},
  {id:"shadowcat",name:"Shadow Cat",body:"#1f1d3d",wing:"#3a3470",cost:1000,kind:"night",rarity:"legendary",ab:"bats",abTxt:"Ability: Bats. Tap Bats and a swarm flies in and devours the next 20 pipes. Recharges every 40 coins."},
- {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:4000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins."},
- {id:"titan",name:"Titan",body:"#566070",wing:"#8794a8",cost:4000,kind:"titan",rarity:"godlike",ab:"titan",abTxt:"Ability: Titan Form. Tap Titan Form to grow into a giant for 10 seconds at double speed. You cannot be hurt, every pipe you touch is smashed in any biome, and each pipe smashed pays 1 bonus coin. Recharges every 40 coins."},
+ {id:"godcat",name:"God Cat",body:"#fffaf0",wing:"#dff3ff",cost:4000,kind:"god",rarity:"godlike",ab:"god",abTxt:"Ability: Godmode. Tap Godmode for 10 seconds of flight at triple speed. You cannot be hurt and every pipe in your path is destroyed, in any biome. Recharges every 40 coins. Also immune to half of all debuffs."},
+ {id:"titan",name:"Titan",body:"#566070",wing:"#8794a8",cost:4000,kind:"titan",rarity:"godlike",ab:"titan",abTxt:"Ability: Titan Form. Tap Titan Form to grow into a giant for 10 seconds at double speed. You cannot be hurt, every pipe you touch is smashed in any biome, and each pipe smashed pays 1 bonus coin. Recharges every 40 coins. Also immune to half of all debuffs."},
 ];
 var S={dDone:[],country:"",countryAt:0,acc:{head:"",face:"",neck:""},ownedA:[],best:0,bestDate:"",coins:0,owned:["classic"],skin:"classic",ownedB:["meadow"],biome:"meadow",sound:true,theme:""};
 try{var r=JSON.parse(localStorage.getItem("flappy-v1")||"null");if(r&&typeof r==="object")S=Object.assign(S,r);}catch(e){}
@@ -415,6 +415,7 @@ var colT=0,COLDUR=10,batsLeft=0,BATSN=20,drawingMain=false,ABNEED=40,VSNEED=10,B
 function psKind(){return vs?"":(skin(S.skin).ps||"");}
 var shUsed=false;
 function abKind(){return skin(S.skin).ab||"";}
+function immune(){var a=abKind();return (a==="god"||a==="titan")&&Math.random()<0.5;}
 function need(){return vs?VSNEED:ABNEED;}
 function earn(n){if(abReady||!abKind()&&!boostT)return;if(boostT>0||colT>0||batsLeft>0)return;abProg+=n;if(abProg>=need()){abReady=true;abProg=0;pops.push({x:BX+30,y:by-30,txt:"Ready!",life:1.2,c:"#7dffb0"});}}
 function useBoost(){if(phase!=="play"||frozen>0||!abReady)return;var k=abKind();if(k==="boost"){abReady=false;abProg=0;boostT=BOOST;SND.boost();}else if(k==="god"){abReady=false;abProg=0;boostT=BOOST;godOn=true;SND.boost();}else if(k==="titan"){abReady=false;abProg=0;boostT=BOOST;titanOn=true;SND.boost();}else if(k==="bats"){abReady=false;abProg=0;batsLeft=BATSN;SND.bats();}}
@@ -471,6 +472,7 @@ function dbGen(seed,bid){
 function dbSync(){
   var el=(Date.now()-vs.startLocal)/1000;dbWT=el;
   var cur=null;for(var i=0;i<vs.dbSched.length;i++){var e=vs.dbSched[i];if(el>=e.at&&el<e.end){cur=e;break;}if(e.at>el)break;}
+  if(cur){if(cur.imm===undefined){cur.imm=immune();if(cur.imm)pops.push({x:BX+30,y:by-50,txt:"Immune!",life:1.6,c:"#7dffb0"});}if(cur.imm)cur=null;}
   if(cur){vs.bdc=vs.bdc||{};var nd=cur.bd?(vs.bdc[cur.tier]=vs.bdc[cur.tier]||biomeDeb(cur.tier,vs.bid)):DEBUFFS[cur.tier][cur.idx];if(dbCur!==nd||dbTier!==cur.tier){dbCur=nd;dbTier=cur.tier;dbAnn=2;try{SND.debuff();}catch(e){}}dbT=cur.end-el;}
   else{dbT=0;}
 }
@@ -479,8 +481,8 @@ function dbCheck(){
   if(dbT>0)return;
   if(score<dbNext)return;
   var tier=score>=100?3:score>=50?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==dbLast;}),jg=S.biome==="jungle"||S.biome==="nuclear",mt=jg?Math.max(2,tier):tier,bd=(jg&&score<40)?null:biomeDeb(jg?mt:tier);if(bd&&bd.n!==dbLast)pool.push(bd,bd);
-  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d*(psKind()==="shell"?0.7:1);dbAnn=2;
-  dbCur2=null;dbT2=0;if(tier>=2&&score>=60){var p2=DEBUFFS[2].filter(function(d){return d!==dbCur&&d.n!==dbCur.n;});if(p2.length){dbCur2=p2[Math.floor(Math.random()*p2.length)];dbT2=dbT;}}
+  dbCur=pool[Math.floor(Math.random()*pool.length)];dbLast=dbCur.n;if(immune()){pops.push({x:BX+30,y:by-50,txt:"Immune to "+dbCur.n+"!",life:1.6,c:"#7dffb0"});dbCur=null;dbNext=score+dbGap(tier);return;}if(jg&&dbCur===bd)tier=mt;dbTier=tier;dbT=DBTIER[tier].d*(psKind()==="shell"?0.7:1);dbAnn=2;
+  dbCur2=null;dbT2=0;if(tier>=2&&score>=60&&!immune()){var p2=DEBUFFS[2].filter(function(d){return d!==dbCur&&d.n!==dbCur.n;});if(p2.length){dbCur2=p2[Math.floor(Math.random()*p2.length)];dbT2=dbT;}}
   try{SND.debuff();}catch(e){}
 }
 function dbReset(){dbCur2=null;dbT2=0;dbCur=null;dbT=0;dbTier=0;dbNext=13;dbAnn=0;dbLast="";}
@@ -2416,8 +2418,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.105",verShown="";
+var GAME_VERSION="1.0.106",verShown="";
 var PATCH=[
+["1.0.106",["God Cat and Titan are now immune to 50% of debuffs (an Immune popup shows when one is dodged)"]],
 ["1.0.105",["Log in button moved to the centre, under the biome picker, with a note that logging in saves your progress"]],
 ["1.0.104",["Website update log tidied up: removed the Update log subtitle and the updates count"]],
 ["1.0.103",["Versus now uses the biome\u2019s real difficulty like solo: narrower gaps and tighter pipe spacing, plus the Monsoon (Jungle) or Fallout (Nuclear) hazard after about a minute"]],
