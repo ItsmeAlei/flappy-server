@@ -3,7 +3,7 @@
 module.exports = async (page, t) => {
   page.on('dialog', (d) => d.accept());
   const key = process.env.MT5_KEY;
-  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuMt5'); await page.waitForSelector('#towPop:not([hidden])'); };
+  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuNow'); await page.click('#menuMt5'); await page.waitForSelector('#towPop:not([hidden])'); };
   if (!t.signedIn) {
     await open(); await page.waitForFunction(() => /Sign in/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
     t.check(true, 'signed out: asks to sign in');
@@ -26,7 +26,7 @@ module.exports = async (page, t) => {
     const ea = window.__ea = { positions: [], deals: [], results: [], want: [], cmds: [] };
     const tick = async () => {
       const quotes = {}; ea.want.forEach((p) => { quotes[p] = p === 'EURUSD' ? { bid: 1.1, ask: 1.1001 } : { bid: 1.3, ask: 1.3002 }; });
-      const body = { v: 1, ver: 2, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
+      const body = { v: 1, ver: 3, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
         positions: ea.positions, quotes, deals: ea.deals, results: ea.results };
       const r = await fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': key }, body: JSON.stringify(body) });
       const txt = await r.text();
@@ -61,6 +61,20 @@ module.exports = async (page, t) => {
   await page.click('#towBody [data-newor]'); await page.waitForSelector('#otModal:not([hidden])');
   await page.selectOption('#otPair', 'GBPUSD'); await page.click('#otSell'); await page.fill('#otSL', '20'); await page.fill('#otTP', '40'); await page.selectOption('#otRisk', '0.5');
   await t.shot('mt5-ticket');
+  await page.click('#otRec'); await page.waitForFunction(() => /Best trade this week|No setup/.test(document.getElementById('otMsg').textContent), null, { timeout: 30000 });
+  const rec = await page.evaluate(() => ({ m: document.getElementById('otMsg').textContent, p: document.getElementById('otPair').value, sl: document.getElementById('otSL').value }));
+  t.check(/No setup/.test(rec.m) || (rec.m.indexOf(rec.p) > -1 && +rec.sl >= 5), 'Recommendation fills the ticket: ' + rec.m.slice(0, 120) + ' | SL ' + rec.sl);
+  await page.waitForFunction(() => /Duration:/.test(document.getElementById('otMsg').textContent) || /No setup/.test(document.getElementById('otMsg').textContent), null, { timeout: 30000 });
+  t.check(/Win chance \d+% \(\d+ of \d+/.test(await page.textContent('#otMsg')) || /No setup/.test(await page.textContent('#otMsg')), 'recommendation shows win chance and duration: ' + (await page.textContent('#otMsg')).slice(-200));
+  await page.click('#otGo'); await page.waitForSelector('#tlModal:not([hidden])', { timeout: 10000 });
+  t.check(/Win chance/.test(await page.textContent('#tlNote')), 'order review repeats win chance and duration');
+  await t.shot('mt5-review-rec');
+  await page.click('#tlCancel'); await page.click('#towBody [data-newor]'); await page.waitForSelector('#otModal:not([hidden])');
+  await t.shot('mt5-recommend');
+  await page.mouse.click(5, 5); await page.waitForTimeout(200);
+  t.check(await page.isHidden('#otModal'), 'tapping outside closes New order');
+  await page.click('#towBody [data-newor]'); await page.waitForSelector('#otModal:not([hidden])');
+  await page.selectOption('#otPair', 'GBPUSD'); await page.click('#otSell'); await page.fill('#otSL', '20'); await page.fill('#otTP', '40'); await page.selectOption('#otRisk', '0.5');
   await page.click('#otGo'); await page.waitForSelector('#tlModal:not([hidden])', { timeout: 10000 });
   const dl = await page.textContent('#tlDl');
   t.check(/Sell/.test(dl) && /2\.5 lots/.test(dl) && /20 pips/.test(dl) && /40 pips/.test(dl), 'ticket review: ' + dl.replace(/\s+/g, ' ').slice(0, 160));

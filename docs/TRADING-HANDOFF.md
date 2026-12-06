@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.27 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.28 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -62,6 +62,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - 1.0.25: MT5 pop-up uses server-side `ago` for last check-in (phone/PC clocks differ), warns when MT5 reports login 0 (not logged into a trade account), and the server refuses orders in that state.
   - 1.0.26: New order ticket (`#otModal`, `openTicket`; POST /api/broker/preview sizes lots from risk % <= 1% using broker price, then the usual `openSend` confirm + /api/broker/order). Close/Edit on open trades (MT5 only): POST /api/broker/close, /api/broker/modify (stop required, right side of price, risk <= 1% of account). EA v2 handles `CLOSE|id|ticket` and `MODIFY|id|ticket|sl|tp` and reports `ver:2`; older EA gets an 'update the EA' message. MT5 pop-up floats (`towFloat`, #towPop.floaty, drag by #towH, sessionStorage tow-pos). Broker status now retries every 30s after an error, so Send to MT5 appears when the EA comes online later.
   - 1.0.27: Trade chart sheet "Replay price action" (`#tchartPlay`, `tcReplayStep` in the why/missed js): rebuilds candles from entry to exit+3 with play/pause/again, shows day N, price and pips, exit marker when reached, result at the end. Uses X.cs/X.s0/X.s1 saved by drawTradeChart; TF change or close stops it. Test: steps-replay.js. Workflow (Al): batch related asks per PR; another trading thread may bump versions, so reset to origin/main first.
+  - 1.0.28: MT5 New order: tap outside closes (otModal/pmModal), "★ Recommendation" (#otRec) fills best ranked non-over idea from advise() with win chance + duration (analyse) and repeats them in the review note; server no-price error explains EA update / Market Watch, preview returns `closed`; EA v3 (ver 3) sends last close when no tick + closed flag (Al must re-download/compile). Menu "Trade now ▸" (#menuNow/#menuNowList, js/26b) holds MT5, Tradovate, TradingView; the last two are honest "how it could connect" panels only. Tests: steps-mt5.js, steps-tradenow.js. Next version: 1.0.29.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
