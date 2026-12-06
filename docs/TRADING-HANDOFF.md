@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.18 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.19 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.19**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.20**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -53,6 +53,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - What-if preview (1.0.15): `wiStart/wiTick/wiStop`, bar `#wiBar` above the chart. Shows the hidden candles to the exit on the main chart; Back to replay restores `sim.cs.slice(0,sim.i+1)`. Clock and balance never change. `whatIfCalc` does the math; Play with plan lines (`sim.plan`) plays the preview. `simElapsed()` shows "In trade: …" under the chart.
   - 1.0.17: `#simNextWk` Next trade of the week (confirm + close open trade, batch-steps to next Monday 00:00 UTC, `towPickAt` ranking, switches market with `switchSimPair`, opens with 1% sizing). `#simNew` is now **Reset balance** (`resetBalance`, keeps date/pair/history); the old pick-row reset button is gone (`resetBtn` returns null).
   - 1.0.18: AI trading advisor. Menu > "AI trading advisor" opens `#adv` (separate from people chat; Tips hidden while open). Signed-in only (server returns 401 otherwise). Page sends `advContext()` (firm rules, 1% rule, sim data only up to the replay candle, or live market/journal/news); server `advisorApi` in server.js adds date/name/journal stats and streams NDJSON from Claude Sonnet 5.5 (`claude-sonnet-5-5`, raw https, no deps). Env: ANTHROPIC_API_KEY, ADVISOR_USER_DAILY (30), ADVISOR_GLOBAL_DAILY (300), ADVISOR_MAX_TOKENS (1200), set on the droplet with `sudo bash setup-advisor.sh` (writes root-only /etc/flappy/advisor.env; `remove` turns it off). Usage counts live in trades.json (`advisor`); only counts are logged. Test: steps-advisor.js (mock streams a fake reply).
+  - 1.0.19: advisor opens from a floating `#advBtn` "AI advisor" (right side, above Tips; draggable, `adv-pos-v1`), no longer in Menu. Tips and advisor share `fabDragOn(b,key)` and `fabDodgeOn(b,avoid)` in js/05; the advisor dodges Tips too.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
