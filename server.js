@@ -1359,6 +1359,7 @@ const MT5B = {
   quoteToUsd: mt5QuoteToUsd,
   async place(o) {
     if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
+    if (!mt5.account || !mt5.account.id || mt5.account.id === '0') throw new TLError('MT5 is not logged into a trading account. Log in to your account in MT5 first.');
     const id = String(o.nonce).slice(0, 40);
     mt5.cmds.push({ id, side: o.side, pair: o.pair, lots: o.lots, stop: o.stop, target: o.target });
     let wake = null; const w = () => { if (mt5.results[id] && wake) wake(); };
@@ -1391,7 +1392,7 @@ function mt5Api(req, res, url) {
   if (url.pathname === '/api/mt5/status') {
     const sub = sessionUser(req), u = sub && tradesDb.users[sub];
     const allowed = !!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
-    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, active: activeBroker() === MT5B };
+    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, active: activeBroker() === MT5B };
     if (!allowed) return send(res, 200, base);
     return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr }));
   }

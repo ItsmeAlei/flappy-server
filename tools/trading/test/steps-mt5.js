@@ -1,5 +1,5 @@
 // MT5 bridge (1.0.23): Menu > MT5, a fake EA in the page checks in, an order goes through it, the close reaches the inbox.
-//   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-mt5.js
+//   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-mt5.js   (run --only phone and --only pc separately: they share one server and EA state)
 module.exports = async (page, t) => {
   page.on('dialog', (d) => d.accept());
   const key = process.env.MT5_KEY;
@@ -16,6 +16,11 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /Offline/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
   t.check(true, 'shows Offline before the EA checks in');
   await t.shot('mt5-offline');
+  // EA running but MT5 not logged in (login 0), with the PC clock 17 s ahead: no negative time, clear warning
+  await page.evaluate((key) => fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': key }, body: JSON.stringify({ v: 1, account: { login: '0', balance: 0, equity: 0 }, positions: [] }) }), key);
+  await page.waitForFunction(() => /logged into a trading account/.test(document.getElementById('towBody').textContent), null, { timeout: 8000 });
+  t.check(!/-\d+s ago/.test(await page.textContent('#towBody')), 'login 0: warning shown, no negative check-in time');
+  await t.shot('mt5-no-login');
   // fake EA: same protocol as tools/mt5/AleiappsBridge.mq5
   await page.evaluate((key) => {
     const ea = window.__ea = { positions: [], deals: [], results: [], want: [], cmds: [] };

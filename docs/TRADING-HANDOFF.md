@@ -1,6 +1,6 @@
 # trading.aleiapps.com handoff
 
-This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.24 (2026-12-06).
+This is a short guide to the trading site for whoever picks up the work next. It's current as of Beta Version 1.0.25 (2026-12-06).
 
 ## How it runs
 - `server.js` is a single Node file with no dependencies. It runs on a DigitalOcean droplet as the systemd service `flappy` behind Caddy (port 8080). A timer pulls `main` every minute, so **a merge to main is a deploy**.
@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.25**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.26**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -59,6 +59,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - 1.0.22: Chat messages clear after CHAT_TTL_HOURS (default 24; `chatPrune` in server.js). Inbox (header ✉ `#inboxBtn`, panel `#inbox`, js inbox file): per-user `u.inbox` in trades.json, GET /api/inbox, POST /api/inbox/read {id|all}, /api/inbox/delete {id|all}. Messages come from `inboxTradeClosed(u, t, how)`: broker sync (also a 5-minute background sweep of open broker trades) and live journal trades changed from open to win/loss/breakeven. Sim trades never send. Future live trading should call `inboxTradeClosed` when a position closes.
   - 1.0.23: MT5 bridge (Al chose an EA on his own PC, no paid service). EA `tools/mt5/AleiappsBridge.mq5` (served at /mt5/AleiappsBridge.mq5) POSTs /api/mt5/sync every 2s with header X-MT5-Key: account, positions, wanted quotes, last 3 days of close deals, command results. Server (`MT5B` adapter, `mt5Sync`) answers text lines `CMD|id|buy/sell|PAIR|lots|sl|tp`, `WANT|PAIRS`; each command is handed out once. `activeBroker()` picks MT5 while the EA checked in within 15s, else cTrader, TradeLocker. Env MT5_KEY/MT5_ALLOW in /etc/flappy/mt5.env via `sudo bash setup-mt5.sh` (prints key on the droplet screen; `show`, `remove`). Menu > MT5 (`openMt5`, reuses #towPop) shows online/offline, account, positions, setup steps. Closes flow to journal + inbox via brokerSyncClosed. The EA was not compiled in the sandbox (no MetaEditor); test steps-mt5.js uses a fake EA in the page.
   - 1.0.24: `setup-mt5-server.sh` runs MT5 on the droplet itself (Al asked for browser-only): Wine (WineHQ repo, distro fallback) + Xvfb, user `mt5`, silent `mt5setup.exe /auto`, EA compiled with MetaEditor64 /portable (log shown), systemd units aleiapps-xvfb + aleiapps-mt5 (terminal64 /portable /config:C:\aleiapps\startup.ini with [Common] Login/Password/Server, [StartUp] Expert=AleiappsBridge + ExpertParameters=aleiapps.set). Password typed on the droplet only, stored chmod 600 for mt5. Adds 2 GB swap if RAM < 2 GB. Subcommands: login, status, restart, remove. Not run in the sandbox (no droplet/Wine here). In-page steps now list the server option first.
+  - 1.0.25: MT5 pop-up uses server-side `ago` for last check-in (phone/PC clocks differ), warns when MT5 reports login 0 (not logged into a trade account), and the server refuses orders in that state.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
