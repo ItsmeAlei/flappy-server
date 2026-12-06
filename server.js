@@ -787,6 +787,25 @@ if (!tradesDb.secret) { tradesDb.secret = crypto.randomBytes(32).toString('hex')
 function saveTrades() {
   try { fs.writeFileSync(TRADES_DB + '.tmp', JSON.stringify(tradesDb)); fs.renameSync(TRADES_DB + '.tmp', TRADES_DB); } catch (e) { console.error('could not save trades:', e.message); }
 }
+// ---- Inbox: per-user messages, e.g. "your live trade won/lost". Live trading later only needs to call inboxTradeClosed(). ----
+const INBOX_KEEP = 100;
+function inboxAdd(u, msg) {
+  if (!u) return null;
+  if (!Array.isArray(u.inbox)) u.inbox = [];
+  const m = Object.assign({ id: crypto.randomBytes(6).toString('hex'), at: Date.now(), read: false }, msg);
+  u.inbox.unshift(m); if (u.inbox.length > INBOX_KEEP) u.inbox.length = INBOX_KEEP;
+  return m;
+}
+// t: a journal trade whose result just became win/loss/breakeven; how: where we learned it (e.g. "Closed on cTrader").
+function inboxTradeClosed(u, t, how) {
+  if (!u || !t || t.mode === 'sim' || ['win', 'loss', 'breakeven'].indexOf(t.result) < 0) return null;
+  if (!Array.isArray(u.inbox)) u.inbox = [];
+  if (u.inbox.some((m) => m.tradeId === t.id && m.kind === t.result)) return null;
+  const word = t.result === 'win' ? 'won' : t.result === 'loss' ? 'lost' : 'broke even';
+  const pnl = typeof t.pnl === 'number' ? (t.pnl < 0 ? '-$' : '+$') + Math.abs(t.pnl).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';
+  return inboxAdd(u, { kind: t.result, tradeId: t.id, pair: t.pair, title: t.pair + ' ' + (t.dir === 'long' ? 'buy' : 'sell') + ' ' + word + (pnl ? ' ' + pnl : ''),
+    text: (how || 'Trade closed') + '. Entry ' + t.entry + (t.exit ? ', exit ' + t.exit : '') + '.' });
+}
 function httpsJson(u) {
   return new Promise((resolve, reject) => {
     const req = https.get(u, { timeout: 10000 }, (r) => {
@@ -1299,10 +1318,18 @@ async function brokerSyncClosed(B, u, positions) {
     t.exit = r.exit; t.pnl = r.pnl; t.result = r.pnl > 0 ? 'win' : r.pnl < 0 ? 'loss' : 'breakeven';
     t.note = (t.note ? t.note + ' · ' : '') + 'Closed on ' + B.name + (r.estimated ? '; P&L estimated from fill prices, edit if your statement differs.' : '.');
     t.updated = new Date().toISOString(); changed = true;
+    inboxTradeClosed(u, t, 'Closed on ' + B.name);
   });
   if (changed) saveTrades();
   return changed;
 }
+// Every 5 minutes, check broker-sent trades that are still open in journals, so win/loss messages reach the inbox without a page visit.
+setInterval(async () => {
+  const B = activeBroker(); if (!B) return;
+  const subs = Object.keys(tradesDb.users).filter((k) => (tradesDb.users[k].trades || []).some((t) => t.broker && t.broker.positionId && t.result === 'open' && t.broker.name === B.name));
+  if (!subs.length) return;
+  try { const s = await B.snapshot(false); for (const k of subs) await brokerSyncClosed(B, tradesDb.users[k], s.positions).catch(() => {}); } catch (e) {}
+}, 5 * 60000).unref();
 async function brokerApi(req, res, p, sub) {
   const B = activeBroker(), c = B ? B.conf() : null;
   if (req.method === 'GET' && p === '/api/broker/status') {
@@ -1462,6 +1489,17 @@ async function tradingApi(req, res, url) {
     }
     return send(res, 405, { error: 'method' });
   }
+  if (p === '/api/inbox' || p === '/api/inbox/read' || p === '/api/inbox/delete') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    const iu = tradesDb.users[sub], box = Array.isArray(iu.inbox) ? iu.inbox : (iu.inbox = []);
+    if (req.method === 'GET' && p === '/api/inbox') return send(res, 200, { msgs: box.slice(0, INBOX_KEEP), unread: box.filter((m) => !m.read).length });
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    return json((b) => {
+      if (p === '/api/inbox/read') box.forEach((m) => { if (b.all || m.id === b.id) m.read = true; });
+      else if (b.all) iu.inbox = []; else iu.inbox = box.filter((m) => m.id !== b.id);
+      saveTrades(); send(res, 200, { ok: true, unread: iu.inbox.filter((m) => !m.read).length });
+    });
+  }
   if (p.startsWith('/api/broker/')) return brokerApi(req, res, p, sub);
   if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
   if (!sub) return send(res, 401, { error: 'sign in first' });
@@ -1480,11 +1518,13 @@ async function tradingApi(req, res, url) {
   if (!t) return send(res, 404, { error: 'no such trade' });
   if (req.method === 'POST') {
     return json((b) => {
+      const wasOpen = t.result === 'open';
       if (b.result !== undefined) { if (T_RESULTS.indexOf(b.result) < 0) return send(res, 400, { error: 'bad result' }); t.result = b.result; }
       if (b.entry !== undefined) { const e = num(b.entry); if (!(e > 0)) return send(res, 400, { error: 'bad entry' }); t.entry = e; }
       if (b.exit !== undefined) { const x = b.exit === null || b.exit === '' ? null : num(b.exit); if (x !== null && !(x > 0)) return send(res, 400, { error: 'bad exit' }); t.exit = x; }
       if (b.pnl !== undefined) { const v = b.pnl === null || b.pnl === '' ? null : num(b.pnl); if (v !== null && Math.abs(v) > 1e9) return send(res, 400, { error: 'bad pnl' }); t.pnl = v; }
       if (b.note !== undefined) t.note = String(b.note || '').slice(0, 300);
+      if (wasOpen && t.result !== 'open') inboxTradeClosed(u, t, 'Marked closed in your journal');
       t.updated = new Date().toISOString(); saveTrades(); send(res, 200, { trade: t });
     });
   }
@@ -1605,9 +1645,17 @@ function onlinePing(id, ip, bye) {
 // Only signed-in Google accounts with a verified email can read or post. Names shown are first names; emails are never sent.
 // Admins (env CHAT_ADMINS, comma-separated emails; defaults to the broker allow lists) can delete any message; everyone can delete their own.
 const CHAT_FILE = process.env.CHAT_FILE || path.join(DIR, 'chat.json'), CHAT_MAX_LEN = 500, CHAT_KEEP = 400, CHAT_SEEN_MS = 70000;
+// Messages clear automatically after CHAT_TTL_HOURS (default 24).
+const CHAT_TTL_MS = Math.max(0.0001, Number(process.env.CHAT_TTL_HOURS) || 24) * 3600000;
 let chatDb = { seq: 0, msgs: [] };
 try { chatDb = JSON.parse(fs.readFileSync(CHAT_FILE, 'utf8')); if (!Array.isArray(chatDb.msgs)) chatDb = { seq: 0, msgs: [] }; } catch (e) {}
 let chatSaveT = null;
+function chatPrune() {
+  const cut = Date.now() - CHAT_TTL_MS, n = chatDb.msgs.length;
+  chatDb.msgs = chatDb.msgs.filter((m) => m.at > cut);
+  if (chatDb.msgs.length !== n) chatSave();
+}
+setInterval(() => chatPrune(), 5 * 60000).unref();
 function chatSave() { clearTimeout(chatSaveT); chatSaveT = setTimeout(() => { try { fs.writeFileSync(CHAT_FILE + '.tmp', JSON.stringify(chatDb)); fs.renameSync(CHAT_FILE + '.tmp', CHAT_FILE); } catch (e) { console.error('could not save chat:', e.message); } }, 500); }
 const chatSeen = new Map(), chatRate = new Map();
 function chatUid(sub) { return crypto.createHmac('sha256', tradesDb.secret).update('chat:' + sub).digest('base64url').slice(0, 16); }
@@ -1622,10 +1670,11 @@ function chatOnline(now) {
 }
 function chatView(m, me) { return { id: m.id, at: m.at, from: m.from, name: m.name, pic: m.pic, to: m.to || null, text: m.text, mine: m.from === me }; }
 function chatState(sub, since) {
+  chatPrune();
   const u = tradesDb.users[sub], me = chatUid(sub), now = Date.now();
   chatSeen.set(me, { at: now, name: chatName(u), pic: /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(String(u.picture || '')) ? String(u.picture).slice(0, 500) : '' });
   const msgs = chatDb.msgs.filter((m) => m.id > since && (!m.to || m.to === me || m.from === me)).slice(-200).map((m) => chatView(m, me));
-  return { me, admin: chatIsAdmin(u), online: chatOnline(now), msgs, last: chatDb.seq, ids: since > 0 ? chatDb.msgs.filter((m) => !m.to || m.to === me || m.from === me).map((m) => m.id) : null };
+  return { me, admin: chatIsAdmin(u), online: chatOnline(now), msgs, last: chatDb.seq, ttlHours: Math.round(CHAT_TTL_MS / 360000) / 10, ids: since > 0 ? chatDb.msgs.filter((m) => !m.to || m.to === me || m.from === me).map((m) => m.id) : null };
 }
 
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
@@ -1743,7 +1792,7 @@ const server = http.createServer((req, res) => {
       });
     }
     if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
-    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
