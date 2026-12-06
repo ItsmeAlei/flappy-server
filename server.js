@@ -1337,7 +1337,7 @@ function mt5Sync(b) {
   return out.join('\n') + '\n';
 }
 async function mt5Quote(pair) {
-  if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+  if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
   mt5.want[pair] = Date.now();
   for (let i = 0; i < 40; i++) { const q = mt5.quotes[pair]; if (q && Date.now() - q.at < 6000) return q; await new Promise((ok) => setTimeout(ok, 250)); }
   throw new TLError('no price for ' + pair + ' from MT5 (is it in your broker\'s symbol list?)');
@@ -1352,13 +1352,13 @@ const MT5B = {
   name: 'MT5',
   conf: () => Object.assign(mt5Conf(), { demo: mt5.demo }),
   async snapshot() {
-    if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+    if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
     return { account: mt5.account, positions: mt5.positions.map((x) => Object.assign({}, x)) };
   },
   quote: mt5Quote,
   quoteToUsd: mt5QuoteToUsd,
   async place(o) {
-    if (!mt5Online()) throw new TLError('MT5 is offline. Turn on your PC with MT5 and the Aleiapps EA running.');
+    if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
     const id = String(o.nonce).slice(0, 40);
     mt5.cmds.push({ id, side: o.side, pair: o.pair, lots: o.lots, stop: o.stop, target: o.target });
     let wake = null; const w = () => { if (mt5.results[id] && wake) wake(); };
