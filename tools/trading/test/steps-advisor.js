@@ -2,7 +2,11 @@
 //   node tools/trading/test/run.js --steps tools/trading/test/steps-advisor.js              (signed out: sign-in prompt)
 //   ADVISOR_USER_DAILY=3 node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-advisor.js
 module.exports = async (page, t) => {
-  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuAdv'); await page.waitForSelector('#adv:not([hidden])'); };
+  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); 
+    const fab = await page.evaluate(() => { const b = document.getElementById('advBtn'), t = document.getElementById('tipsBtn'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect();
+      return { right: innerWidth - r.right, overlap: !(r.bottom <= q.top || r.top >= q.bottom || r.right <= q.left || r.left >= q.right), inMenu: !!document.querySelector('#appMenu #menuAdv') }; });
+    t.check(fab.right < 40 && !fab.overlap && !fab.inMenu, 'advisor button floats on the right, clear of Tips, not in Menu ' + JSON.stringify(fab));
+    await page.click('#advBtn'); await page.waitForSelector('#adv:not([hidden])'); };
   await open();
   t.check(await page.isHidden('#tipsBtn').catch(() => true), 'Tips button hidden while the advisor is open');
   if (!t.signedIn) {
