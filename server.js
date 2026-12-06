@@ -1307,7 +1307,7 @@ function mt5Conf() {
   return { key, allow, ready: key.length >= 24 && allow.length > 0, demo: false };
 }
 const MT5_ONLINE_MS = 15000;
-const mt5 = { at: 0, account: null, positions: [], quotes: {}, deals: {}, want: {}, cmds: [], results: {}, waiters: new Set(), demo: false, lastErr: '' };
+const mt5 = { at: 0, account: null, positions: [], quotes: {}, qerr: {}, deals: {}, want: {}, wantSent: {}, cmds: [], results: {}, waiters: new Set(), demo: false, lastErr: '' };
 function mt5Online() { return Date.now() - mt5.at < MT5_ONLINE_MS; }
 function mt5Pair(sym) { const m = /^([A-Z]{6})/.exec(String(sym || '').toUpperCase()); return m && FX_PAIRS.indexOf(m[1]) > -1 ? m[1] : null; }
 function mt5Sync(b) {
@@ -1320,7 +1320,9 @@ function mt5Sync(b) {
   mt5.positions = (Array.isArray(b.positions) ? b.positions : []).slice(0, 200).map((p) => ({
     id: String(p.ticket || ''), pair: mt5Pair(p.symbol), symbol: String(p.symbol || '').slice(0, 20), side: p.type === 'sell' ? 'sell' : 'buy',
     lots: n(p.volume), entry: n(p.open), stop: n(p.sl) || null, target: n(p.tp) || null, pnl: n(p.profit), opened: n(p.time) ? n(p.time) * 1000 : null }));
-  if (b.quotes && typeof b.quotes === 'object') Object.keys(b.quotes).slice(0, 60).forEach((s) => { const p = mt5Pair(s), q = b.quotes[s] || {}; if (p && n(q.bid) > 0 && n(q.ask) > 0) mt5.quotes[p] = { bp: n(q.bid), ap: n(q.ask), mid: (n(q.bid) + n(q.ask)) / 2, closed: !!q.closed, at: Date.now() }; });
+  if (b.quotes && typeof b.quotes === 'object') Object.keys(b.quotes).slice(0, 60).forEach((s) => { const p = mt5Pair(s), q = b.quotes[s] || {}; if (!p) return;
+    if (n(q.bid) > 0 && n(q.ask) > 0) { mt5.quotes[p] = { bp: n(q.bid), ap: n(q.ask), mid: (n(q.bid) + n(q.ask)) / 2, closed: !!q.closed, at: Date.now() }; delete mt5.qerr[p]; }
+    else if (q.err) mt5.qerr[p] = { why: String(q.err).slice(0, 40), at: Date.now() }; });
   // deals arrive newest first; sum every close of a position (partial closes) and keep the newest price as the exit
   const seen = {};
   (Array.isArray(b.deals) ? b.deals : []).slice(0, 500).forEach((d) => { const id = String(d.pos || ''); if (!id) return;
@@ -1332,16 +1334,27 @@ function mt5Sync(b) {
   // answer: one line per item, easy to read in MQL5. CMD|id|buy/sell|PAIR|lots|sl|tp  and  WANT|PAIR,PAIR
   const now = Date.now(); Object.keys(mt5.want).forEach((p) => { if (now - mt5.want[p] > 120000) delete mt5.want[p]; });
   const out = mt5.cmds.splice(0).map((c) => c.line || ['CMD', c.id, c.side, c.pair, c.lots, c.stop, c.target].join('|'));
-  const want = Object.keys(mt5.want); if (want.length) out.push('WANT|' + want.join(','));
+  const want = Object.keys(mt5.want); if (want.length) { out.push('WANT|' + want.join(',')); want.forEach((p) => { if (!mt5.wantSent[p] || mt5.wantSent[p] < mt5.want[p]) mt5.wantSent[p] = now; }); }
   out.push('OK|' + now);
   return out.join('\n') + '\n';
 }
 async function mt5Quote(pair) {
   if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
-  mt5.want[pair] = Date.now();
-  for (let i = 0; i < 40; i++) { const q = mt5.quotes[pair]; if (q && Date.now() - q.at < 6000) return q; await new Promise((ok) => setTimeout(ok, 250)); }
-  throw new TLError('MT5 sent no price for ' + pair + '. ' + ((mt5.ver || 1) < 3 ? 'Update the Aleiapps EA (Menu > MT5 > How to connect: download it again, replace the old file, compile, and put it back on the chart), then try again.' : 'Check that ' + pair + ' is in Market Watch in MT5 (right-click > Show All), then try again.'));
+  const t0 = Date.now(); mt5.want[pair] = t0;
+  for (let i = 0; i < 40; i++) { const q = mt5.quotes[pair]; if (q && Date.now() - q.at < 6000) return q; const qe = mt5.qerr[pair]; if (qe && qe.at > t0) break; await new Promise((ok) => setTimeout(ok, 250)); }
+  const e = mt5.qerr[pair], fresh = e && Date.now() - e.at < 15000, ver = mt5.ver || 1;
+  let msg = 'MT5 sent no price for ' + pair + '. ';
+  if (ver < 3) msg += 'The EA on MT5 is version ' + ver + ': update it (Menu > Trade now > MT5 > How to connect: download it again, replace the old file, compile, and put it back on the chart), then try again.';
+  else if (fresh && e.why === 'no symbol') msg += 'Your MT5 broker has no symbol called ' + pair + '. Check its name in Market Watch (right-click > Show All).';
+  else if (fresh) msg += 'MT5 has no price or chart history for it yet (' + e.why + '). Open a ' + pair + ' chart in MT5 once so it loads, then try again.';
+  else if (!mt5.wantSent[pair]) msg += 'The EA did not check in while waiting. Try again.';
+  else if (ver < 4) msg += 'The EA (version ' + ver + ') did not say why. Update it to version 4 (download it again and compile) so it can.';
+  else msg += 'The EA did not answer for it. Try again.';
+  if (fxWeekend()) msg += ' Also, forex is closed until Sunday 5 PM New York time, and MT5 refuses market orders while it is closed.';
+  throw new TLError(msg);
 }
+// forex closed: Friday 5 PM to Sunday 5 PM New York time (approximated in UTC as Fri 22:00 to Sun 22:00)
+function fxWeekend(d) { d = d || new Date(); const w = d.getUTCDay(), h = d.getUTCHours(); return w === 6 || (w === 5 && h >= 22) || (w === 0 && h < 22); }
 async function mt5QuoteToUsd(pair, px) {
   const q = pair.slice(3); if (q === 'USD') return 1;
   if (pair.slice(0, 3) === 'USD') return 1 / px;
@@ -1407,7 +1420,7 @@ function mt5Api(req, res, url) {
   if (url.pathname === '/api/mt5/status') {
     const sub = sessionUser(req), u = sub && tradesDb.users[sub];
     const allowed = !!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
-    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, eaVersion: mt5.ver || null, active: activeBroker() === MT5B };
+    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, eaVersion: mt5.ver || null, eaLatest: 4, fxClosed: fxWeekend(), active: activeBroker() === MT5B };
     if (!allowed) return send(res, 200, base);
     return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr }));
   }

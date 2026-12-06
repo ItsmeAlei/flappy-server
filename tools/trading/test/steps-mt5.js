@@ -25,8 +25,8 @@ module.exports = async (page, t) => {
   await page.evaluate((key) => {
     const ea = window.__ea = { positions: [], deals: [], results: [], want: [], cmds: [] };
     const tick = async () => {
-      const quotes = {}; ea.want.forEach((p) => { quotes[p] = p === 'EURUSD' ? { bid: 1.1, ask: 1.1001 } : { bid: 1.3, ask: 1.3002 }; });
-      const body = { v: 1, ver: 3, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
+      const quotes = {}; ea.want.forEach((p) => { quotes[p] = p === 'EURUSD' ? { bid: 1.1, ask: 1.1001 } : p === 'NZDCHF' ? { err: 'no symbol' } : { bid: 1.3, ask: 1.3002 }; });
+      const body = { v: 1, ver: 4, account: { login: '5550001', server: 'Demo-Server', company: 'Test Broker', currency: 'USD', demo: true, balance: 100000, equity: 100000 + ea.positions.reduce((a, p) => a + p.profit, 0), profit: ea.positions.reduce((a, p) => a + p.profit, 0), today: 0 },
         positions: ea.positions, quotes, deals: ea.deals, results: ea.results };
       const r = await fetch('/api/mt5/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT5-Key': key }, body: JSON.stringify(body) });
       const txt = await r.text();
@@ -41,6 +41,9 @@ module.exports = async (page, t) => {
   }, key);
   await page.waitForFunction(() => /Online/.test(document.getElementById('towBody').textContent) && /Test Broker/.test(document.getElementById('towBody').textContent), null, { timeout: 10000 });
   t.check(true, 'goes Online with the account once the EA checks in');
+  t.check(/EA version 4/.test(await page.textContent('#towBody')) && !/the latest is/.test(await page.textContent('#towBody')), 'pop-up shows EA version 4, no update warning');
+  const nq = await page.evaluate(() => fetch('/api/broker/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pair: 'NZDCHF', dir: 'long', stopPips: 30, targetPips: 60, riskPct: 0.5, account: 100000, rules: 'hs' }) }).then((r) => r.json()));
+  t.check(/no symbol called NZDCHF/.test(nq.error || ''), 'EA reason reaches the error: ' + nq.error);
   const bs = await page.evaluate(() => fetch('/api/broker/status').then((r) => r.json()));
   t.check(bs.allowed && bs.name === 'MT5' && bs.account && bs.account.balance === 100000, 'site broker is MT5 while the EA is online: ' + JSON.stringify({ name: bs.name, err: bs.error }));
   const o = await page.evaluate(() => fetch('/api/broker/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },

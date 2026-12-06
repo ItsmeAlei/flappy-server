@@ -14,7 +14,7 @@
 //| site after you tap Confirm there.                                 |
 //+------------------------------------------------------------------+
 #property copyright "Aleiapps LLC"
-#property version   "3.00"
+#property version   "4.00"
 
 #include <Trade\Trade.mqh>
 
@@ -93,7 +93,7 @@ void AddResult(string json)
 //+------------------------------------------------------------------+
 string BuildBody()
   {
-   string b = "{\"v\":1,\"ver\":3,\"account\":{";
+   string b = "{\"v\":1,\"ver\":4,\"account\":{";
    b += "\"login\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\"";
    b += ",\"server\":\"" + Esc(AccountInfoString(ACCOUNT_SERVER)) + "\"";
    b += ",\"company\":\"" + Esc(AccountInfoString(ACCOUNT_COMPANY)) + "\"";
@@ -163,14 +163,29 @@ string BuildBody()
    for(int i = 0; i < ArraySize(g_want); i++)
      {
       string sym = FindSymbol(g_want[i]);
-      if(sym == "") continue;
+      if(sym == "")
+        {
+         if(!first) b += ",";
+         first = false;
+         b += "\"" + g_want[i] + "\":{\"err\":\"no symbol\"}";
+         continue;
+        }
       double bid = SymbolInfoDouble(sym, SYMBOL_BID), ask = SymbolInfoDouble(sym, SYMBOL_ASK);
+      MqlTick tk;
+      if((bid <= 0 || ask <= 0) && SymbolInfoTick(sym, tk) && tk.bid > 0 && tk.ask > 0) { bid = tk.bid; ask = tk.ask; }
       if(bid <= 0 || ask <= 0)
         {
          // no live tick (weekend, or symbol just added): fall back to the last candle close
          double c = iClose(sym, PERIOD_M1, 0);
          if(c <= 0) c = iClose(sym, PERIOD_D1, 0);
-         if(c <= 0) continue;
+         if(c <= 0) { MqlRates r[]; if(CopyRates(sym, PERIOD_D1, 0, 1, r) == 1) c = r[0].close; }
+         if(c <= 0)
+           {
+            if(!first) b += ",";
+            first = false;
+            b += "\"" + g_want[i] + "\":{\"err\":\"no price, history loading\"}";
+            continue;
+           }
          bid = c; ask = c;
         }
       // market closed when the last tick is more than 10 minutes older than the server's clock
