@@ -88,7 +88,8 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
       t.check(r.status() === 200, 'fake Google sign-in');
     }
     await page.goto(base + '/');
-    await page.fill('#p', PW); await page.click('#b');
+    await page.waitForSelector('#appVer, #p:visible', { timeout: 20000 });
+    if (await page.locator('#p').isVisible().catch(() => false)) { await page.fill('#p', PW); await page.click('#b'); }
     await page.waitForSelector('#appVer', { timeout: 20000 });
     t.log('unlocked: ' + (await page.textContent('#appVer')).trim());
     await page.waitForTimeout(800);
