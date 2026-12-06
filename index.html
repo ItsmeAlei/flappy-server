@@ -26,8 +26,9 @@ canvas{width:100%;height:100%;display:block}
 #bioRow{position:absolute;left:8px;right:8px;top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5}
 #game.ready:not(.vs):not(.playing) #bioRow{display:flex}
 body:has([id$="odal"]:not([hidden])) #bioRow{display:none!important}
-#bioRow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(18,28,40,.62);border:2px solid transparent;border-radius:999px;padding:5px 11px;cursor:pointer}
-#bioRow button[aria-selected="true"]{background:#2f7de1;border-color:#fff}
+#bioRow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(18,28,40,.62);border:2px solid rgba(255,255,255,.9);border-radius:999px;padding:5px 11px;cursor:pointer;outline:2px solid rgba(10,20,30,.55);outline-offset:0}
+#bioRow button[aria-selected="true"]{background:#2f7de1;border-color:#fff;outline-color:#fff}
+#bioRow .bioLbl{flex:0 0 100%;text-align:center;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5),0 0 4px rgba(0,0,0,.45);margin-bottom:2px}
 #bioRow button.lk{opacity:.75}
 #bellBtn{position:absolute;top:70px;right:12px;padding:11px 12px;font-weight:700}
 #bellBtn #bellBadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e63946;color:#fff;font-size:12px;line-height:20px;text-align:center;padding:0 5px}
@@ -211,7 +212,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.97, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.98, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -497,7 +498,7 @@ function fmtDate(iso){
   return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 }
 function renderBioRow(){
-  var r=$("bioRow");if(!r||phase!=="ready"||vs)return;r.textContent="";
+  var r=$("bioRow");if(!r||phase!=="ready"||vs)return;r.textContent="";var lb=document.createElement("div");lb.className="bioLbl";lb.textContent="Select biome";r.appendChild(lb);
   var BUL={meadow:"#73c740",desert:"#e0a63c",snow:"#7cc8ea",lava:"#ff6a2a",jungle:"#2fa84a",nuclear:"#9bff2e"};
   BIOMES.forEach(function(b){
     var own=S.ownedB.indexOf(b.id)>-1;if(!own)return;var bt=document.createElement("button");bt.style.boxShadow="inset 0 -4px 0 "+(BUL[b.id]||"#fff");bt.setAttribute("role","tab");bt.setAttribute("aria-selected",S.biome===b.id?"true":"false");
@@ -2401,8 +2402,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.97",verShown="";
+var GAME_VERSION="1.0.98",verShown="";
 var PATCH=[
+["1.0.98",["Biome buttons now have a clear outline and a Select biome label above them"]],
 ["1.0.97",["3-player race results now have a Rematch button: the same players are invited again (and the same AI bots refill their slots)","The common AI is now called Common AI Bot"]],
 ["1.0.96",["New Biomes tab on the leaderboard: pick a biome and see the top scores with no revives or with revives (with revives shows how many were used). Only runs from now on count"]],
 ["1.0.95",["Testing row in Settings now reads Testing (tap for free coins)"]],
