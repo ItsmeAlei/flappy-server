@@ -36,6 +36,11 @@ starts the server. To update the live game: close the server window and run
 start.bat again. scores.json is never uploaded or overwritten.
 If Git is missing or there is no internet, start.bat just runs what you have.
 
+LIVE SERVER AUTO-DEPLOY (droplet)
+- Merging to main updates the live site only if the droplet pulls it. To install or repair that: sudo bash setup-autodeploy.sh
+  (systemd timer every minute: git fetch + reset --hard to origin/main, restart `flappy` when changed).
+  Check: sudo bash setup-autodeploy.sh status.  Update right now: sudo bash setup-autodeploy.sh run.
+
 TradeLocker (trading.aleiapps.com "Send to TradeLocker")
 - On the droplet: sudo bash setup-tradelocker.sh   (asks for demo/live, TradeLocker email, password, server, account number, and the Google email allowed to send orders)
 - Details are saved to /etc/flappy/tradelocker.env (root only), never to the repo. "sudo bash setup-tradelocker.sh remove" disconnects.
