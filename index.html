@@ -203,7 +203,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.80, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.81, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -406,7 +406,7 @@ var DEBUFFS={
  3:[{n:"Turbo",g:1,f:1,s:1.55,w:0,fog:0},{n:"Gravity Storm",g:1.4,f:0.85,s:1.1,w:0.5,fog:0},{n:"Blackout",g:1,f:1,s:1.15,w:0,fog:0,dark:1},{n:"Wild Gale",g:1,f:1,s:1.2,w:1.8,fog:0.4}]
 };
 var DBTIER={1:{c:"#ffd24a",d:8,gap:8,l:"MINOR"},2:{c:"#ff9f43",d:10,gap:6,l:"MAJOR"},3:{c:"#ff4d4d",d:12,gap:5,l:"EXTREME"}};
-var dbCur2=null,dbT2=0,dbCur=null,dbT=0,dbTier=0,dbNext=20,dbAnn=0,dbLast="";
+var dbCur2=null,dbT2=0,dbCur=null,dbT=0,dbTier=0,dbNext=13,dbAnn=0,dbLast="";
 var BNARROW={meadow:5,desert:10,snow:13,lava:16,jungle:19,nuclear:29};
 function bn(){return vs?1:1-(BNARROW[S.biome]||0)/100;}
 function dbMul(k){var ad=(k==="w"||k==="fog"),r=ad?0:1;[dbCur,dbCur2].forEach(function(d,i){if(!d||(i?dbT2:dbT)<=0)return;var v=d[k];if(v===undefined)return;if(ad)r+=v;else r*=v;});return r;}
@@ -415,7 +415,7 @@ var BINFO={meadow:"No biome hazard. 1x coins.",desert:"Hazard: Sand Storm. 1.1x 
 function cadd(n){n=Math.trunc(n)||0;S.coins=Math.max(0,S.coins+n);S.cp=(S.cp||0)+n;}
 function coinAdopt(c){if(typeof c!=="number"||!isFinite(c))return;S.srv=c;S.coins=Math.max(0,c+(S.cp||0));}
 function addCoins(n){var m=BMULT100[S.biome]||100;S.coinFrac=(S.coinFrac||0)+n*m;var w=Math.floor(S.coinFrac/100);S.coinFrac-=w*100;cadd(w);runCoins+=w;}
-function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/(BHARD[S.biome]||1)));}
+function dbGap(tier){return Math.max(3,Math.round(DBTIER[tier].gap/((BHARD[S.biome]||1)*1.5)));}
 function biomeDeb(tier){
   var b=S.biome;if(b==="meadow"||!BHARD[b])return null;
   var k=BSCALE[tier]*BHARD[b],d={g:1,f:1,s:1,w:0,fog:0,vfx:b,k:k,fogC:"225,232,240"};
@@ -440,11 +440,11 @@ function dbVfx(d){
   x.restore();
 }
 function dbGen(seed){
-  var rg=mulberry32((seed^0x5bd1e995)>>>0),s=[],at=15,last="";
+  var rg=mulberry32((seed^0x5bd1e995)>>>0),s=[],at=10,last="";
   while(at<900){
     var tier=at>=80?3:at>=40?2:1,pool=DEBUFFS[tier].filter(function(d){return d.n!==last;}),i=Math.floor(rg()*pool.length),d=pool[i];
     var idx=DEBUFFS[tier].indexOf(d),len=DBTIER[tier].d;
-    s.push({at:at,end:at+len,tier:tier,idx:idx});last=d.n;at+=len+(tier===1?7:tier===2?5:4);
+    s.push({at:at,end:at+len,tier:tier,idx:idx});last=d.n;at+=len+(tier===1?4.7:tier===2?3.3:2.7);
   }
   return s;
 }
@@ -463,7 +463,7 @@ function dbCheck(){
   dbCur2=null;dbT2=0;if(tier>=2&&score>=60){var p2=DEBUFFS[2].filter(function(d){return d!==dbCur&&d.n!==dbCur.n;});if(p2.length){dbCur2=p2[Math.floor(Math.random()*p2.length)];dbT2=dbT;}}
   try{SND.debuff();}catch(e){}
 }
-function dbReset(){dbCur2=null;dbT2=0;dbCur=null;dbT=0;dbTier=0;dbNext=20;dbAnn=0;dbLast="";}
+function dbReset(){dbCur2=null;dbT2=0;dbCur=null;dbT=0;dbTier=0;dbNext=13;dbAnn=0;dbLast="";}
 function triggerCollapse(){abReady=false;abProg=0;colT=COLDUR;graceT=0;vy=-FLAP*0.55;SND.collapse();pipes.forEach(function(q){if(!q.fall)q.fall=0.0001;});}
 var fcoins=[],pops=[];
 var CTIERS=[{v:1,p:0.75,c:"#ffc933",d:"#e29b0f",r:9},{v:5,p:0.2,c:"#ff6b6b",d:"#c0392b",r:11},{v:10,p:0.05,c:"#b57bff",d:"#7a3fd0",r:12}];
@@ -1728,7 +1728,7 @@ function aiVsStart(w){
   var seed=Math.floor(Math.random()*4294967295)>>>0;
     vs=null;reset();
   vs={ai:true,did:"ai-"+Date.now(),other:{name:AIT[aiTier].n,skin:AIT[aiTier].skin,acc:{}},wager:w,seed:seed,startLocal:Date.now()+3000,oppScore:0,oppDead:false,oppY:0,oppYs:0,mineDead:false,finished:false,bot:aiMakeBot(aiTier)};
-  vsRng=mulberry32(seed);vs.dbSched=dbGen(seed);vs.bid=BIOMES[Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
+  vsRng=mulberry32(seed);vs.dbSched=dbGen(seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
 }
 function aiMakeBot(t){
   var b={by:GY*0.45,vy:0,d:0,cd:0,clk:0,pend:0,pipe:null,aim:0,lapse:0,score:0,t:t,pk:"",rdy:false,chg:0,pwT:0,grace:0,bats:0,sh:false,god:false};
@@ -2096,7 +2096,7 @@ function startVersus(d){
   bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
   vs=null;reset();
   vs={did:d.did,other:d.other,wager:d.wager,seed:d.seed,startLocal:Date.now()+Math.max(0,d.startAt-d.now),oppScore:0,oppDead:false,oppY:0,oppYs:0,oppDist:0,mineDead:false,finished:false};
-  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=BIOMES[Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*BIOMES.length)].id;dbReset();hud();
+  vsRng=mulberry32(d.seed);vs.dbSched=dbGen(d.seed);vs.bid=["jungle","nuclear"][Math.floor(mulberry32((d.seed^0x9e3779b1)>>>0)()*2)];dbReset();hud();
 }
 function showVersusResult(d){
   vs=null;reset();hud();
@@ -2141,8 +2141,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.80",verShown="";
+var GAME_VERSION="1.0.81",verShown="";
 var PATCH=[
+["1.0.81",["Versus matches (players and AI) now only take place in the Jungle or Nuclear biome","Debuffs now appear 1.5x as often, in solo and versus"]],
 ["1.0.80",["Fixed Google login hanging on Logging in"]],
 ["1.0.79",["Google login no longer hangs: it now times out with a clear message"]],
 ["1.0.78",["Google login now shows the reason when it fails"]],
