@@ -1446,6 +1446,34 @@ function onlinePing(id, ip, bye) {
   return onlineSeen.size;
 }
 
+// ---- Chat for signed-in people on trading.aleiapps.com: one shared room plus direct messages ----
+// Stored in chat.json (git-ignored, env CHAT_FILE). Plain text only (the page escapes it), max 500 characters, rate-limited.
+// Only signed-in Google accounts with a verified email can read or post. Names shown are first names; emails are never sent.
+// Admins (env CHAT_ADMINS, comma-separated emails; defaults to the broker allow lists) can delete any message; everyone can delete their own.
+const CHAT_FILE = process.env.CHAT_FILE || path.join(DIR, 'chat.json'), CHAT_MAX_LEN = 500, CHAT_KEEP = 400, CHAT_SEEN_MS = 70000;
+let chatDb = { seq: 0, msgs: [] };
+try { chatDb = JSON.parse(fs.readFileSync(CHAT_FILE, 'utf8')); if (!Array.isArray(chatDb.msgs)) chatDb = { seq: 0, msgs: [] }; } catch (e) {}
+let chatSaveT = null;
+function chatSave() { clearTimeout(chatSaveT); chatSaveT = setTimeout(() => { try { fs.writeFileSync(CHAT_FILE + '.tmp', JSON.stringify(chatDb)); fs.renameSync(CHAT_FILE + '.tmp', CHAT_FILE); } catch (e) { console.error('could not save chat:', e.message); } }, 500); }
+const chatSeen = new Map(), chatRate = new Map();
+function chatUid(sub) { return crypto.createHmac('sha256', tradesDb.secret).update('chat:' + sub).digest('base64url').slice(0, 16); }
+function chatName(u) { const n = String((u && u.name) || '').trim().split(/\s+/)[0] || 'Trader'; return n.slice(0, 24); }
+function chatAdmins() { return String(process.env.CHAT_ADMINS || process.env.CT_ALLOW || process.env.TL_ALLOW || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean); }
+function chatIsAdmin(u) { return !!(u && u.emailVerified && chatAdmins().indexOf(String(u.email || '').toLowerCase()) > -1); }
+function chatClean(t) { return String(t || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, CHAT_MAX_LEN); }
+function chatOnline(now) {
+  const out = [];
+  for (const [uid, v] of chatSeen) { if (now - v.at > CHAT_SEEN_MS) chatSeen.delete(uid); else out.push({ id: uid, name: v.name, pic: v.pic }); }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+function chatView(m, me) { return { id: m.id, at: m.at, from: m.from, name: m.name, pic: m.pic, to: m.to || null, text: m.text, mine: m.from === me }; }
+function chatState(sub, since) {
+  const u = tradesDb.users[sub], me = chatUid(sub), now = Date.now();
+  chatSeen.set(me, { at: now, name: chatName(u), pic: /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(String(u.picture || '')) ? String(u.picture).slice(0, 500) : '' });
+  const msgs = chatDb.msgs.filter((m) => m.id > since && (!m.to || m.to === me || m.from === me)).slice(-200).map((m) => chatView(m, me));
+  return { me, admin: chatIsAdmin(u), online: chatOnline(now), msgs, last: chatDb.seq, ids: since > 0 ? chatDb.msgs.filter((m) => !m.to || m.to === me || m.from === me).map((m) => m.id) : null };
+}
+
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
 setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
@@ -1497,6 +1525,36 @@ const server = http.createServer((req, res) => {
       const ccys = String(url.searchParams.get('ccy') || '').toUpperCase().split(',').filter((c) => /^[A-Z]{3}$/.test(c)).slice(0, 4);
       if (!/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to) || to < from || !ccys.length) return send(res, 400, { error: 'bad request' });
       return newsBetween(from, to, ccys).then((events) => send(res, 200, { events, liveFeed: !!ffCache.events }), () => send(res, 200, { events: [] }));
+    }
+    if (url.pathname === '/api/chat' || url.pathname === '/api/chat/delete') {
+      const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+      if (!u) return send(res, 401, { error: 'Sign in with Google to chat.' });
+      if (!u.emailVerified) return send(res, 403, { error: 'Your Google email must be verified to chat.' });
+      if (req.method === 'GET' && url.pathname === '/api/chat') return send(res, 200, chatState(sub, Math.max(0, Number(url.searchParams.get('since')) || 0)));
+      if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+      if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+      return readBody(req, (b) => {
+        b = b || {}; const me = chatUid(sub), now = Date.now();
+        if (url.pathname === '/api/chat/delete') {
+          const id = Number(b.id), i = chatDb.msgs.findIndex((m) => m.id === id);
+          if (i < 0) return send(res, 404, { error: 'not found' });
+          if (chatDb.msgs[i].from !== me && !chatIsAdmin(u)) return send(res, 403, { error: 'You can only delete your own messages.' });
+          chatDb.msgs.splice(i, 1); chatSave(); return send(res, 200, { ok: true });
+        }
+        const text = chatClean(b.text), to = b.to ? String(b.to) : null;
+        if (!text) return send(res, 400, { error: 'Write a message first.' });
+        if (to && (!/^[A-Za-z0-9_-]{16}$/.test(to) || to === me)) return send(res, 400, { error: 'Pick someone who is online.' });
+        if (to && !chatSeen.has(to) && !chatDb.msgs.some((m) => (m.from === to && m.to === me) || (m.from === me && m.to === to))) return send(res, 400, { error: 'That person is no longer online.' });
+        const r = chatRate.get(me) || { t: [], last: 0 }; r.t = r.t.filter((x) => now - x < 60000);
+        if (now - r.last < 600 || r.t.length >= 15) return send(res, 429, { error: 'Slow down a little.' });
+        r.t.push(now); r.last = now; chatRate.set(me, r);
+        const v = chatSeen.get(me) || { name: chatName(u), pic: '' };
+        const m = { id: ++chatDb.seq, at: now, from: me, name: v.name, pic: v.pic, to, text };
+        chatDb.msgs.push(m);
+        const rooms = chatDb.msgs.filter((x) => !x.to), dms = chatDb.msgs.filter((x) => x.to);
+        if (rooms.length > CHAT_KEEP || dms.length > CHAT_KEEP * 2) chatDb.msgs = rooms.slice(-CHAT_KEEP).concat(dms.slice(-CHAT_KEEP * 2)).sort((a, c) => a.id - c.id);
+        chatSave(); return send(res, 200, { ok: true, msg: chatView(m, me) });
+      }, 4096);
     }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
