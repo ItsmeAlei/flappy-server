@@ -487,7 +487,7 @@ function fxMonday(dateStr) { const t = new Date(dateStr.slice(0, 10) + 'T00:00:0
 // Closed candles never change, so after the first pull only candles since the last stored one are fetched.
 const FX_STORE_FILE = process.env.FX_CACHE_FILE || path.join(DIR, 'fx-cache.json');
 const SERIES_TTL = { '1min': 60000, '5min': 5 * 60000, '15min': 15 * 60000, '1h': 60 * 60000, '4h': 2 * 3600000, '1day': 12 * 3600000, '1week': 12 * 3600000 };
-const SERIES_MAX = { '1min': 5000, '5min': 5000, '15min': 3200, '1h': 3400, '4h': 2400, '1day': 600, '1week': 600 };
+const SERIES_MAX = { '1min': 5000, '5min': 5000, '15min': 5000, '1h': 5000, '4h': 2400, '1day': 600, '1week': 600 };
 // depth of series stored before PR 19; a deeper SERIES_MAX triggers one full refetch to backfill
 const SERIES_OLD_MAX = { '15min': 800, '1h': 900, '4h': 1300, '1day': 400, '1week': 600 };
 let fxStore = { series: {}, at: {}, price: {}, depth: {} };
@@ -564,12 +564,14 @@ async function fxData(pair) {
 
 // Candle history for the replay simulator. period -> candle size, how far back the replay starts, and cache time.
 // intervals: chart timeframes the user can switch to for that period (1min and 5min only cover the last days/weeks)
+const SIM_ALL_TF = ['1min', '5min', '15min', '1h', '4h', '1day', '1week'];
+// every timeframe is allowed; the page greys out the ones whose history doesn't reach the replay date and says why
 const SIM_PERIODS = {
-  '1w': { interval: '15min', days: 7, intervals: ['1min', '5min', '15min', '1h', '4h', '1day'] },
-  '1m': { interval: '1h', days: 30, intervals: ['5min', '15min', '1h', '4h', '1day'] },
-  '3m': { interval: '4h', days: 91, intervals: ['1h', '4h', '1day', '1week'] },
-  '6m': { interval: '4h', days: 182, intervals: ['1h', '4h', '1day', '1week'] },
-  '1y': { interval: '1day', days: 365, intervals: ['4h', '1day', '1week'] },
+  '1w': { interval: '15min', days: 7, intervals: SIM_ALL_TF },
+  '1m': { interval: '1h', days: 30, intervals: SIM_ALL_TF },
+  '3m': { interval: '4h', days: 91, intervals: SIM_ALL_TF },
+  '6m': { interval: '4h', days: 182, intervals: SIM_ALL_TF },
+  '1y': { interval: '1day', days: 365, intervals: SIM_ALL_TF },
 };
 async function simCandles(pair, period, interval) {
   const cfg = SIM_PERIODS[period], now = Date.now(), iv = interval || cfg.interval;
