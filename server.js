@@ -906,6 +906,10 @@ const T_PROGRAMS = {
   hg: { sizes: [5000, 10000, 20000], daily: () => 0.03, max: () => 0.06 },
   bc: { sizes: [20000, 100000, 250000], daily: () => null, max: () => 0.05 },
   bcf: { sizes: [20000, 100000, 250000], daily: () => 0.03, max: () => 0.04 },
+  // Alpha Capital Group (third-party summaries, Oct 2026): static daily and max loss. Must match the ACG entries of PROGRAMS on the page.
+  ap: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.05, max: () => 0.10 },
+  as: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.04, max: () => 0.10 },
+  ao: { sizes: [5000, 10000, 25000, 50000, 100000, 200000], daily: () => 0.03, max: () => 0.06 },
 };
 const T_RISK = 0.01, LOT = 100000;
 
@@ -1269,7 +1273,7 @@ async function brokerApi(req, res, p, sub) {
       if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'bad pair or direction' });
       if (!(lots >= 0.01 && lots <= 100)) return send(res, 400, { error: 'bad lot size' });
       if (!(stop > 0) || !(target > 0)) return send(res, 400, { error: 'A stop and a target are required.' });
-      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: /^(lp|lf|ld|ldi)$/.test(String(b.rules)) ? 'Lucid Trading accounts trade futures, so sending orders only works with a The5ers program.' : 'Pick a The5ers program and account size.' });
+      if (!prog || prog.sizes.indexOf(acctSize) < 0) return send(res, 400, { error: /^(lp|lf|ld|ldi)$/.test(String(b.rules)) ? 'Lucid Trading accounts trade futures, so sending orders only works with a The5ers or Alpha Capital program.' : 'Pick a The5ers or Alpha Capital program and account size.' });
       const rules = { daily: prog.daily(acctSize), max: prog.max(acctSize) };
       if (brokerBusy) return send(res, 409, { error: 'Another order is being sent. Wait a moment.' });
       if (brokerRecent['p:' + pair] && now - brokerRecent['p:' + pair].at < 60000) return send(res, 409, { error: 'An order for ' + pair + ' was sent less than a minute ago.', duplicate: true });

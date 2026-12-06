@@ -46,3 +46,10 @@ cTrader (The5ers) — "Send to cTrader"
 - On the droplet: sudo bash setup-ctrader.sh   (asks for demo/live, Client ID, Client Secret, access token, refresh token, account number, and the Google email allowed to send orders)
 - Saved to /etc/flappy/ctrader.env (root only). Refreshed tokens are kept in ctrader-tokens.json next to server.js (git-ignored). "sudo bash setup-ctrader.sh remove" disconnects.
 - If both cTrader and TradeLocker are set up, cTrader is used.
+
+TRADING SITE VERSION (trading.aleiapps.com)
+-------------------------------------------
+The trading page header shows "Beta Version 1.0.N". It lives in one place: the
+element id="appVer" inside the encrypted page (site/trading/data.json). Every
+merged pull request that changes the trading site bumps the last number by one
+(1.0.0, 1.0.1, 1.0.2, ...). Started at 1.0.0 on 2026-12-06.
