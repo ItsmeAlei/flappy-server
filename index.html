@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.89, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.90, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1754,7 +1754,7 @@ function aiRow(box){
     row.appendChild(vb);row.appendChild(b);box.appendChild(row);
   });
 }
-var AIT=[{id:"common",n:"AI Bot",max:20,win:40,mult:1,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:25,mult:1.15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:15,mult:1.3,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:11,mult:1.45,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
+var AIT=[{id:"common",n:"AI Bot",max:20,win:49,mult:1,c:"#8b97a6",skin:"classic",sg:7,lp:0.05,hm:1,pw:"The AI flies like a person: it reacts late and sometimes slips."},{id:"rare",n:"Rare AI",max:50,win:34,mult:1.15,c:"#a855f7",skin:"panda",sg:6,lp:0.03,hm:0.6,pw:"Sharper flying, plus a rare skill: Egg Shield or Nine Lives."},{id:"legendary",n:"Legendary AI",max:100,win:24,mult:1.3,c:"#f5a623",skin:"f22",sg:5,lp:0.015,hm:0.3,pw:"Precise flying, plus a legendary power: Booster, Bats or Pipe Collapse."},{id:"godlike",n:"Godlike AI",max:500,win:20,mult:1.45,c:"#4de8ff",skin:"godcat",sg:4,lp:0.005,hm:0.1,pw:"Near-perfect flying, plus Godmode: triple-speed invulnerable flight."}],aiTier=0;
 function aiRender(w){
   var T=AIT[aiTier],b=$("dBody");b.textContent="";$("dMsg").textContent="";
   var tr=document.createElement("div");tr.className="chips";
@@ -2347,8 +2347,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.89",verShown="";
+var GAME_VERSION="1.0.90",verShown="";
 var PATCH=[
+["1.0.90",["You win 9 percentage points more often against every AI tier again (Bot 49%, Rare 34%, Legendary 24%, Godlike 20%)"]],
 ["1.0.89",["Coinflip AI renamed to Coinflip","You now win 10 percentage points more often against every AI tier (Bot 40%, Rare 25%, Legendary 15%, Godlike 11%)","Coin multipliers by rarity on AI wins: Common x1, Rare x1.15, Legendary x1.3, Godlike x1.45, for both Coinflip and Challenge"]],
 ["1.0.88",["1v1 challenge is back as its own row at the top of the Duels list: tap Challenge, then pick an online player"]],
 ["1.0.87",["3-player race now opens a lobby: other players can join it from their Duels list, and you can still invite people into it","Versus renamed to Challenge, Flip and Duel AI renamed to Coinflip"]],

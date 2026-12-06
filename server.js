@@ -127,7 +127,7 @@ const ONLINE_TTL = 30 * 1000;
 const DUEL_TTL = 60 * 1000;
 const DUEL_KEEP = 24 * 3600 * 1000;
 const MAX_WAGER = 100000;
-const AI_TIERS = { common: { max: 20, win: 40, mult: 1 }, rare: { max: 50, win: 25, mult: 1.15 }, legendary: { max: 100, win: 15, mult: 1.3 }, godlike: { max: 500, win: 11, mult: 1.45 } };
+const AI_TIERS = { common: { max: 20, win: 49, mult: 1 }, rare: { max: 50, win: 34, mult: 1.15 }, legendary: { max: 100, win: 24, mult: 1.3 }, godlike: { max: 500, win: 20, mult: 1.45 } };
 const aiGain = (tier, w) => Math.round(w * tier.mult);
 const CHAT_WINDOW = 15 * 60 * 1000;
 function cleanMsg(t) {
@@ -360,7 +360,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.89';
+const GAME_VERSION = '1.0.90';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
