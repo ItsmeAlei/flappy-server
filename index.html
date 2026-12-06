@@ -217,7 +217,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.106, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.107, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1749,17 +1749,7 @@ var myPubId="";
 function leaveChat(){if(chatDid&&dMode==="rematch"){try{fetch("/api/duel/chat/leave",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({id:myId,did:chatDid})});}catch(e){}}}
 window.addEventListener("pagehide",function(){leaveChat();bgStop(true);});
 function dCloseFull(){bgStop(true);leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;setTimeout(dNext,50);}
-function dClose(){
-  if(dMode==="rematch"&&chatDid&&dCur&&dCur.other&&!chatLeft){
-    bgStop(true);
-    var snap={did:chatDid,other:dCur.other,dc:dCur,count:chatMsgs.length,until:Date.now()+300000,title:$("dTitle").textContent,tm:0};
-    clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;
-    mini=snap;
-    chatMsgs.slice(-3).forEach(function(m){toastMsg(m);});
-    snap.tm=setInterval(bgPoll,2000);setTimeout(dNext,50);return;
-  }
-  dCloseFull();
-}
+function dClose(){dCloseFull();}
 var mini=null,chatMsgs=[];
 function bgStop(leave){
   if(!mini)return;clearInterval(mini.tm);
@@ -2418,8 +2408,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.106",verShown="";
+var GAME_VERSION="1.0.107",verShown="";
 var PATCH=[
+["1.0.107",["Closing the post-match chat now really leaves it, so the other player is told straight away that you left the chat"]],
 ["1.0.106",["God Cat and Titan are now immune to 50% of debuffs (an Immune popup shows when one is dodged)"]],
 ["1.0.105",["Log in button moved to the centre, under the biome picker, with a note that logging in saves your progress"]],
 ["1.0.104",["Website update log tidied up: removed the Update log subtitle and the updates count"]],
