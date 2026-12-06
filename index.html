@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.82, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.83, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -516,7 +516,7 @@ function flap(){
 }
 function die(){
   var pk=psKind();if(pk==="egg"&&!shUsed||pk==="lives"&&Math.random()<0.15){if(pk==="egg")shUsed=true;graceT=1;vy=-FLAP*0.6;pops.push({x:BX+30,y:by-30,txt:pk==="egg"?"Egg cracked!":"Nine Lives!",life:1.2,c:"#7dffb0"});try{SND.boost();}catch(e){}return;}
-  if(vs){phase="over";overT=0;overReady=false;SND.die();vs.mineDead=true;if(vs.ai){vs.finished=true;hud();setTimeout(function(){aiVsEnd(false);},900);return;}vsReport();hud();return;}
+  if(vs){phase="over";overT=0;overReady=false;SND.die();vs.mineDead=true;if(vs.ai){vs.myFinal=score;if(vs.oppDead||vs.bot.score>score){aiFinish(false);}else{hud();}return;}vsReport();hud();return;}
   phase="over";overT=0;overReady=false;SND.die();
   if(score>S.best){S.best=score;S.bestDate=new Date().toISOString();}
   if(score>0){recordPeriods(score);postScore(score);}
@@ -570,6 +570,28 @@ function moveClouds(dt){
     if(c.x+90*c.s<0)clouds[i]=newCloud(false);
   }
 }
+function worldStep(dt,sp){
+  off=(off+sp*dt)%24;
+  for(var i=0;i<pipes.length;i++){pipes[i].x-=sp*dt;if(pipes[i].fall)pipes[i].fall+=dt;if(pipes[i].eat)pipes[i].eat+=dt;}
+  pipes=pipes.filter(function(p){return p.x+PW>-10&&!(p.fall>2.1)});
+  var l=pipes[pipes.length-1];
+  var dsp=Math.max(135,SPACE*dbMul("sp")*bn());
+  if(!l||W-l.x>=dsp){
+    var gpn=GAP*bn()*dbMul("gap")*(psKind()==="cool"&&Math.random()<0.25?1.12:1)*(1+Math.max(0,(200-dsp)/200)*0.6),lo=gpn/2+50,hi=GY-gpn/2-50;
+    var ngy=lo+rnd()*(hi-lo);
+    if(l&&l.gp){var tfr=Math.max(0.15,(dsp-PW-2*R)/(SPD*dbMul("s"))),alw=(l.gp+gpn)/2-2*R+130*tfr;ngy=Math.max(lo,Math.min(hi,Math.max(l.gy-alw,Math.min(l.gy+alw,ngy))));}
+    if(l&&!vs&&Math.random()<0.6){
+      var tr=pickTier(),cy=(l.gy+ngy)/2+(Math.random()-0.5)*110;
+      cy=Math.max(45,Math.min(GY-45,cy));
+      fcoins.push({x:(l.x+W+10)/2+PW/2,y:cy,v:tr.v,c:tr.c,d:tr.d,r:tr.r,p:Math.random()*6.28});
+    }
+    pipes.push({x:W+10,gy:ngy,gp:gpn,s:false,fall:colT>0?0.0001:0});
+  }
+}
+function aiFinish(won){
+  if(!vs||!vs.ai||vs.finished)return;
+  vs.finished=true;phase="over";overT=0;overReady=false;hud();setTimeout(function(){aiVsEnd(won);},900);
+}
 function update(dt){
   t+=dt;moveClouds(dt);moveRain(dt);
   for(var pi=pops.length-1;pi>=0;pi--){pops[pi].life-=dt;pops[pi].y-=30*dt;if(pops[pi].life<=0)pops.splice(pi,1);}
@@ -577,6 +599,7 @@ function update(dt){
   if(phase==="over"){
     overT+=dt;if(!overReady&&overT>0.6){overReady=true;hud();}
     if(by+R<GY){vy+=GRAV*dt;by+=vy*dt;if(by+R>GY)by=GY-R;}
+    if(vs&&vs.ai&&vs.mineDead&&!vs.finished){for(var ws=0;ws<3;ws++){dbSync();var wsp=SPD*dbMul("s");dist+=wsp*dt;worldStep(dt,wsp);aiBotTick(dt,wsp);if(vs.finished)break;}}
     return;
   }
   if(frozen>0){frozen-=dt;vy=0;return;}
@@ -595,22 +618,7 @@ function update(dt){
     if(titanOn)pipes.forEach(function(p){if(!p.fall&&!p.eat&&p.x<BX+70){p.fall=0.0001;if(!vs){addCoins(1);pops.push({x:BX+40,y:by-40,txt:"+1",life:0.8,c:"#ffd24a"});}}});
     if(boostT<=0){boostT=0;godOn=false;titanOn=false;graceT=0.7;vy=0;}
   }else{vy+=GRAV*dbMul("g")*dt;var wn=dbMul("w");if(wn)vy+=wn*260*Math.sin((vs?dbWT:t)*2.3)*Math.cos((vs?dbWT:t)*0.7+1)*dt*3;by+=vy*dt;}
-  off=(off+sp*dt)%24;
-  for(var i=0;i<pipes.length;i++){pipes[i].x-=sp*dt;if(pipes[i].fall)pipes[i].fall+=dt;if(pipes[i].eat)pipes[i].eat+=dt;}
-  pipes=pipes.filter(function(p){return p.x+PW>-10&&!(p.fall>2.1)});
-  var l=pipes[pipes.length-1];
-  var dsp=Math.max(135,SPACE*dbMul("sp")*bn());
-  if(!l||W-l.x>=dsp){
-    var gpn=GAP*bn()*dbMul("gap")*(psKind()==="cool"&&Math.random()<0.25?1.12:1)*(1+Math.max(0,(200-dsp)/200)*0.6),lo=gpn/2+50,hi=GY-gpn/2-50;
-    var ngy=lo+rnd()*(hi-lo);
-    if(l&&l.gp){var tfr=Math.max(0.15,(dsp-PW-2*R)/(SPD*dbMul("s"))),alw=(l.gp+gpn)/2-2*R+130*tfr;ngy=Math.max(lo,Math.min(hi,Math.max(l.gy-alw,Math.min(l.gy+alw,ngy))));}
-    if(l&&!vs&&Math.random()<0.6){
-      var tr=pickTier(),cy=(l.gy+ngy)/2+(Math.random()-0.5)*110;
-      cy=Math.max(45,Math.min(GY-45,cy));
-      fcoins.push({x:(l.x+W+10)/2+PW/2,y:cy,v:tr.v,c:tr.c,d:tr.d,r:tr.r,p:Math.random()*6.28});
-    }
-    pipes.push({x:W+10,gy:ngy,gp:gpn,s:false,fall:colT>0?0.0001:0});
-  }
+  worldStep(dt,sp);
   if(batsLeft>0){for(var ei=0;ei<pipes.length&&batsLeft>0;ei++){var ep=pipes[ei];if(!ep.eat&&!ep.fall&&ep.x<W-30&&ep.x+PW>BX-R-6){ep.eat=0.0001;batsLeft--;}}if(batsLeft<=0){batsLeft=0;graceT=Math.max(graceT,0.3);}}
   for(var ci=fcoins.length-1;ci>=0;ci--){
     var fc=fcoins[ci];fc.x-=sp*dt;
@@ -1192,7 +1200,7 @@ function draw(){
   for(var gx=-off;gx<W;gx+=24)x.fillRect(gx,GY,12,12);
   drawScenery(B);drawLavaFx(B);drawNuclearFx(B);
   var ang=phase==="ready"?0:Math.max(-0.5,Math.min(1.2,vy/550));
-  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"&&!(vs.ai&&vs.mineDead)){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
+  if(vs&&vs.oppY&&!vs.oppDead&&phase!=="ready"){vs.oppYs=vs.oppYs?vs.oppYs+(vs.oppY-vs.oppYs)*0.5:vs.oppY;if(!window.ghostCv){ghostCv=document.createElement("canvas");ghostCv.width=ghostCv.height=110;}var gc=ghostCv.getContext("2d");gc.clearRect(0,0,110,110);drawBird(gc,55,55,R,0,Object.assign({},skin(vs.other.skin||"classic"),{rarity:"common"}),vs.other.acc||{});var gdx=0;if(vs.ai)gdx=vs.oppDist-dist;else{var est=(vs.oppDist||0)+(vs.oppDead?0:(vs.oppVel||0)*Math.min(300,performance.now()-(vs.oppAt||0)));vs.oppDs=(vs.oppDs===undefined?est:vs.oppDs+(est-vs.oppDs)*0.5);gdx=vs.oppDs-dist;}if(BX+gdx>-R&&BX+gdx<W+R){x.save();x.globalAlpha=0.5;x.drawImage(ghostCv,BX+gdx-55,vs.oppYs-55);x.restore();}}
   drawingMain=true;drawBird(x,BX,by,R,ang,skin(S.skin),S.acc);drawingMain=false;
   if(dbT>0&&dbCur&&phase==="play"){
     var fg=dbMul("fog");
@@ -1223,7 +1231,7 @@ function draw(){
   if(colT>0)label("COLLAPSE "+colT.toFixed(1)+"s",24,150);
   if(batsLeft>0)label("BATS: "+batsLeft+" pipes left",22,150);
   abUI();
-  if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed)":""),16,130);}
+  if(vs){label("vs "+vs.other.name+": "+vs.oppScore+(vs.oppDead?" (crashed, beat it!)":vs.mineDead?" (needs "+(score+1)+")":""),16,130);}
   if(vs&&phase==="ready"){var rem=Math.ceil((vs.startLocal-Date.now())/1000);label(rem>0?String(rem):"GO!",90,220);label("Both fly the same course. First to crash loses!",14,280);label("Random biome: "+biome("").name,16,354);label("Debuffs from 15s, harder at 40s and 80s",13,328);var ak=abKind();if(ak)label("Your ability recharges every "+VSNEED+" points",13,304);}
   if(vs&&phase==="over"){label("You crashed: "+score,34,190);label("Match over",20,236);}
   if(!vs&&phase==="ready"){label("Tap to flap",34,200);label("Space, click or tap",16,238);}
@@ -1746,7 +1754,7 @@ function aiSay(txt,c){pops.push({x:W/2-60,y:150,txt:txt,life:1.8,c:c||"#fff"});}
 function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)/0.5;}
 function aiBotTick(dt,sp){
   var v=vs;if(!v||!v.ai||v.finished)return;var b=v.bot;
-  if(v.oppDead)return;
+  if(v.oppDead){if(!v.mineDead&&score>v.botFinal)aiFinish(true);return;}
   var bbm=b.pwT>0?(b.god?3:b.pk==="boost"?1.5:1):1;b.d+=sp*bbm*dt;if(b.d<dist-80)b.d=dist-80;if(b.d>dist+W-BX-30)b.d=dist+W-BX-30;if(b.pwT>0){b.pwT-=dt;if(b.pwT<=0){b.pwT=0;b.god=false;b.grace=0.7;}}if(b.grace>0)b.grace-=dt;
   if(!b.rdy&&b.pwT<=0&&(b.pk==="boost"||b.pk==="bats"||b.pk==="collapse"||b.pk==="god")&&b.chg>=15)b.rdy=true;
   if(b.rdy&&b.pwT<=0&&(b.pk==="boost"||b.pk==="god"||b.pk==="bats")&&b.pipe){b.rdy=false;b.chg=0;if(b.pk==="bats"){b.bats=20;aiSay(AIT[b.t].n+": Bats!",AIT[b.t].c);}else{b.pwT=BOOST;b.god=b.pk==="god";aiSay(AIT[b.t].n+": "+(b.god?"Godmode!":"Booster!"),AIT[b.t].c);}}
@@ -1783,7 +1791,8 @@ function aiBotTick(dt,sp){
   }
   for(var m=0;m<pipes.length;m++){var pm=pipes[m];if(!pm.bs&&pm.x+PW<bx-R){pm.bs=true;b.score++;b.chg++;if(b.bats>0){b.bats--;if(b.bats<=0)b.grace=0.3;}}}
   v.oppScore=b.score;
-  if(dead&&!v.mineDead){v.oppDead=true;v.finished=true;v.botFinal=b.score;phase="over";overT=0;overReady=false;hud();setTimeout(function(){aiVsEnd(true);},900);}
+  if(v.mineDead&&b.score>v.myFinal){aiFinish(false);return;}
+  if(dead){v.oppDead=true;v.botFinal=b.score;if(v.mineDead||b.score<score)aiFinish(true);}
 }
 function aiVsEnd(won){
   if(!vs||!vs.ai)return;var w=vs.wager,my=score,bot=vs.botFinal||0;
@@ -2158,8 +2167,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.82",verShown="";
+var GAME_VERSION="1.0.83",verShown="";
 var PATCH=[
+["1.0.83",["Versus: if you crash with the higher score, the match only ends when your opponent passes your score or crashes too (and the same if your opponent crashes first)"]],
 ["1.0.82",["Challenges now show a notification in the top right while you are playing, and the challenge window pops up as soon as your run ends","Fixed challenges sometimes never popping up"]],
 ["1.0.81",["Versus matches (players and AI) now only take place in the Jungle or Nuclear biome","Debuffs now appear 1.5x as often, in solo and versus"]],
 ["1.0.80",["Fixed Google login hanging on Logging in"]],

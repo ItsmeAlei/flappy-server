@@ -173,13 +173,11 @@ function vsResolve(d) {
   const a = rp(d.from), b = rp(d.to);
   [a, b].forEach((r) => { if (!r.dead && now > d.startAt + 20000 && now - r.t > 20000) r.dead = true; });
   const timeout = now - d.startAt > 10 * 60 * 1000;
-  const end = a.dead || b.dead || timeout;
+  const end = (a.dead && b.dead) || (a.dead && b.score > a.score) || (b.dead && a.score > b.score) || timeout;
   if (!end) return;
   d.status = 'done'; d.doneAt = now;
   d.scores = { [d.from]: a.score, [d.to]: b.score };
-  if (a.dead && !b.dead) d.winner = d.to;
-  else if (b.dead && !a.dead) d.winner = d.from;
-  else d.winner = a.score === b.score ? null : (a.score > b.score ? d.from : d.to);
+  d.winner = a.score === b.score ? null : (a.score > b.score ? d.from : d.to);
   settleDuel(d);
 }
 function expireDuels() {
@@ -297,7 +295,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.82';
+const GAME_VERSION = '1.0.83';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
