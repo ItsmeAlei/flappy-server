@@ -400,7 +400,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.103';
+const GAME_VERSION = '1.0.104';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -427,7 +427,7 @@ function renderSite(html) {
     list.forEach((p) => { const n = num(p[0]); if (n >= lo && n <= hi) (p[1] || []).forEach((x) => notes.push(x)); });
     if (!notes.length) return;
     const shown = notes.slice(0, 8).map((x) => String(x).replace(/\.$/, ''));
-    rows += '<li><time>Beta 1.0.' + lo + ' to 1.0.' + hi + '</time><b>' + (hi - lo + 1) + ' updates</b><span>' + escH(shown.join('. ') + (notes.length > 8 ? '. And more.' : '.')) + '</span></li>\n        ';
+    rows += '<li><time>Beta 1.0.' + lo + ' to 1.0.' + hi + '</time><span>' + escH(shown.join('. ') + (notes.length > 8 ? '. And more.' : '.')) + '</span></li>\n        ';
   };
   for (let e = M; e >= 70; e -= 10) block(e - 9, e);
   block(56, 60);
