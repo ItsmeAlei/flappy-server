@@ -1314,7 +1314,7 @@ function mt5Sync(b) {
   if (!b || typeof b !== 'object') return null;
   const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
   const a = b.account || {};
-  mt5.at = Date.now(); mt5.demo = !!a.demo;
+  mt5.at = Date.now(); mt5.demo = !!a.demo; mt5.ver = Number(b.ver) || 1;
   mt5.account = { name: String(a.company || 'MT5').slice(0, 60) + (a.demo ? ' demo' : ' live'), id: String(a.login || '').slice(0, 20), server: String(a.server || '').slice(0, 60),
     currency: String(a.currency || 'USD').slice(0, 6), balance: n(a.balance), equity: n(a.equity), openPnl: n(a.profit), todayNet: n(a.today) };
   mt5.positions = (Array.isArray(b.positions) ? b.positions : []).slice(0, 200).map((p) => ({
@@ -1331,7 +1331,7 @@ function mt5Sync(b) {
   mt5.waiters.forEach((w) => w());
   // answer: one line per item, easy to read in MQL5. CMD|id|buy/sell|PAIR|lots|sl|tp  and  WANT|PAIR,PAIR
   const now = Date.now(); Object.keys(mt5.want).forEach((p) => { if (now - mt5.want[p] > 120000) delete mt5.want[p]; });
-  const out = mt5.cmds.splice(0).map((c) => ['CMD', c.id, c.side, c.pair, c.lots, c.stop, c.target].join('|'));
+  const out = mt5.cmds.splice(0).map((c) => c.line || ['CMD', c.id, c.side, c.pair, c.lots, c.stop, c.target].join('|'));
   const want = Object.keys(mt5.want); if (want.length) out.push('WANT|' + want.join(','));
   out.push('OK|' + now);
   return out.join('\n') + '\n';
@@ -1347,6 +1347,19 @@ async function mt5QuoteToUsd(pair, px) {
   if (pair.slice(0, 3) === 'USD') return 1 / px;
   if (FX_PAIRS.indexOf(q + 'USD') > -1) return (await mt5Quote(q + 'USD')).mid;
   return 1 / (await mt5Quote('USD' + q)).mid;
+}
+// Send one CLOSE/MODIFY line to the EA and wait for its result (EA version 2 or newer).
+async function mt5Run(id, line, what) {
+  if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
+  if ((mt5.ver || 1) < 2) throw new TLError('Update the Aleiapps EA in MT5 to ' + what + ' from the site (download it again from Menu > MT5 and compile it).');
+  mt5.cmds.push({ id, line: line.replace(/^(CLOSE|MODIFY)\|\|/, '$1|' + id + '|') });
+  let wake = null; const w = () => { if (mt5.results[id] && wake) wake(); };
+  mt5.waiters.add(w);
+  try { if (!mt5.results[id]) await new Promise((ok) => { wake = ok; setTimeout(ok, 20000); }); } finally { mt5.waiters.delete(w); mt5.cmds = mt5.cmds.filter((c) => c.id !== id); }
+  const r = mt5.results[id];
+  if (!r) throw new TLError('MT5 did not confirm in time. Check MT5 before trying again.');
+  if (!r.ok) throw new TLError('MT5 refused: ' + (r.error || 'unknown error'));
+  return r;
 }
 const MT5B = {
   name: 'MT5',
@@ -1372,6 +1385,8 @@ const MT5B = {
     if (!r.ok) throw new TLError('MT5 rejected the order: ' + (r.error || 'unknown error'));
     return { orderId: r.orderId, positionId: r.positionId || null, entry: r.entry };
   },
+  async closePos(posId) { const r = await mt5Run('c' + crypto.randomBytes(6).toString('hex'), ['CLOSE', '', posId].join('|'), 'close trades'); return { exit: r.entry }; },
+  async modifyPos(posId, stop, target) { await mt5Run('m' + crypto.randomBytes(6).toString('hex'), ['MODIFY', '', posId, stop, target || 0].join('|'), 'change trades'); return {}; },
   async closed(waiting) {
     const out = {};
     waiting.forEach((t) => { const d = mt5.deals[t.broker.positionId]; if (d && d.exit > 0) out[t.id] = { exit: d.exit, pnl: Math.round((d.pnl || 0) * 100) / 100, estimated: false }; });
@@ -1392,7 +1407,7 @@ function mt5Api(req, res, url) {
   if (url.pathname === '/api/mt5/status') {
     const sub = sessionUser(req), u = sub && tradesDb.users[sub];
     const allowed = !!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
-    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, active: activeBroker() === MT5B };
+    const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, eaVersion: mt5.ver || null, active: activeBroker() === MT5B };
     if (!allowed) return send(res, 200, base);
     return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr }));
   }
@@ -1446,6 +1461,47 @@ async function brokerApi(req, res, p, sub) {
     } catch (e) {
       return send(res, 200, Object.assign(base, { error: e instanceof TLError ? e.message : 'broker error' }));
     }
+  }
+  if (req.method === 'POST' && (p === '/api/broker/preview' || p === '/api/broker/close' || p === '/api/broker/modify')) {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    if (!brokerAllowed(sub)) return send(res, 403, { error: 'not allowed' });
+    if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+    return readBody(req, async (b) => {
+      b = b || {};
+      try {
+        if (p === '/api/broker/preview') {
+          // manual order ticket: price from the broker, lots from the risk % (never above 1%)
+          const pair = String(b.pair || '').toUpperCase(), dir = b.dir === 'short' ? 'short' : b.dir === 'long' ? 'long' : null, acct = Number(b.account);
+          const sp = Math.round(Number(b.stopPips)), tp = Math.round(Number(b.targetPips)), rp = Math.min(T_RISK, Math.max(0.001, Number(b.riskPct) / 100 || 0.005));
+          if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'Pick a pair and Buy or Sell.' });
+          if (!(sp >= 3 && sp <= 2000) || !(tp >= 3 && tp <= 5000)) return send(res, 400, { error: 'Stop and target must be between 3 and 2000 pips.' });
+          if (!(acct > 0)) return send(res, 400, { error: 'Pick an account size.' });
+          const q = await B.quote(pair), px = dir === 'long' ? q.ap : q.bp, sgn = dir === 'long' ? 1 : -1, pp = /JPY$/.test(pair) ? 0.01 : 0.0001, dec = /JPY$/.test(pair) ? 3 : 5;
+          const usd = await B.quoteToUsd(pair, px), riskUsd = acct * rp, lots = Math.floor(riskUsd / (sp * pp * LOT * usd) * 100) / 100;
+          if (lots < 0.01) return send(res, 400, { error: 'That stop is too wide for this risk: even 0.01 lots risks more than ' + (rp * 100) + '%.' });
+          const stop = Number((px - sgn * sp * pp).toFixed(dec)), target = Number((px + sgn * tp * pp).toFixed(dec));
+          return send(res, 200, { pair, dir, entry: px, stop, target, lots, risk: Math.round(sp * pp * lots * LOT * usd * 100) / 100, stopPips: sp, targetPips: tp });
+        }
+        const posId = String(b.positionId || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 30);
+        if (!posId) return send(res, 400, { error: 'bad position' });
+        if (!B.closePos) return send(res, 400, { error: 'Closing and editing trades from the site works with MT5 only. Use ' + B.name + ' for this.' });
+        const snap = await B.snapshot(true), pos = snap.positions.find((x) => x.id === posId);
+        if (!pos) return send(res, 404, { error: 'That trade is no longer open.' });
+        if (p === '/api/broker/close') { const r = await B.closePos(posId); return send(res, 200, { ok: true, exit: r.exit || null }); }
+        const stop = Number(b.stop), target = b.target === '' || b.target == null ? 0 : Number(b.target);
+        if (!(stop > 0)) return send(res, 400, { error: 'A stop loss is required.' });
+        const q = pos.pair ? await B.quote(pos.pair) : null, now = q ? (pos.side === 'buy' ? q.bp : q.ap) : null;
+        if (now && (pos.side === 'buy' ? stop >= now : stop <= now)) return send(res, 400, { error: 'The stop must be ' + (pos.side === 'buy' ? 'below' : 'above') + ' the current price (' + now + ').' });
+        if (now && target > 0 && (pos.side === 'buy' ? target <= now : target >= now)) return send(res, 400, { error: 'The target must be ' + (pos.side === 'buy' ? 'above' : 'below') + ' the current price (' + now + ').' });
+        const acctM = Number(b.account);
+        if (acctM > 0 && pos.pair && pos.entry && pos.lots) {
+          const usdM = await B.quoteToUsd(pos.pair, pos.entry).catch(() => 1), riskM = (pos.side === 'buy' ? pos.entry - stop : stop - pos.entry) * pos.lots * LOT * usdM;
+          if (riskM > acctM * T_RISK * 1.05) return send(res, 400, { error: 'That stop risks $' + riskM.toFixed(2) + ', more than 1% of $' + acctM.toLocaleString('en-US') + '. Move it closer.' });
+        }
+        await B.modifyPos(posId, stop, target);
+        return send(res, 200, { ok: true });
+      } catch (e) { return send(res, 400, { error: e instanceof TLError ? e.message : 'broker error' }); }
+    }, 4096);
   }
   if (req.method === 'POST' && p === '/api/broker/order') {
     if (!sub) return send(res, 401, { error: 'sign in first' });
