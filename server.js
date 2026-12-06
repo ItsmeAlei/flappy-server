@@ -699,14 +699,26 @@ function ffWeek() {
         let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
         if (r.statusCode !== 200 || !Array.isArray(j)) return resolve(ffCache.events);
         const ev = j.filter((x) => x && x.impact === 'High' && /^[A-Z]{3}$/.test(x.country || '') && x.date).map((x) => {
-          const t = Date.parse(x.date); return { date: new Date(t).toISOString().slice(0, 10), time: isFinite(t) ? new Date(t).toISOString() : null, ccy: x.country, title: String(x.title || '').slice(0, 80), src: 'forexfactory' };
+          const t = Date.parse(x.date), o = { date: new Date(t).toISOString().slice(0, 10), time: isFinite(t) ? new Date(t).toISOString() : null, ccy: x.country, title: String(x.title || '').slice(0, 80), src: 'forexfactory' };
+          ['forecast', 'previous', 'actual'].forEach((k) => { const v = String(x[k] == null ? '' : x[k]).trim().slice(0, 20); if (v) o[k] = v; });
+          return o;
         });
-        ffCache = { at: Date.now(), events: ev }; resolve(ev);
+        ffCache = { at: Date.now(), events: ev }; keepNews(ev); resolve(ev);
       });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', () => resolve(ffCache.events));
   });
+}
+// Forex Factory only serves the current week, so each week's events are kept in fx-cache.json (fxStore.news) for later
+// "Why it failed/worked" checks. Same event (currency + time + title) is updated in place; about 2 years are kept.
+function keepNews(ev) {
+  if (!Array.isArray(ev) || !ev.length) return;
+  const all = Array.isArray(fxStore.news) ? fxStore.news : [], idx = {};
+  all.forEach((x, i) => { idx[x.ccy + '|' + (x.time || x.date) + '|' + x.title] = i; });
+  ev.forEach((x) => { const k = x.ccy + '|' + (x.time || x.date) + '|' + x.title; if (idx[k] != null) all[idx[k]] = x; else { idx[k] = all.length; all.push(x); } });
+  const cut = new Date(Date.now() - 730 * 86400000).toISOString().slice(0, 10);
+  fxStore.news = all.filter((x) => x.date >= cut).slice(-6000); saveFxStore();
 }
 async function newsBetween(from, to, ccys) {
   let ff = null; const today = new Date().toISOString().slice(0, 10);
@@ -714,6 +726,13 @@ async function newsBetween(from, to, ccys) {
   const ffDays = new Set((ff || []).map((x) => x.date)), out = [];
   NEWS_SCHED.forEach((x) => { if (x.date >= from && x.date <= to && ccys.indexOf(x.ccy) > -1 && !(ff && ffDays.size && x.date >= fxMonday(today) && x.date < fxMonday(new Date(Date.parse(today) + 7 * 86400000).toISOString()))) out.push(x); });
   (ff || []).forEach((x) => { if (x.date >= from && x.date <= to && ccys.indexOf(x.ccy) > -1) out.push(x); });
+  // earlier weeks saved from the feed: they replace the built-in list on the days they cover (same events, with times)
+  const thisWk = fxMonday(today), kept = (fxStore.news || []).filter((x) => x.date >= from && x.date <= to && x.date < thisWk && ccys.indexOf(x.ccy) > -1);
+  if (kept.length) {
+    const keptWks = new Set((fxStore.news || []).map((x) => fxMonday(x.date)));
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].src === 'scheduled' && keptWks.has(fxMonday(out[i].date))) out.splice(i, 1);
+    kept.forEach((x) => out.push(x));
+  }
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 }
 

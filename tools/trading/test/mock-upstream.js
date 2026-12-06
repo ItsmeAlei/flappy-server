@@ -27,6 +27,17 @@ function yahoo(u) {
   return { chart: { result: [{ meta: { gmtoffset: 0, symbol: sym }, timestamp: k.map((x) => x.t),
     indicators: { quote: [{ open: k.map((x) => x.o), high: k.map((x) => x.h), low: k.map((x) => x.l), close: k.map((x) => x.c) }] } }] } };
 }
+// Forex Factory-shaped high-impact events on every weekday of the last 6 weeks and this week (CPI, jobs, speeches...)
+function ffMock() {
+  const out = [], kinds = [['CPI m/m', '0.3%', '0.2%'], ['Non-Farm Employment Change', '180K', '150K'], ['Unemployment Rate', '4.1%', '4.2%'], ['Gov Speaks', '', ''], ['Retail Sales m/m', '0.4%', '-0.1%']];
+  const ccys = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'NZD', 'CHF'];
+  for (let d = -42; d <= 6; d++) {
+    const t = new Date(Date.now() + d * 86400000), wd = t.getUTCDay(); if (wd === 0 || wd === 6) continue;
+    const day = t.toISOString().slice(0, 10), k = kinds[(d + 42) % kinds.length];
+    ccys.forEach((c, i) => { if ((d + i) % 3) return; out.push({ title: k[0], country: c, date: day + 'T13:30:00+00:00', impact: 'High', forecast: k[1], previous: k[2] }); });
+  }
+  return out;
+}
 function reply(cb, status, body) {
   const req = new EventEmitter();
   req.destroy = (e) => { if (e) setImmediate(() => req.emit('error', e)); };
@@ -43,7 +54,7 @@ https.get = function (url, opts, cb) {
   const u = new URL(String(url));
   if (u.hostname === 'api.twelvedata.com') return reply(cb, 200, td(u));
   if (/finance\.yahoo\.com$/.test(u.hostname)) { const y = yahoo(u); return reply(cb, y ? 200 : 503, y || '{}'); }
-  if (u.hostname === 'nfs.faireconomy.media') return reply(cb, 200, []);
+  if (u.hostname === 'nfs.faireconomy.media') return reply(cb, 200, ffMock());
   if (process.env.MOCK_JWKS && u.hostname === 'www.googleapis.com' && u.pathname === '/oauth2/v3/certs') return reply(cb, 200, require('fs').readFileSync(process.env.MOCK_JWKS, 'utf8'));
   return realGet.apply(this, arguments);
 };
