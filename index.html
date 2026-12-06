@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.112, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.113, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1518,13 +1518,19 @@ function renderHist(){
   $("lbReset").textContent=PRESET.hist;$("lbNote").textContent="";
   if(histRows===null){var l=document.createElement("p");l.className="lbempty";l.textContent="Loading...";box.appendChild(l);return;}
   if(!histRows.length){var em=document.createElement("p");em.className="lbempty";em.textContent="No matches yet. Challenge a friend to a versus race and it will show up here.";box.appendChild(em);return;}
+  var frReg={};
+  function frPaint(pub){var g=frReg[pub];if(!g)return;g.btns.forEach(function(x){x.b.textContent=g.rel==="friend"?"Friend \u2713":g.rel==="sent"?"Requested \u2715":g.rel==="incoming"?"Accept":"+ Friend";x.b.disabled=g.rel==="friend";x.o.rel=g.rel;});}
+  function frBusy(pub,on){var g=frReg[pub];if(g)g.btns.forEach(function(x){x.b.disabled=on||g.rel==="friend";});}
   function frBtn(o){
-    var fb=document.createElement("button");fb.className="ghostb";fb.style.cssText="margin:0 0 0 6px;padding:4px 8px;font-size:12px";var rel=o.rel||"";
-    fb.textContent=rel==="friend"?"Friend \u2713":rel==="sent"?"Requested \u2715":rel==="incoming"?"Accept":"+ Friend";fb.disabled=rel==="friend"||!o.pub;
-    fb.addEventListener("click",function(){fb.disabled=true;
-      if(rel==="sent")duelPost("/api/friend/cancel",{pub:o.pub}).then(function(x){if(x.s===200){rel="";fb.textContent="+ Friend";}fb.disabled=false;});
-      else if(rel==="incoming")duelPost("/api/friend/respond",{pub:o.pub,accept:true}).then(function(x){fb.textContent=x.s===200?"Friend \u2713":"Try again";if(x.s!==200)fb.disabled=false;});
-      else duelPost("/api/friend/request",{pub:o.pub}).then(function(x){if(x.s===200){fb.textContent=x.j.rel==="friend"?"Friend \u2713":"Requested";}else{fb.textContent=x.j.error==="too many"?"Too many":"Try again";fb.disabled=false;}});});
+    var fb=document.createElement("button");fb.className="ghostb";fb.style.cssText="margin:0 0 0 6px;padding:4px 8px;font-size:12px";
+    if(!o.pub){fb.textContent="+ Friend";fb.disabled=true;return fb;}
+    var g=frReg[o.pub]=frReg[o.pub]||{rel:o.rel||"",btns:[]};g.btns.push({b:fb,o:o});
+    fb.addEventListener("click",function(){var pub=o.pub;frBusy(pub,true);
+      var done=function(rel){g.rel=rel;frPaint(pub);};
+      if(g.rel==="sent")duelPost("/api/friend/cancel",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||""):g.rel);}).catch(function(){done(g.rel);});
+      else if(g.rel==="incoming")duelPost("/api/friend/respond",{pub:pub,accept:true}).then(function(x){done(x.s===200?"friend":g.rel);}).catch(function(){done(g.rel);});
+      else duelPost("/api/friend/request",{pub:pub}).then(function(x){done(x.s===200?(x.j.rel||"sent"):g.rel);}).catch(function(){done(g.rel);});});
+    frPaint(o.pub);
     return fb;
   }
   histRows.forEach(function(h){
@@ -2431,8 +2437,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.112",verShown="";
+var GAME_VERSION="1.0.113",verShown="";
 var PATCH=[
+["1.0.113",["Match History friend buttons now stay in sync: adding, cancelling or accepting a friend updates every row of that player at once"]],
 ["1.0.112",["Leaderboards now show the exact time each score was set and how many revives were used (No revives, or N revives)","Game over screen has a 10 second timer on Revive now, after that you are sent back to the main menu"]],
 ["1.0.111",["You can cancel friend requests you sent (Friends window, or tap Requested in Match History)","Red notification count now sits under the bell and also counts friend requests","Get a notification, plus a popup when online, when someone takes your leaderboard spot (daily, weekly, monthly, all-time and biome boards)"]],
 ["1.0.110",["Challenge and Coinflip requests now expire after 30 seconds (was 60) and both players see a live countdown"]],
