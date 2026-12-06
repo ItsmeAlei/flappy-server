@@ -226,17 +226,33 @@ function relOf(a, bid) { const p = players[a]; if (!p) return ''; frInit(p); if 
 const races = {};
 const RACE_KEEP = 10 * 60 * 1000;
 function inRace(id) { return Object.keys(races).some((k) => { const r = races[k]; return (r.status === 'pending' || r.status === 'live') && r.ids.indexOf(id) > -1; }); }
+const BOT_PACE = 1.64, BOT_LEAD = 1.8;
+function botKeys(r) { return (r.bots || []).map((b, i) => 'bot:' + i); }
+function raceMembers(r) { return r.ids.concat(botKeys(r)); }
+function raceCount(r) { return r.ids.length + (r.bots || []).length; }
+function raceMaybeStart(r) {
+  if (r.status === 'pending' && raceCount(r) === 3 && r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+}
+function botState(r, i, now) {
+  const b = r.bots[i], el = (now - r.startAt) / 1000;
+  if (el <= 0) return { score: 0, dead: false, y: 320, d: 0 };
+  const deadAt = BOT_LEAD + b.final * BOT_PACE, dead = el >= deadAt;
+  const score = dead ? b.final : Math.min(b.final, Math.max(0, Math.floor((el - BOT_LEAD) / BOT_PACE) + 1));
+  return { score, dead, y: Math.round(320 + Math.sin(el * 2.6 + i) * 90), d: Math.round(el * 125) };
+}
 function raceResolve(r) {
   if (r.status !== 'live') return;
   const now = Date.now();
   r.ids.forEach((id) => { r.reports[id] = r.reports[id] || { score: 0, dead: false, t: r.startAt }; });
+  (r.bots || []).forEach((b, i) => { const st = botState(r, i, now); r.reports['bot:' + i] = Object.assign({ t: now }, st); });
   r.ids.forEach((id) => { const p = r.reports[id]; if (!p.dead && now > r.startAt + 20000 && now - p.t > 20000) p.dead = true; });
-  const alive = r.ids.filter((id) => !r.reports[id].dead), dead = r.ids.filter((id) => r.reports[id].dead);
+  const mem = raceMembers(r);
+  const alive = mem.filter((id) => !r.reports[id].dead), dead = mem.filter((id) => r.reports[id].dead);
   const maxDead = dead.reduce((m, id) => Math.max(m, r.reports[id].score), -1);
   const timeout = now - r.startAt > 10 * 60 * 1000;
   if (!(alive.length === 0 || timeout || (alive.length === 1 && r.reports[alive[0]].score > maxDead))) return;
   r.status = 'done'; r.doneAt = now;
-  const order = r.ids.slice().sort((a, b) => r.reports[b].score - r.reports[a].score);
+  const order = mem.slice().sort((a, b) => r.reports[b].score - r.reports[a].score);
   let rank = 0, prev = null;
   r.ranking = order.map((id, i) => { if (r.reports[id].score !== prev) { rank = i + 1; prev = r.reports[id].score; } return { id, rank, score: r.reports[id].score }; });
   r.ids.forEach((id) => {
@@ -245,7 +261,7 @@ function raceResolve(r) {
     const mine = r.ranking.find((x) => x.id === id);
     const tiedTop = mine.rank === 1 && r.ranking.filter((x) => x.rank === 1).length > 1;
     me.hist.unshift({ t: now, mode: 'versus3', wager: 0, rank: mine.rank, me: mine.score, res: tiedTop ? 'draw' : mine.rank === 1 ? 'win' : 'loss',
-      opps: r.ids.filter((o) => o !== id).map((o) => ({ pub: pubOf(o), name: (players[o] && players[o].name) || 'Player', country: (players[o] && players[o].country) || '', skin: (lastSeen[o] && lastSeen[o].skin) || 'classic', score: r.reports[o].score })) });
+      opps: mem.filter((o) => o !== id).map((o) => o.indexOf('bot:') === 0 ? { pub: '', name: r.bots[+o.slice(4)].name, country: '', skin: r.bots[+o.slice(4)].skin, score: r.reports[o].score } : { pub: pubOf(o), name: (players[o] && players[o].name) || 'Player', country: (players[o] && players[o].country) || '', skin: (lastSeen[o] && lastSeen[o].skin) || 'classic', score: r.reports[o].score }) });
     if (me.hist.length > 40) me.hist.length = 40;
   });
   persist();
@@ -265,9 +281,9 @@ function raceView(id) {
   if (!ks.length) return null;
   const r = races[ks[0]];
   return { rid: r.rid, status: r.status, isHost: r.host === id, hostName: (players[r.host] && players[r.host].name) || 'A player', by: r.by || '',
-    open: !!r.open, players: r.ids.map((p) => Object.assign(publicPlayer(p), { accepted: !!r.acc[p], me: p === id })),
+    open: !!r.open, players: r.ids.map((p) => Object.assign(publicPlayer(p), { accepted: !!r.acc[p], me: p === id })).concat((r.bots || []).map((b, i) => ({ pub: 'bot:' + i, name: b.name, skin: b.skin, acc: {}, country: '', accepted: true, me: false, bot: true }))),
     seed: r.seed || 0, startIn: r.startAt ? r.startAt - Date.now() : 0,
-    ranking: r.ranking ? r.ranking.map((x) => ({ pub: pubOf(x.id), name: (players[x.id] && players[x.id].name) || 'Player', rank: x.rank, score: x.score, me: x.id === id })) : null };
+    ranking: r.ranking ? r.ranking.map((x) => ({ pub: x.id.indexOf('bot:') === 0 ? x.id : pubOf(x.id), name: x.id.indexOf('bot:') === 0 ? r.bots[+x.id.slice(4)].name : (players[x.id] && players[x.id].name) || 'Player', rank: x.rank, score: x.score, me: x.id === id })) : null };
 }
 function syncFor(id) {
   expireDuels();
@@ -360,7 +376,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.91';
+const GAME_VERSION = '1.0.93';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1678,8 +1694,8 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/race/lobbies') {
     raceExpire();
     const id = String(url.searchParams.get('id') || '');
-    const out = Object.keys(races).map((k) => races[k]).filter((r) => r.status === 'pending' && r.open && r.ids.length < 3 && r.ids.indexOf(id) < 0 && isOnline(r.host))
-      .map((r) => ({ rid: r.rid, host: publicPlayer(r.host), count: r.ids.length }));
+    const out = Object.keys(races).map((k) => races[k]).filter((r) => r.status === 'pending' && r.open && raceCount(r) < 3 && r.ids.indexOf(id) < 0 && isOnline(r.host))
+      .map((r) => ({ rid: r.rid, host: publicPlayer(r.host), count: raceCount(r) }));
     return send(res, 200, { lobbies: out });
   }
   if (req.method === 'POST' && url.pathname === '/api/race/join') {
@@ -1689,12 +1705,30 @@ const server = http.createServer((req, res) => {
       const r = races[String(b.rid || '')];
       if (!r || r.status !== 'pending' || !r.open) return send(res, 404, { error: 'gone' });
       if (r.ids.indexOf(b.id) > -1) return send(res, 200, { ok: true, status: r.status });
-      if (r.ids.length >= 3) return send(res, 409, { error: 'full' });
+      if (raceCount(r) >= 3) return send(res, 409, { error: 'full' });
       if (!isOnline(b.id)) return send(res, 400, { error: 'offline' });
       const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && (duels[k].from === b.id || duels[k].to === b.id));
       if (duelBusy || inRace(b.id)) return send(res, 409, { error: 'busy' });
       r.ids.push(b.id); r.acc[b.id] = true; r.at = Date.now();
-      if (r.ids.length === 3 && r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+      raceMaybeStart(r);
+      send(res, 200, { ok: true, status: r.status });
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/race/fill') {
+    return readBody(req, (b) => {
+      if (!b || !validId(b.id)) return send(res, 400, { error: 'bad id' });
+      raceExpire();
+      const r = races[String(b.rid || '')];
+      if (!r || r.status !== 'pending' || r.host !== b.id) return send(res, 404, { error: 'gone' });
+      r.bots = r.bots || [];
+      const defs = [{ name: 'AI Bot', skin: 'classic', mean: 8, sd: 4 }, { name: 'Rare AI', skin: 'panda', mean: 14, sd: 5 }];
+      while (raceCount(r) < 3) {
+        const d = defs[r.bots.length % defs.length];
+        const g = (crypto.randomInt(1000) + crypto.randomInt(1000) + crypto.randomInt(1000)) / 1000 - 1.5;
+        r.bots.push({ name: d.name, skin: d.skin, final: Math.max(2, Math.round(d.mean + g * 2 * d.sd)) });
+      }
+      r.at = Date.now();
+      raceMaybeStart(r);
       send(res, 200, { ok: true, status: r.status });
     });
   }
@@ -1707,7 +1741,7 @@ const server = http.createServer((req, res) => {
       const tos = Array.isArray(b.to) ? b.to.slice(0, 2).map((p) => pubToId[String(p || '')]) : [];
       if (!tos.length || tos.some((t) => !t || t === b.id)) return send(res, 400, { error: 'bad target' });
       const fresh = tos.filter((t, i) => tos.indexOf(t) === i && r.ids.indexOf(t) < 0);
-      if (r.ids.length + fresh.length > 3) return send(res, 409, { error: 'full' });
+      if (raceCount(r) + fresh.length > 3) return send(res, 409, { error: 'full' });
       for (const t of fresh) { if (!isOnline(t)) return send(res, 409, { error: 'target offline' }); if (lastSeen[t] && lastSeen[t].dnd) return send(res, 409, { error: 'dnd' }); }
       const duelBusy = Object.keys(duels).some((k) => (duels[k].status === 'pending' || duels[k].status === 'live') && fresh.some((i) => duels[k].from === i || duels[k].to === i));
       if (duelBusy || fresh.some(inRace)) return send(res, 409, { error: 'busy' });
@@ -1727,7 +1761,7 @@ const server = http.createServer((req, res) => {
         r.status = 'declined'; r.by = ''; r.doneAt = Date.now(); r.seen[b.id] = true; return send(res, 200, { ok: true });
       }
       r.acc[b.id] = true; r.at = Date.now();
-      if (r.ids.length === 3 && r.ids.every((i) => r.acc[i])) { r.status = 'live'; r.seed = crypto.randomInt(1, 2147483646); r.startAt = Date.now() + 7000; r.reports = {}; }
+      raceMaybeStart(r);
       send(res, 200, { ok: true, status: r.status });
     });
   }
@@ -1743,7 +1777,7 @@ const server = http.createServer((req, res) => {
         r.reports[b.id] = { score: sc, dead: prev.dead || !!b.dead, t: Date.now(), y: nm(b.y, 0, 640), d: nm(b.d, 0, 10000000) };
         raceResolve(r);
       }
-      send(res, 200, { status: r.status, opps: r.ids.filter((i) => i !== b.id).map((i) => { const o = r.reports[i] || { score: 0, dead: false }; return { pub: pubOf(i), score: o.score, dead: o.dead, y: o.y || 0, d: o.d || 0 }; }) });
+      send(res, 200, { status: r.status, opps: raceMembers(r).filter((i) => i !== b.id).map((i) => { const o = r.reports[i] || { score: 0, dead: false }; return { pub: i.indexOf('bot:') === 0 ? i : pubOf(i), score: o.score, dead: o.dead, y: o.y || 0, d: o.d || 0 }; }) });
     }, 4000);
   }
   if (req.method === 'GET' && url.pathname === '/api/history') {

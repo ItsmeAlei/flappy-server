@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.91, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.93, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -1066,8 +1066,40 @@ function snowPile(px,w,hh){
   x.fillStyle=dark?"rgba(150,175,205,.6)":"rgba(170,200,230,.55)";x.beginPath();x.ellipse(px+w*0.25,GY-hh*0.25,w*0.35,hh*0.2,0,0,6.2832);x.fill();
   x.restore();
 }
+var FLC=["#ff5d8f","#ffd23f","#ffffff","#b36bff","#ff8a3d","#5db8ff"];
+function grassTuft(px,h,n,sw,c1,c2){
+  x.lineCap="round";
+  for(var i=0;i<n;i++){
+    var u=n>1?i/(n-1)-0.5:0,bh=h*(0.6+0.4*hz(i*5+n*3+Math.floor(px*0)))*(1-Math.abs(u)*0.5),lean=u*h*0.9+sw;
+    x.strokeStyle=i%2?c1:c2;x.lineWidth=2.1;
+    x.beginPath();x.moveTo(px+u*7,GY+3);x.quadraticCurveTo(px+u*8+lean*0.25,GY-bh*0.55,px+u*7+lean,GY-bh);x.stroke();
+  }
+}
+function meadowFlower(px,h,col,sw){
+  var tx=px+sw*1.4,ty=GY-h;
+  x.strokeStyle=dark?"#2f6a22":"#3f8a24";x.lineWidth=1.8;x.lineCap="round";
+  x.beginPath();x.moveTo(px,GY+3);x.quadraticCurveTo(px+sw*0.5,GY-h*0.5,tx,ty);x.stroke();
+  x.fillStyle=dark?"#3f8a24":"#58ad33";x.beginPath();x.ellipse(px+sw*0.4+3,GY-h*0.35,4,1.8,-0.5,0,6.2832);x.fill();
+  x.fillStyle=col;if(dark){x.globalAlpha=0.85;}
+  for(var p=0;p<5;p++){var a=p*1.2566+sw*0.1;x.beginPath();x.arc(tx+Math.cos(a)*3.4,ty+Math.sin(a)*3.4,2.7,0,6.2832);x.fill();}
+  x.globalAlpha=1;x.fillStyle="#f6c53b";x.beginPath();x.arc(tx,ty,1.9,0,6.2832);x.fill();
+}
+function drawMeadowFx(){
+  x.save();
+  var c1=dark?"#3c8a2b":"#4f9a2c",c2=dark?"#2f7222":"#66b83a";
+  for(var q=Math.floor((scen-60)/34);q*34-scen<W+50;q++){
+    var h=hz(q*7+11);if(h<0.3)continue;
+    var px=q*34+h*26-scen,sw=Math.sin(t*1.8+q*0.9)*3;
+    if(h>0.8)grassTuft(px,22+hz(q*3+1)*16,6,sw,c1,c2);
+    else if(h>0.55)grassTuft(px,12+hz(q*3+2)*12,4,sw,c1,c2);
+    else grassTuft(px,9+hz(q*3+3)*8,3,sw,c1,c2);
+    if(h>0.62&&h<0.9||h<0.36){var fh=16+hz(q*5+4)*16;meadowFlower(px+9+hz(q+8)*8,fh,FLC[Math.floor(hz(q*11+2)*FLC.length)],sw*1.3);}
+  }
+  x.restore();
+}
 function drawScenery(B){
   var d=(off-scenLast+24)%24;scen+=d;scenLast=off;
+  if(B.id==="meadow"){drawMeadowFx();return;}
   if(B.id!=="snow"&&B.id!=="desert"&&B.id!=="nuclear")return;
   if(B.id==="snow"){
     pipes.forEach(function(p){
@@ -2068,6 +2100,7 @@ $("dA").addEventListener("click",function(){
   }else{dClose();}
 });
 $("dB").addEventListener("click",function(){
+  if(dMode==="racewait"){var fb=$("dB");fb.disabled=true;duelPost("/api/race/fill",{rid:dCur.rid}).then(function(x){if(x.s===200)doSync();else fb.disabled=false;});return;}
   if(dMode==="raceinvite"){var rr2=dCur.rid;duelPost("/api/race/respond",{rid:rr2,accept:false}).then(function(){raceGone[rr2]=1;dClose();});return;}
   if(dMode==="aivsover"){var wv=Math.min(dCur.wager||0,S.coins,AIT[aiTier].max);if((dCur.wager||0)>wv){aiVsOpen(wv);return;}aiVsStart(wv);return;}
   if(dMode==="aiover"){var w0=Math.min(dCur.wager||10,S.coins,AIT[aiTier].max);if(w0<1){dClose();return;}if((dCur.wager||10)>w0){aiOpen2(w0);return;}aiRun(w0);return;}
@@ -2223,7 +2256,7 @@ function lobbyFetchOnline(){
   api("/api/online?id="+encodeURIComponent(myId)).then(function(d){lobbyOnline=d.players||[];if(dMode==="racewait"&&lobbyR)raceBody(lobbyR);}).catch(function(){});
 }
 function raceBody(r){
-  lobbyR=r;var b=$("dBody");b.textContent="";var host=dMode==="racewait";
+  lobbyR=r;var b=$("dBody");b.textContent="";var host=dMode==="racewait";if(host){$("dB").hidden=r.players.length>=3;$("dB").disabled=false;$("dB").textContent="Fill with AI";}
   var t=document.createElement("p");t.className="lbempty";t.style.margin="8px 0";
   t.textContent=host?"Your lobby is open: other players can join from their Duels list, or you can invite someone below. The race starts when 3 players are in.":"You are in the lobby. The race starts when 3 players are in.";b.appendChild(t);
   var pl=r.players.slice();while(pl.length<3)pl.push(null);
@@ -2252,7 +2285,7 @@ function raceListEl(players){
     var sm=document.createElement("small");sm.textContent=p.accepted?"Ready \u2713":"Invited...";nm.appendChild(sm);r.appendChild(nm);wrap.appendChild(r);});
   return wrap;
 }
-function showRaceWait(r){dMode="racewait";dCur={rid:r.rid};dOpen("3-player lobby");raceBody(r);dBtn("Close lobby","");}
+function showRaceWait(r){dMode="racewait";dCur={rid:r.rid};dOpen("3-player lobby");raceBody(r);dBtn("Close lobby","Fill with AI");$("dB").hidden=r.players.length>=3;}
 function showRaceJoined(r){dMode="racejoined";dCur={rid:r.rid};dOpen("3-player lobby");raceBody(r);dBtn("Leave lobby","");}
 function showRaceInvite(r){
   if(raceGone[r.rid])return;
@@ -2347,8 +2380,10 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.91",verShown="";
+var GAME_VERSION="1.0.93",verShown="";
 var PATCH=[
+["1.0.93",["Meadow now has random flowers in several colours and swaying long grass along the ground"]],
+["1.0.92",["3-player lobby: the host can tap Fill with AI to fill empty slots with AI bots (AI Bot, Rare AI) and start the race right away"]],
 ["1.0.91",["The 1v1 row is now just called 1v1 and has both a Challenge race button and a Coinflip button"]],
 ["1.0.90",["You win 9 percentage points more often against every AI tier again (Bot 49%, Rare 34%, Legendary 24%, Godlike 20%)"]],
 ["1.0.89",["Coinflip AI renamed to Coinflip","You now win 10 percentage points more often against every AI tier (Bot 40%, Rare 25%, Legendary 15%, Godlike 11%)","Coin multipliers by rarity on AI wins: Common x1, Rare x1.15, Legendary x1.3, Godlike x1.45, for both Coinflip and Challenge"]],
