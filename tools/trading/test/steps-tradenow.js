@@ -8,6 +8,8 @@ module.exports = async (page, t) => {
   await page.click('#menuNow');
   t.check(await page.isVisible('#menuMt5') && await page.isVisible('#menuTdv') && await page.isVisible('#menuTv'), 'arrow opens MT5, Tradovate, TradingView');
   t.check(await page.evaluate(() => document.getElementById('appMenu').open), 'menu stays open');
+  const pos = await page.evaluate(() => { const a = document.getElementById('menuNow').getBoundingClientRect(), s = document.getElementById('menuNowList').getBoundingClientRect(); return { right: s.left >= a.right, below: s.top >= a.bottom - 6, onScreen: s.left >= 0 && s.right <= document.documentElement.clientWidth }; });
+  t.check(pos.onScreen && (pos.right || pos.below), 'flyout beside the menu (or below on a narrow phone), on screen: ' + JSON.stringify(pos));
   await t.shot('tradenow-menu');
   await page.click('#menuTdv'); await page.waitForSelector('#towPop:not([hidden])');
   await page.waitForFunction(() => !/Checking/.test(document.getElementById('towBody').textContent), null, { timeout: 20000 });
