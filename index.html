@@ -19,6 +19,10 @@ canvas{width:100%;height:100%;display:block}
 .pill:disabled{cursor:default}
 #best{pointer-events:none;cursor:default;flex-direction:column;align-items:flex-end;gap:0;line-height:1.25;padding:6px 14px;border-radius:16px}
 #betaTag{position:absolute;bottom:4px;left:8px;display:flex;flex-direction:row;align-items:baseline;gap:4px;line-height:1.2;font-size:9px;color:#fff;background:rgba(18,28,40,.5);border-radius:6px;padding:2px 6px;pointer-events:auto;cursor:pointer;text-align:left;border:0;font-family:inherit}
+#chToast{position:absolute;top:112px;right:10px;max-width:210px;z-index:30;background:rgba(18,28,40,.92);color:#fff;border:2px solid #ffd84a;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.3;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;animation:chIn .25s ease-out}
+#chToast b{display:block;font-size:14px;color:#ffd84a}
+#chToast small{opacity:.8}
+@keyframes chIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 #bioRow{position:absolute;left:8px;right:8px;top:44%;display:none;justify-content:center;gap:6px;flex-wrap:wrap;z-index:5}
 #game.ready:not(.vs):not(.playing) #bioRow{display:flex}
 body:has([id$="odal"]:not([hidden])) #bioRow{display:none!important}
@@ -203,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.81, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.82, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -214,6 +218,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="big" id="menuBtn" hidden>Back to main menu</button>
   <button class="pill" id="setBtn" aria-label="Open settings">⚙ Settings</button>
   <button class="pill" id="lbBtn" aria-label="Open leaderboard">Leaderboard</button>
+  <div id="chToast" role="status" hidden></div>
   <div id="bioRow" role="tablist" aria-label="Biomes"></div>
   <button class="pill" id="bellBtn" aria-label="Open notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.83V3.5a1.5 1.5 0 0 0-3 0v.67A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="bellBadge" hidden></span></button>
   <button class="pill" id="frBtn" aria-label="Open friends">Friends</button>
@@ -2116,6 +2121,17 @@ function showVersusResult(d){
   $("dA").disabled=false;$("dA").textContent="Close";$("dB").hidden=false;$("dB").disabled=d.wager>0&&S.coins<d.wager;$("dB").textContent="Rematch"+(d.wager>0?" ("+d.wager+")":"");
   openChat(d);
 }
+var chToastT=0;
+function chToast(d){
+  var el=$("chToast");if(!el)return;el.textContent="";
+  var b=document.createElement("b");b.textContent="\u2694 "+d.other.name+" challenges you!";
+  var t=document.createElement("div");t.textContent=(d.mode==="versus"?"Versus race":"Coin flip")+(d.wager>0?" for "+d.wager+" coins":" (no bet)");
+  var sm=document.createElement("small");sm.textContent="Answer after your run";
+  el.appendChild(b);el.appendChild(t);el.appendChild(sm);el.hidden=false;
+  clearTimeout(chToastT);chToastT=setTimeout(function(){el.hidden=true;},7000);
+  try{SND.debuff();}catch(e){}
+}
+setInterval(function(){dNext();},600);
 function handleDuels(list){
   list.forEach(function(d){
     if(d.status==="done"){
@@ -2125,6 +2141,7 @@ function handleDuels(list){
       else queueDuel(d,function(){showFlip(d);});
     }else if(d.status==="pending"&&d.dir==="in"){
       if(dMode==="rematch"&&dCur&&dCur.other&&dCur.other.pub===d.other.pub){leaveChat();clearInterval(chatTimer);chatDid="";dModal.hidden=true;dMode="";dCur=null;}
+      if(phase==="play"&&!dSeen[d.did+"toast"]){dSeen[d.did+"toast"]=1;chToast(d);}
       queueDuel(d,function(){showIncoming(d);});
     }else if(d.status==="pending"&&d.dir==="out"){
       if(dMode==="" && dModal.hidden && !dSeen[d.did+"w"]){dSeen[d.did+"w"]=1;dCur={did:d.did,other:d.other,wager:d.wager,mode:d.mode};showWaiting(d.other,d.wager,d.mode);}
@@ -2141,8 +2158,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.81",verShown="";
+var GAME_VERSION="1.0.82",verShown="";
 var PATCH=[
+["1.0.82",["Challenges now show a notification in the top right while you are playing, and the challenge window pops up as soon as your run ends","Fixed challenges sometimes never popping up"]],
 ["1.0.81",["Versus matches (players and AI) now only take place in the Jungle or Nuclear biome","Debuffs now appear 1.5x as often, in solo and versus"]],
 ["1.0.80",["Fixed Google login hanging on Logging in"]],
 ["1.0.79",["Google login no longer hangs: it now times out with a clear message"]],
