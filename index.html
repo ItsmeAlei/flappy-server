@@ -207,7 +207,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.84, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.85, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -236,6 +236,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
         <button role="tab" data-p="month" aria-selected="false">Monthly</button>
         <button role="tab" data-p="all" aria-selected="false">All time</button>
         <button role="tab" data-p="coins" aria-selected="false">Coins</button>
+        <button role="tab" data-p="hist" aria-selected="false">History</button>
       </div>
       <p class="lbempty" id="lbReset"></p>
       <div id="lbList"></div>
@@ -1329,7 +1330,7 @@ $("thLight").addEventListener("click",function(){S.theme="light";save();applyThe
 $("thDark").addEventListener("click",function(){S.theme="dark";save();applyTheme();syncSettings();SND.dark();});
 var lbDb=null,lbUser=null,myId=null,lbData={day:[],week:[],month:[],all:[],coins:[]},lbTab="day",lbAt=0,lbNext=0,lbErr="",FIVE=300000;
 var PERIODS=["day","week","month","all","coins"],PLABEL={day:"Daily",week:"Weekly",month:"Monthly",all:"All time",coins:"Coins"};
-var PRESET={day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
+var PRESET={hist:"Your recent versus matches and coin flips",day:"Resets every day at midnight UTC",week:"Resets every Monday at midnight UTC",month:"Resets on the 1st at midnight UTC",all:"Never resets",coins:"Richest players right now"};
 function nextTick(){return (Math.floor(Date.now()/FIVE)+1)*FIVE;}
 function pad2(n){return ("0"+n).slice(-2);}
 function keysFor(d){
@@ -1447,7 +1448,27 @@ async function refreshLB(){
   lbAt=Date.now();
   if(!$("lbModal").hidden)renderLB();
 }
+var histRows=null;
+function loadHist(){if(!myId)return;fetch("/api/history?id="+encodeURIComponent(myId)).then(function(r){return r.json();}).then(function(j){histRows=j.hist||[];if(lbTab==="hist"&&!$("lbModal").hidden)renderHist();}).catch(function(){histRows=histRows||[];});}
+function renderHist(){
+  var box=$("lbList");box.textContent="";
+  Array.prototype.forEach.call($("lbTabs").children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-p")==="hist"?"true":"false");});
+  $("lbReset").textContent=PRESET.hist;$("lbNote").textContent="";
+  if(histRows===null){var l=document.createElement("p");l.className="lbempty";l.textContent="Loading...";box.appendChild(l);return;}
+  if(!histRows.length){var em=document.createElement("p");em.className="lbempty";em.textContent="No matches yet. Challenge a friend to a versus race and it will show up here.";box.appendChild(em);return;}
+  histRows.forEach(function(h){
+    var row=document.createElement("div");row.className="lbrow"+(h.res==="win"?" me":"");
+    var rk=document.createElement("span");rk.className="rk";rk.textContent=h.res==="win"?"W":h.res==="loss"?"L":"D";rk.style.color=h.res==="win"?"#2e9e4f":h.res==="loss"?"#d04a3a":"#8a94a6";
+    var av=document.createElement("canvas");av.width=60;av.height=60;drawBird(av.getContext("2d"),30,36,16,0,skin(h.opp.skin),{});
+    var nm=document.createElement("span");nm.className="nm2";nm.textContent=h.opp.name||"Player";
+    if(h.opp.country){nm.insertBefore(flagEl(h.opp.country),nm.firstChild);nm.insertBefore(document.createTextNode(" "),nm.children[0].nextSibling);}
+    var dt=document.createElement("small");dt.textContent=(h.mode==="versus"?"Versus":"Coin flip")+(h.wager>0?" \u00B7 "+h.wager+" coins":"")+" \u00B7 "+fmtDate(h.t);nm.appendChild(dt);
+    var sc=document.createElement("b");sc.textContent=h.me!=null?h.me+" - "+h.them:(h.res==="win"?"+":h.res==="loss"?"-":"")+(h.wager||"");
+    row.appendChild(rk);row.appendChild(av);row.appendChild(nm);row.appendChild(sc);box.appendChild(row);
+  });
+}
 async function renderLB(){
+  if(lbTab==="hist"){renderHist();return;}
   var rows=lbData[lbTab]||[],box=$("lbList"),ids=rows.map(function(r){return r.id;}).filter(function(i){return i!=="me";}),ps={};
   if(lbUser&&ids.length){try{ps=await lbUser.profiles(ids);}catch(e){}}
   Array.prototype.forEach.call($("lbTabs").children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-p")===lbTab?"true":"false");});
@@ -1486,7 +1507,7 @@ async function initLB(){
 }
 $("lbTabs").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
-  lbTab=b.getAttribute("data-p");renderLB();if(lbTab==="coins")refreshLB();
+  lbTab=b.getAttribute("data-p");renderLB();if(lbTab==="coins")refreshLB();if(lbTab==="hist")loadHist();
 });
 var lbModal=$("lbModal");
 function openLB(){if(phase==="play")return;$("lbName").value=myName();renderLB();lbModal.hidden=false;}
@@ -2173,8 +2194,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.84",verShown="";
+var GAME_VERSION="1.0.85",verShown="";
 var PATCH=[
+["1.0.85",["Match History: a new tab in the Leaderboard shows your recent versus matches and coin flips, who you played, the score and whether you won"]],
 ["1.0.84",["Added back the +1000 coins testing button in Settings (coins are granted by the server)"]],
 ["1.0.83",["Versus: if you crash with the higher score, the match only ends when your opponent passes your score or crashes too (and the same if your opponent crashes first)"]],
 ["1.0.82",["Challenges now show a notification in the top right while you are playing, and the challenge window pops up as soon as your run ends","Fixed challenges sometimes never popping up"]],

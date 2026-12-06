@@ -156,7 +156,23 @@ const pubOf = (id) => crypto.createHash('sha256').update('flappy-pub:' + id).dig
 Object.keys(players).forEach((id) => { pubToId[pubOf(id)] = id; });
 function isOnline(id) { const l = lastSeen[id]; return !!l && Date.now() - l.t < ONLINE_TTL; }
 function pcoins(id) { const p = players[id]; return p && p.coins > 0 ? p.coins : 0; }
+function recordHist(d) {
+  if (d.hr || !d.winner && d.mode !== 'versus' && !d.scores) return;
+  d.hr = true;
+  [[d.from, d.to], [d.to, d.from]].forEach((p) => {
+    const me = players[p[0]], op = players[p[1]];
+    if (!me) return;
+    if (!me.hist) me.hist = [];
+    me.hist.unshift({ t: Date.now(), mode: d.mode === 'versus' ? 'versus' : 'coinflip', wager: d.wager || 0,
+      opp: { name: (op && op.name) || 'Player', country: (op && op.country) || '', skin: (lastSeen[p[1]] && lastSeen[p[1]].skin) || (op && op.skin) || 'classic' },
+      me: d.scores ? (d.scores[p[0]] || 0) : null, them: d.scores ? (d.scores[p[1]] || 0) : null,
+      res: !d.winner ? 'draw' : d.winner === p[0] ? 'win' : 'loss' });
+    if (me.hist.length > 40) me.hist.length = 40;
+  });
+  persist();
+}
 function settleDuel(d) {
+  recordHist(d);
   if (d.settled || !(d.wager > 0) || !d.winner) return;
   d.settled = true;
   const loser = d.winner === d.from ? d.to : d.from;
@@ -295,7 +311,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.84';
+const GAME_VERSION = '1.0.85';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -1594,6 +1610,11 @@ const server = http.createServer((req, res) => {
       pl.coins = won ? pcoins(b.id) + wager : Math.max(0, pcoins(b.id) - wager); persist();
       send(res, 200, { ok: true, won, wager, coins: pl.coins });
     });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/history') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!validId(id) || !players[id]) return send(res, 200, { hist: [] });
+    return send(res, 200, { hist: players[id].hist || [] });
   }
   if (req.method === 'POST' && url.pathname === '/api/testcoins') {
     return readBody(req, (b) => {
