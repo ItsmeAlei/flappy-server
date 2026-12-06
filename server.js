@@ -1952,6 +1952,13 @@ const server = http.createServer((req, res) => {
         chatSave(); return send(res, 200, { ok: true, msg: chatView(m, me) });
       }, 4096);
     }
+    // Trading page version tag (hash of the encrypted page): open tabs poll it to offer a reload after an update.
+    if (req.method === 'GET' && url.pathname === '/api/tver') {
+      let v = '';
+      try { v = crypto.createHash('sha1').update(fs.readFileSync(path.join(DIR, 'site', 'trading', 'data.json'))).digest('hex').slice(0, 12); } catch (e) {}
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ v }));
+    }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       return readBody(req, (b) => {
