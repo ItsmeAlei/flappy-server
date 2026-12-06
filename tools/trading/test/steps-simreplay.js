@@ -14,6 +14,11 @@ module.exports = async (page, t) => {
   await page.click('#simPopOk');
   t.check(await page.isVisible('#simReplay'), 'Replay shows after trade closed');
   t.check(/Last trade/.test(await page.textContent('#simElapsed')) && await page.isVisible('#simElapsed'), 'time line stays: ' + (await page.textContent('#simElapsed')));
+  await page.click('#simHist');
+  t.check(await page.isVisible('#simHistPop') && /1 closed trade/.test(await page.textContent('#simHistBody')), 'History lists the trade: ' + (await page.textContent('#simHistBody')).slice(0, 80));
+  await t.shot('simhist');
+  await page.click('#simHistX');
+  t.check(!(await page.isVisible('#simHistPop')), 'History closes');
   const before = await page.textContent('#simInfo');
   await page.click('#simReplay');
   await page.waitForSelector('#wiBar:not([hidden])');
