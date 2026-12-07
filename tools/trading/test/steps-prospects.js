@@ -12,6 +12,8 @@ module.exports = async (page, t) => {
   t.check(/Taken \w{3} \d{1,2}:\d{2} [AP]M/.test(d2), 'day and time on its own line: ' + d2);
   await page.waitForFunction(() => /Lot size \d/.test(document.querySelector('#towBody .plot').textContent), null, { timeout: 15000 });
   t.check(true, 'lot size line: ' + (await page.textContent('#towBody .plot')));
+  const tot = await page.textContent('#towBody .ptot');
+  t.check(/^Would have made [+-]\$[\d,.]+ \([+-]\d+\.\d%\) on \$[\d,]+/.test(tot), 'total P&L line: ' + tot);
   const pn = await page.$$eval('#towBody .prow .pnlr', (e) => e.map((x) => x.textContent));
   t.check(pn.length > 0 && pn.every((x) => /^-?\$[\d,.]+As of: \w{3}, \w{3} \d+, [\d:]+ [AP]M \(daily close\)$/.test(x)), 'open rows show P&L with As of: ' + pn[0]);
   await page.click('#towBody .prow .ph'); await page.waitForSelector('#tchartNums .tmoney', { timeout: 20000 });
