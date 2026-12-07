@@ -1478,6 +1478,55 @@ const MT5B = {
 // P/L, open positions) and posts them here with a per-user key. It never talks to The5ers and never touches logins or cookies.
 const LIVE_STALE_MS = 90000;
 function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n : null; }
+// 1.0.76 (Al): trades seen by the The5ers extension go into the Live journal by themselves (read-only: nothing is ever sent to The5ers).
+// Open positions are added once (key = position id, else symbol+side+entry), live P&L and stop/target follow, and a position that is gone from two
+// snapshots in a row (>= 8 s apart) is closed in the journal: P&L from the balance change when it is the only close, else its last seen P&L.
+// An empty list while equity differs from balance is a page that has not loaded its table yet, so nothing is closed then.
+function liveJournal(L, u, pos, now) {
+  const acct = L.account, balance = L.balance;
+  if (!acct || balance == null) return false;
+  u.trades = u.trades || [];
+  let dirty = false; const key = {};
+  const isMine = (t) => t.broker && t.broker.name === 'The5ers' && t.broker.acct === acct;
+  pos.forEach((p) => {
+    const pair = mt5Pair(p.symbol); if (!pair || !(p.entry > 0)) return;
+    const k = p.id || (p.symbol + '|' + p.side + '|' + p.entry), dir = p.side === 'sell' ? 'short' : 'long';
+    key[k] = true;
+    let t = u.trades.find((x) => isMine(x) && x.broker.positionId === k);
+    if (!t) {
+      if (u.trades.length >= MAX_TRADES) return;
+      const lots = p.qty == null ? null : p.qty >= 1000 ? p.qty / 100000 : p.qty, pp = /JPY$/.test(pair) ? 0.01 : 0.0001;
+      t = u.trades.find((x) => x.mode !== 'sim' && x.result === 'open' && !x.broker && x.pair === pair && x.dir === dir && Math.abs(x.entry - p.entry) <= 15 * pp && (lots == null || !x.lots || Math.abs(x.lots - lots) <= 0.011));
+      if (t) { t.broker = { name: 'The5ers', positionId: k, env: 'live', acct, linked: true }; t.note = (t.note ? t.note + ' · ' : '') + 'Linked to your The5ers trade.'; dirty = true; }
+      else {
+        t = cleanTrade({ pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots, setup: 'Opened on The5ers', mode: 'live', note: 'Copied from The5ers account #' + acct + '.' });
+        if (!t) return;
+        t.id = crypto.randomBytes(8).toString('hex'); const od = Date.parse(p.opened);
+        t.created = new Date(Number.isFinite(od) && od > 0 && od <= now ? od : now).toISOString();
+        t.broker = { name: 'The5ers', positionId: k, env: 'live', acct, imported: true };
+        u.trades.unshift(t); dirty = true;
+      }
+    }
+    if (t.result !== 'open') return;
+    t.live = { pnl: p.profit, at: now, bal: balance, miss: 0, missAt: 0 };
+    if ((p.stop != null && p.stop !== t.stop) || (p.target != null && p.target !== t.target)) { t.stop = p.stop != null ? p.stop : t.stop; t.target = p.target != null ? p.target : t.target; dirty = true; }
+  });
+  if (!pos.length && L.equity != null && Math.abs(L.equity - balance) > 0.01) return dirty;
+  const due = [];
+  u.trades.filter((t) => isMine(t) && t.result === 'open' && !key[t.broker.positionId]).forEach((t) => {
+    t.live = t.live || {};
+    if (!t.live.miss) { t.live.miss = 1; t.live.missAt = now; } else if (now - t.live.missAt >= 8000) due.push(t);
+  });
+  due.forEach((t) => {
+    const lastP = typeof t.live.pnl === 'number' ? t.live.pnl : 0, one = due.length === 1 && typeof t.live.bal === 'number' && Math.abs(balance - t.live.bal) > 0.004;
+    const pnl = one ? Math.round((balance - t.live.bal) * 100) / 100 : lastP;
+    t.pnl = pnl; t.result = pnl > 0 ? 'win' : pnl < 0 ? 'loss' : 'breakeven';
+    t.note = (t.note ? t.note + ' · ' : '') + 'Closed on The5ers; P&L ' + (one ? 'from your balance change' : 'is the last one seen') + ', edit if your statement differs.';
+    t.updated = new Date(now).toISOString(); t.live = { pnl: lastP, at: now };
+    inboxTradeClosed(u, t, 'Closed on The5ers'); dirty = true;
+  });
+  return dirty;
+}
 function liveApi(req, res, url) {
   const p = url.pathname;
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' }); return res.end(); }
@@ -1529,6 +1578,7 @@ function liveApi(req, res, url) {
         opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
       u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: liveNum(b.balance), equity: liveNum(b.equity), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
       u.liveAt = now; u.liveClosedAt = 0;
+      try { if (liveJournal(u.live, u, pos, now)) u.liveSaved = 0; } catch (e) { /* the journal copy must never break live P&L */ }
       if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
       return send(res, 200, { ok: true });
     }, 32768);
