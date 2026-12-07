@@ -8,6 +8,12 @@ module.exports = async (page, t) => {
   await t.shot('prospects');
   await page.waitForFunction(() => /hold about/.test(document.querySelector('#towBody .pdur').textContent), null, { timeout: 20000 });
   t.check(/take \w{3}, hold about/.test(await page.textContent('#towBody .pdur')), 'this week shows day and hold: ' + (await page.textContent('#towBody .pdur')));
+  const r0 = await page.textContent('#towBody .pdur');
+  const opts = await page.$$eval('#towBody .psz option', (o) => o.map((x) => x.value));
+  t.check(opts.length >= 2, 'account sizes offered: ' + opts.join(','));
+  await page.selectOption('#towBody .psz', opts[0]);
+  await page.waitForFunction((b) => document.querySelector('#towBody .pdur') && document.querySelector('#towBody .pdur').textContent !== b, r0, { timeout: 20000 });
+  t.check((await page.textContent('#towBody .pdur')) !== r0, 'risk follows account size: ' + (await page.textContent('#towBody .pdur')));
   const pair = await page.getAttribute('#towBody .prow', 'data-pair');
   await page.click('#towBody .prow');
   t.check(await page.$eval('#towPop', (e) => e.hidden), 'pop-up closes on tap');
