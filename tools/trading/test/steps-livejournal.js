@@ -65,5 +65,7 @@ module.exports = async (page, t) => {
   await page.route('**/api/trades', async (route) => { const r = await route.fetch(); const j = await r.json(); j.trades.forEach((x) => { if (x.live) x.live.ago = 3 * 3600 * 1000; }); await route.fulfill({ response: r, json: j }); });
   await page.waitForFunction(() => /-\$[\d.]+/.test(document.getElementById('jrows').textContent) && /as of /.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
   t.check(true, 'stale value shown with an as-of note: ' + (await page.$eval('#jrows .asof', (e) => e.parentElement.textContent)));
+  const gap = await page.$eval('#jrows .asof', (e) => { const r = document.createRange(); r.selectNodeContents(e.parentElement.firstChild); return Math.round(e.getBoundingClientRect().top - r.getBoundingClientRect().bottom); });
+  t.check(gap <= 3, 'as-of note sits snugly under the amount (gap ' + gap + 'px)');
   await page.unroute('**/api/trades');
 };
