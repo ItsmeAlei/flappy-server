@@ -16,6 +16,8 @@ module.exports = async (page, t) => {
   t.check(/Last trade/.test(await page.textContent('#simElapsed')) && await page.isVisible('#simElapsed'), 'time line stays: ' + (await page.textContent('#simElapsed')));
   await page.click('#simHist');
   t.check(await page.isVisible('#simHistPop') && /1 closed trade/.test(await page.textContent('#simHistBody')), 'History lists the trade: ' + (await page.textContent('#simHistBody')).slice(0, 80));
+  const hb = await page.textContent('#simHistBody');
+  t.check(/Lasted [\d.]+ (days?|hours?|min)/.test(hb) && !/UTC/.test(hb) && /lasted [\d.]+ (days?|hours?|min)/.test(await page.textContent('#simElapsed')), 'shows how long the trade lasted, no UTC range (1.0.59): ' + hb.match(/Lasted [\d.]+ \w+/));
   await t.shot('simhist');
   await page.click('#simHistX');
   t.check(!(await page.isVisible('#simHistPop')), 'History closes');
