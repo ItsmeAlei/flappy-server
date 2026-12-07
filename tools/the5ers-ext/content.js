@@ -21,6 +21,7 @@
   var CFG = DEF, RX = {};
   function str(v, d) { return typeof v === 'string' && v.length < 300 ? v : d; }
   function strs(v, d) { return Array.isArray(v) && v.length && v.every(function (x) { return typeof x === 'string' && x.length < 60; }) ? v.slice(0, 8) : d; }
+  function ms(v, d, lo, hi) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? v : d; }
   function rx(v, d) { try { return new RegExp(str(v, d), 'i'); } catch (e) { return new RegExp(d, 'i'); } }
   function useCfg(c) {
     c = c && typeof c === 'object' ? c : {};
@@ -28,7 +29,9 @@
     CFG = { summaryTags: str(c.summaryTags, DEF.summaryTags), headerTags: str(c.headerTags, DEF.headerTags), gridSelector: str(c.gridSelector, DEF.gridSelector),
       accountParam: /^[A-Za-z0-9_]{1,30}$/.test(c.accountParam || '') ? c.accountParam : DEF.accountParam,
       labels: { balance: strs(L.balance, DEF.labels.balance), equity: strs(L.equity, DEF.labels.equity), pnl: strs(L.pnl, DEF.labels.pnl) },
-      required: strs(c.required, DEF.required) };
+      required: strs(c.required, DEF.required),
+      // 1.0.6: timing is data too (ms): full re-check, minimum gap between sends, resend when unchanged
+      scanMs: ms(c.scanMs, 5000, 1000, 60000), minSendMs: ms(c.minSendMs, 2500, 2100, 60000), keepMs: ms(c.keepMs, 30000, 5000, 120000), quietMs: ms(c.quietMs, 700, 200, 10000) };
     RX = { title: rx(c.titleRe, DEF.titleRe), platform: rx(c.platformRe, DEF.platformRe), headers: {} };
     Object.keys(DEF.headers).forEach(function (k) { RX.headers[k] = rx(H[k], DEF.headers[k]); });
     try { document.querySelectorAll(CFG.summaryTags + ',' + CFG.headerTags + ',' + CFG.gridSelector); } catch (e) { CFG.summaryTags = DEF.summaryTags; CFG.headerTags = DEF.headerTags; CFG.gridSelector = DEF.gridSelector; }
@@ -127,8 +130,8 @@
     diag({ frame: location.host, found: true, balance: bal != null, equity: eq != null, table: !!ps });
     var snap = { account: account(), balance: bal, equity: eq, pnl: pl, positions: ps || [], ver: chrome.runtime.getManifest().version };
     var key = JSON.stringify(snap), now = Date.now();
-    if (key === last && now - lastSent < 30000) return;
-    if (now - lastSent < 3000) return;
+    if (key === last && now - lastSent < CFG.keepMs) return;
+    if (now - lastSent < CFG.minSendMs) { later(CFG.minSendMs - (now - lastSent) + 50); return; } // send the change as soon as allowed
     last = key; lastSent = now;
     try { chrome.runtime.sendMessage({ type: 'snapshot', snap: snap }); } catch (e) {}
   }
@@ -152,5 +155,10 @@
     lastSeen = k; lastSeenAt = now;
     try { chrome.runtime.sendMessage({ type: 'seen', info: info }); } catch (e) {}
   }
-  setInterval(function () { scan(); seen(); }, 5000); setTimeout(function () { scan(); seen(); }, 2500);
+  // 1.0.6 (Al: live updates): re-check right after the page changes its numbers (MutationObserver, works in a background tab too),
+  // plus a slower full check. Sends go out at most every ~2.5 s; unchanged numbers are resent every 30 s to stay "live".
+  var laterT = null;
+  function later(wait) { if (laterT) return; laterT = setTimeout(function () { laterT = null; scan(); }, wait); }
+  try { new MutationObserver(function () { later(CFG.quietMs); }).observe(document.documentElement, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+  (function loop() { scan(); seen(); setTimeout(loop, CFG.scanMs); })();
 })();
