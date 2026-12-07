@@ -11,4 +11,11 @@ module.exports = async (page, t) => {
   t.check(await page.$eval('#towPop', (e) => e.hidden), 'pop-up closes on tap');
   await page.waitForTimeout(500);
   t.check(!!pair, 'tapped ' + pair);
+  // last week tab: rows start with W or L
+  await page.click('#appMenu summary'); await page.click('#menuProsp');
+  await page.waitForSelector('#towBody .prow'); await page.click('#towBody .ptabs button[data-w=last]');
+  await page.waitForSelector('#towBody .prow .wl', { timeout: 20000 });
+  const wl = await page.$$eval('#towBody .prow .wl', (e) => e.map((x) => x.textContent));
+  t.check(wl.length >= 3 && wl.some((x) => x === 'W' || x === 'L'), 'last week rows have W/L: ' + wl.slice(0, 6).join(','));
+  await t.shot('prospects-last');
 };
