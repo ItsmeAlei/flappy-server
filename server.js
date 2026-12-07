@@ -1855,6 +1855,20 @@ function chatUid(sub) { return crypto.createHmac('sha256', tradesDb.secret).upda
 function chatName(u) { const n = String((u && u.name) || '').trim().split(/\s+/)[0] || 'Trader'; return n.slice(0, 24); }
 function chatAdmins() { return String(process.env.CHAT_ADMINS || process.env.CT_ALLOW || process.env.TL_ALLOW || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean); }
 function chatIsAdmin(u) { return !!(u && u.emailVerified && chatAdmins().indexOf(String(u.email || '').toLowerCase()) > -1); }
+// ---- Disk watch: every 30 min check free space on the app's disk; over 80% used writes a log line and one inbox note a day to admins ----
+function diskWatch() {
+  try {
+    const st = fs.statfsSync(DIR), total = st.blocks * st.bsize, free = st.bavail * st.bsize, pct = total ? Math.round((1 - free / total) * 100) : 0;
+    if (pct < 80) return;
+    console.error('disk ' + pct + '% full, ' + Math.round(free / 1048576) + ' MB free: run sudo bash setup-diskguard.sh');
+    const day = new Date().toISOString().slice(0, 10); let changed = false;
+    Object.keys(tradesDb.users || {}).forEach((k) => { const u = tradesDb.users[k]; if (!chatIsAdmin(u)) return;
+      if (Array.isArray(u.inbox) && u.inbox.some((m) => m.kind === 'disk' && m.day === day)) return;
+      inboxAdd(u, { kind: 'disk', day, title: 'Server disk ' + pct + '% full', text: Math.round(free / 1048576) + ' MB left. Run: sudo bash setup-diskguard.sh (cleans logs and caches). Updates stop when the disk is full.' }); changed = true; });
+    if (changed) saveTrades();
+  } catch (e) { /* statfs needs Node 18.15+ */ }
+}
+setInterval(diskWatch, 30 * 60000).unref(); setTimeout(diskWatch, 60000).unref();
 function chatClean(t) { return String(t || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, CHAT_MAX_LEN); }
 function chatOnline(now) {
   const out = [];

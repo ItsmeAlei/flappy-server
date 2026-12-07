@@ -65,5 +65,6 @@ EOF
     systemctl list-timers --all 2>/dev/null | grep -i "flappy\|update" | grep -vi "flappy-update" | sed 's/^/note: other timer found: /'
     systemctl enable --now flappy-update.timer
     update
+    [ -f "$DIR/setup-diskguard.sh" ] && bash "$DIR/setup-diskguard.sh" install
     echo; echo "Auto-deploy is on. Check any time with: sudo bash setup-autodeploy.sh status" ;;
 esac
