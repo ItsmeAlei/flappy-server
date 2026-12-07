@@ -1380,6 +1380,15 @@ function mt5Journal() {
   if (dirty) saveTrades();
   if (now - (mt5.jClosedAt || 0) > 10000) { mt5.jClosedAt = now; users.forEach((u) => { brokerSyncClosed(MT5B, u, mt5.positions).catch(() => {}); }); }
 }
+function mt5LoginDir() { return process.env.MT5_LOGIN_DIR || '/var/lib/aleiapps-mt5'; }
+// website login state for the owner: is it set up, the last request, and the droplet's answer (never the password)
+function mt5WebLogin() {
+  const dir = mt5LoginDir(), out = { ready: fs.existsSync(dir), pending: false, ask: mt5.loginAsk || null, last: null };
+  if (!out.ready) return out;
+  out.pending = fs.existsSync(path.join(dir, 'login.req'));
+  try { const j = JSON.parse(fs.readFileSync(path.join(dir, 'login.status'), 'utf8')); out.last = { state: String(j.state || ''), login: String(j.login || ''), server: String(j.server || ''), at: Number(j.at) * 1000 || null, error: String(j.error || '').slice(0, 200) }; } catch (e) {}
+  return out;
+}
 async function mt5Quote(pair) {
   if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
   const t0 = Date.now(); mt5.want[pair] = t0;
@@ -1459,12 +1468,41 @@ function mt5Api(req, res, url) {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(txt);
     }, 262144);
   }
+  // Log in to MT5 from the website (owner only). The request goes to a root-only folder that a systemd path unit on the droplet
+  // applies (setup-mt5-server.sh weblogin). The password is never logged, never stored by this process, and never sent back.
+  if (url.pathname === '/api/mt5/login') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    if (!c.ready) return send(res, 400, { error: 'The MT5 bridge is not set up yet: run sudo bash setup-mt5.sh on the server first.', setup: true });
+    const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+    if (!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1)) return send(res, 403, { error: 'Only the site owner can log in to MT5.' });
+    if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+    const now = Date.now(); mt5.loginTries = (mt5.loginTries || []).filter((t) => now - t < 10 * 60000);
+    if (mt5.loginTries.length >= 5) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
+    return readBody(req, (b) => {
+      b = b || {}; mt5.loginTries.push(now);
+      const dir = mt5LoginDir(), remove = b.action === 'remove';
+      if (!fs.existsSync(dir)) return send(res, 400, { error: 'One-time setup needed on the server: run sudo bash setup-mt5-server.sh (or, if MT5 is already installed there, sudo bash setup-mt5-server.sh weblogin).', setup: true });
+      const login = String(b.login || '').replace(/\D/g, ''), server = String(b.server || '').trim(), pass = String(b.password || '');
+      if (!remove) {
+        if (!/^\d{3,15}$/.test(login)) return send(res, 400, { error: 'The login is your account number (digits only).' });
+        if (!/^[A-Za-z0-9._ -]{3,60}$/.test(server)) return send(res, 400, { error: 'Type the server name exactly as The5ers shows it (letters, digits, dots, dashes).' });
+        if (!pass || pass.length > 64 || /[\r\n]/.test(pass)) return send(res, 400, { error: 'Enter the account password.' });
+      }
+      try {
+        const tmp = path.join(dir, '.login.' + crypto.randomBytes(6).toString('hex'));
+        fs.writeFileSync(tmp, [remove ? 'remove' : 'login', remove ? '' : login, remove ? '' : server, remove ? '' : pass].join('\n') + '\n', { mode: 0o600 });
+        fs.renameSync(tmp, path.join(dir, 'login.req'));
+      } catch (e) { return send(res, 500, { error: 'Could not hand the login to the server (' + (e.code || 'error') + ').' }); }
+      mt5.loginAsk = { at: now, login: remove ? '' : login, server: remove ? '' : server, remove };
+      return send(res, 200, { ok: true, queued: true });
+    }, 2048);
+  }
   if (url.pathname === '/api/mt5/status') {
     const sub = sessionUser(req), u = sub && tradesDb.users[sub];
     const allowed = !!(u && u.emailVerified && c.allow.indexOf(String(u.email || '').toLowerCase()) > -1);
     const base = { configured: c.ready, allowed, online: mt5Online(), lastSeen: mt5.at || null, ago: mt5.at ? Math.max(0, Date.now() - mt5.at) : null, eaVersion: mt5.ver || null, eaLatest: 4, fxClosed: fxWeekend(), active: activeBroker() === MT5B };
     if (!allowed) return send(res, 200, base);
-    return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr }));
+    return send(res, 200, Object.assign(base, { account: mt5.account, positions: mt5.positions, lastErr: mt5.lastErr, weblogin: mt5WebLogin() }));
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -2055,7 +2093,7 @@ const server = http.createServer((req, res) => {
       });
     }
     if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
-    if (url.pathname === '/api/mt5/sync' || url.pathname === '/api/mt5/status') return mt5Api(req, res, url);
+    if (url.pathname === '/api/mt5/sync' || url.pathname === '/api/mt5/status' || url.pathname === '/api/mt5/login') return mt5Api(req, res, url);
     if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (/^\/api\/(auth\/|me$|trades|sim$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');

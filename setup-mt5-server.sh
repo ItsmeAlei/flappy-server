@@ -5,6 +5,8 @@
 #
 #   sudo bash setup-mt5-server.sh            install (first time) and log in
 #   sudo bash setup-mt5-server.sh login      change the MT5 account (login, password, server)
+#   sudo bash setup-mt5-server.sh weblogin   let the website's Live Trading page send the MT5 login (owner only; on by default after install)
+#   sudo bash setup-mt5-server.sh weblogin-off  turn that off
 #   sudo bash setup-mt5-server.sh status     is it running, last log lines, EA compile result
 #   sudo bash setup-mt5-server.sh restart    restart MT5
 #   sudo bash setup-mt5-server.sh remove     stop and remove the services (keeps Wine installed)
@@ -36,40 +38,16 @@ status() {
   echo; free -m | sed -n '1,3p'
 }
 
-login() {
-  [ -f "$ENVF" ] || { echo "Run 'sudo bash setup-mt5.sh' first (it makes the bridge key)."; exit 1; }
-  local KEY; KEY=$(grep '^MT5_KEY=' "$ENVF" | cut -d= -f2)
-  echo "Enter the MT5 account the website should trade on. The password stays on this droplet."
-  read -r -p "MT5 login (account number): " LOGIN </dev/tty
-  LOGIN="${LOGIN//[^0-9]/}"; [ -n "$LOGIN" ] || { echo "The login is a number."; exit 1; }
-  read -r -p "MT5 server name exactly as your firm shows it (e.g. FirmName-Server): " SERVER </dev/tty
-  SERVER="$(echo "$SERVER" | tr -d '\r\n')"; [ -n "$SERVER" ] || { echo "Server name needed."; exit 1; }
-  read -r -s -p "MT5 password (hidden): " PASS </dev/tty; echo
-  [ -n "$PASS" ] || { echo "Password needed."; exit 1; }
+# write MT5's start-up file for an account (empty LOGIN = start MT5 without logging in) and restart MT5
+write_cfg() {
+  local LOGIN="$1" SERVER="$2" PASS="$3" KEY
+  KEY=$(grep '^MT5_KEY=' "$ENVF" | cut -d= -f2)
   install -d -o "$U" -g "$U" -m 700 "$CONF"
   umask 077
-  cat > "$CONF/startup.ini" <<INI
-[Common]
-Login=$LOGIN
-Password=$PASS
-Server=$SERVER
-KeepPrivate=1
-NewsEnable=0
-CertInstall=1
-[Experts]
-AllowLiveTrading=1
-AllowDllImport=0
-Enabled=1
-Account=0
-Profile=0
-WebRequest=1
-WebRequestUrl=$SITE
-[StartUp]
-Expert=AleiappsBridge
-Symbol=EURUSD
-Period=H1
-ExpertParameters=aleiapps.set
-INI
+  { echo '[Common]'
+    if [ -n "$LOGIN" ]; then printf 'Login=%s\nPassword=%s\nServer=%s\n' "$LOGIN" "$PASS" "$SERVER"; fi
+    printf 'KeepPrivate=1\nNewsEnable=0\nCertInstall=1\n[Experts]\nAllowLiveTrading=1\nAllowDllImport=0\nEnabled=1\nAccount=0\nProfile=0\nWebRequest=1\nWebRequestUrl=%s\n[StartUp]\nExpert=AleiappsBridge\nSymbol=EURUSD\nPeriod=H1\nExpertParameters=aleiapps.set\n' "$SITE"
+  } > "$CONF/startup.ini"
   chown "$U:$U" "$CONF/startup.ini"; chmod 600 "$CONF/startup.ini"
   # EA inputs (MT5 reads preset files as UTF-16)
   install -d -o "$U" -g "$U" "$MT5DIR/MQL5/Presets"
@@ -84,18 +62,79 @@ INI
     printf '[Experts]\nAllowLiveTrading=1\nEnabled=1\nWebRequest=1\nWebRequestUrl=%s\n' "$SITE" >> "$MT5DIR/config/common.ini"
   fi
   chown "$U:$U" "$MT5DIR/config/common.ini"
-  unset PASS
+  # a saved MT5 login from an earlier account would win over startup.ini: forget it when switching or removing
+  rm -f "$MT5DIR/config/accounts.dat" 2>/dev/null || true
   systemctl restart aleiapps-mt5 2>/dev/null || true
+}
+
+login() {
+  [ -f "$ENVF" ] || { echo "Run 'sudo bash setup-mt5.sh' first (it makes the bridge key)."; exit 1; }
+  echo "Enter the MT5 account the website should trade on. The password stays on this droplet."
+  echo "Or press Enter with no login to skip and log in from the website (Go to > Live Trading > Log in)."
+  read -r -p "MT5 login (account number): " LOGIN </dev/tty
+  LOGIN="${LOGIN//[^0-9]/}"
+  if [ -z "$LOGIN" ]; then write_cfg "" "" ""; echo "Skipped. Log in from the website: Go to > Live Trading > Log in to The5ers."; return 0; fi
+  read -r -p "MT5 server name exactly as your firm shows it (e.g. FirmName-Server): " SERVER </dev/tty
+  SERVER="$(echo "$SERVER" | tr -d '\r\n')"; [ -n "$SERVER" ] || { echo "Server name needed."; exit 1; }
+  read -r -s -p "MT5 password (hidden): " PASS </dev/tty; echo
+  [ -n "$PASS" ] || { echo "Password needed."; exit 1; }
+  write_cfg "$LOGIN" "$SERVER" "$PASS"; unset PASS
   echo "Saved. MT5 restarts with this account; open Menu > MT5 on the site, it should say Online within a minute."
+}
+
+# ---- log in from the website ----
+# The site (owner only) drops a one-line-per-field request in $WL/login.req; a root systemd path unit runs `apply-web`,
+# which writes startup.ini, deletes the request at once and leaves a status file WITHOUT the password for the site to read.
+WL=/var/lib/aleiapps-mt5
+PU=/etc/systemd/system/aleiapps-mt5-weblogin.path
+PS=/etc/systemd/system/aleiapps-mt5-weblogin.service
+wstatus() { umask 077; printf '{"state":"%s","login":"%s","server":"%s","at":%s,"error":"%s"}\n' "$1" "$2" "$3" "$(date +%s)" "$4" > "$WL/login.status.tmp"; chown --reference="$WL" "$WL/login.status.tmp"; mv -f "$WL/login.status.tmp" "$WL/login.status"; }
+apply_web() {
+  local R="$WL/login.req" ACT LOGIN SERVER PASS
+  [ -f "$R" ] || exit 0
+  { IFS= read -r ACT; IFS= read -r LOGIN; IFS= read -r SERVER; IFS= read -r PASS; } < "$R" || true
+  shred -u "$R" 2>/dev/null || rm -f "$R"
+  [ -f "$ENVF" ] || { wstatus error "" "" "bridge key missing: run sudo bash setup-mt5.sh"; exit 0; }
+  [ -f "$MT5DIR/terminal64.exe" ] || { wstatus error "" "" "MT5 is not installed on the server: run sudo bash setup-mt5-server.sh"; exit 0; }
+  if [ "$ACT" = remove ]; then write_cfg "" "" ""; wstatus removed "" "" ""; exit 0; fi
+  [[ "$LOGIN" =~ ^[0-9]{3,15}$ ]] || { wstatus error "" "" "bad login"; exit 0; }
+  [[ "$SERVER" =~ ^[A-Za-z0-9._\ -]{3,60}$ ]] || { wstatus error "$LOGIN" "" "bad server name"; exit 0; }
+  [ -n "$PASS" ] || { wstatus error "$LOGIN" "$SERVER" "no password"; exit 0; }
+  write_cfg "$LOGIN" "$SERVER" "$PASS"; unset PASS
+  wstatus applied "$LOGIN" "$SERVER" ""
+}
+weblogin() {
+  local FU; FU=$(systemctl show -p User --value flappy 2>/dev/null); FU=${FU:-root}
+  install -d -o "$FU" -m 700 "$WL"
+  cat > "$PU" <<UNIT
+[Unit]
+Description=Apply an MT5 login sent from the Aleiapps website
+[Path]
+PathExists=$WL/login.req
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat > "$PS" <<UNIT
+[Unit]
+Description=Apply an MT5 login sent from the Aleiapps website
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash $REPO/setup-mt5-server.sh apply-web
+UNIT
+  systemctl daemon-reload; systemctl enable --now aleiapps-mt5-weblogin.path >/dev/null 2>&1
+  echo "Website login is on: Go to > Live Trading > Log in to The5ers. (Turn it off with: sudo bash setup-mt5-server.sh weblogin-off)"
 }
 
 case "${1:-install}" in
   status) status; exit 0 ;;
   restart) systemctl restart aleiapps-mt5; echo "Restarted."; exit 0 ;;
   login) login; exit 0 ;;
-  remove) systemctl disable --now aleiapps-mt5 aleiapps-xvfb 2>/dev/null || true; rm -f "$SV" "$XV"; systemctl daemon-reload; echo "MT5 services removed. Files stay in $H (delete with: sudo rm -rf $H/.wine)."; exit 0 ;;
+  apply-web) apply_web; exit 0 ;;
+  weblogin) weblogin; exit 0 ;;
+  weblogin-off) systemctl disable --now aleiapps-mt5-weblogin.path 2>/dev/null || true; rm -f "$PU" "$PS" "$WL/login.req"; systemctl daemon-reload; echo "Website login is off."; exit 0 ;;
+  remove) systemctl disable --now aleiapps-mt5 aleiapps-xvfb aleiapps-mt5-weblogin.path 2>/dev/null || true; rm -f "$SV" "$XV" "$PU" "$PS" "$WL/login.req"; systemctl daemon-reload; echo "MT5 services removed. Files stay in $H (delete with: sudo rm -rf $H/.wine)."; exit 0 ;;
   install) ;;
-  *) echo "Unknown option. Use: install, login, status, restart, remove"; exit 1 ;;
+  *) echo "Unknown option. Use: install, login, weblogin, weblogin-off, status, restart, remove"; exit 1 ;;
 esac
 
 [ -f "$ENVF" ] || { echo "Run 'sudo bash setup-mt5.sh' first (it makes the bridge key)."; exit 1; }
@@ -193,7 +232,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable aleiapps-xvfb aleiapps-mt5 >/dev/null 2>&1
 
-# 7. MT5 account
+# 7. website login + MT5 account
+weblogin
 login
 systemctl start aleiapps-xvfb aleiapps-mt5
 echo
