@@ -6,7 +6,7 @@ module.exports = async (page, t) => {
   await page.waitForTimeout(1500);
   await page.evaluate(() => document.getElementById('appMenu').open = true);
   const fab = await page.evaluate(() => getComputedStyle(document.getElementById('tipsBtn')).opacity);
-  t.check(fab === '0', 'Tips button gets out of the open menu');
+  t.check(fab !== '0', 'Tips button stays visible with the menu open (1.0.49)');
   await page.click('#menuAcc');
   t.check(await page.isVisible('#accPop') && (await page.$$('#accBody .accrow:not(.live)')).length === 1, 'one saved account: ' + (await page.textContent('#accBody')).slice(0, 90));
   await t.shot('accounts');
