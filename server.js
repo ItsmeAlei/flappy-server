@@ -1448,6 +1448,69 @@ const MT5B = {
     return out;
   },
 };
+// ---- Live P&L from the "Aleiapps The5ers" browser extension (1.0.45) ----
+// The extension reads the The5ers web terminal page the user already has open in their own browser (numbers only: balance, equity,
+// P/L, open positions) and posts them here with a per-user key. It never talks to The5ers and never touches logins or cookies.
+const LIVE_STALE_MS = 90000;
+function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n : null; }
+function liveApi(req, res, url) {
+  const p = url.pathname;
+  if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' }); return res.end(); }
+  if (p === '/api/live/snapshot') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+    if (!/^[a-f0-9]{40}$/.test(tok)) return send(res, 401, { error: 'Paste your extension key from the site (Live Trading > Live P&L extension).' });
+    const h = crypto.createHash('sha256').update(tok).digest('hex');
+    const sub = Object.keys(tradesDb.users).find((k) => tradesDb.users[k].liveTok === h);
+    if (!sub) return send(res, 401, { error: 'That extension key is not valid any more. Make a new one on the site.' });
+    const u = tradesDb.users[sub], now = Date.now();
+    if (u.liveAt && now - u.liveAt < 2000) return send(res, 429, { error: 'slow down' });
+    return readBody(req, (b) => {
+      b = b || {};
+      const pos = (Array.isArray(b.positions) ? b.positions : []).slice(0, 50).map((x) => ({
+        symbol: String((x && x.symbol) || '').replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 20), side: /sell|short/i.test(String(x && x.side)) ? 'sell' : 'buy',
+        qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
+        opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
+      u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: liveNum(b.balance), equity: liveNum(b.equity), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
+      u.liveAt = now;
+      if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
+      return send(res, 200, { ok: true });
+    }, 32768);
+  }
+  const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+  if (!u) return send(res, 401, { error: 'sign in first' });
+  if (p === '/api/live' && req.method === 'GET') {
+    const L = u.live, now = Date.now();
+    return send(res, 200, { accts: u.liveAccts || [], hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
+  }
+  // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
+  if (p === '/api/live/accounts' && req.method === 'POST') {
+    if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+    return readBody(req, (b) => {
+      const list = Array.isArray(b && b.accts) ? b.accts : null;
+      if (!list || list.length > 6) return send(res, 400, { error: 'bad list' });
+      const out = [];
+      for (const x of list) {
+        const firm = x && x.firm === 'lucid' ? 'lucid' : x && x.firm === '5ers' ? '5ers' : null;
+        const platform = ['tradingview', 'ctrader', 'mt5', 'tradovate', 'other'].indexOf(x && x.platform) > -1 ? x.platform : null;
+        const acctNo = String((x && x.acctNo) || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20), size = Math.round(Number(x && x.size) || 0);
+        if (!firm || !platform || !acctNo || !(size >= 1000 && size <= 1000000)) return send(res, 400, { error: 'Pick the firm, platform, account size and account number.' });
+        out.push({ id: String((x && x.id) || crypto.randomBytes(4).toString('hex')).replace(/[^a-f0-9]/g, '').slice(0, 8) || crypto.randomBytes(4).toString('hex'), firm, platform, acctNo, size,
+          program: String((x && x.program) || '').replace(/[^a-z]/g, '').slice(0, 6), label: String((x && x.label) || '').replace(/[<>]/g, '').slice(0, 40) });
+      }
+      u.liveAccts = out; saveTrades(); return send(res, 200, { accts: out });
+    }, 4096);
+  }
+  if (p === '/api/live/key' && req.method === 'POST') {
+    if (!u.emailVerified) return send(res, 403, { error: 'Sign in again with Google first.' });
+    const tok = crypto.randomBytes(20).toString('hex');
+    u.liveTok = crypto.createHash('sha256').update(tok).digest('hex'); saveTrades();
+    return send(res, 200, { key: tok }); // shown once; only its hash is kept
+  }
+  if (p === '/api/live/forget' && req.method === 'POST') { delete u.liveTok; delete u.live; saveTrades(); return send(res, 200, { ok: true }); }
+  return send(res, 404, { error: 'not found' });
+}
 function mt5Api(req, res, url) {
   const c = mt5Conf();
   if (url.pathname === '/api/mt5/sync') {
@@ -2056,6 +2119,8 @@ const server = http.createServer((req, res) => {
     }
     if (url.pathname === '/api/advisor' || url.pathname === '/api/advisor/status') return advisorApi(req, res, url);
     if (url.pathname === '/api/mt5/sync' || url.pathname === '/api/mt5/status') return mt5Api(req, res, url);
+    if (url.pathname.startsWith('/api/live')) return liveApi(req, res, url);
+    if (url.pathname === '/ext/aleiapps-the5ers.zip' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'the5ers-ext.zip')); res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="aleiapps-the5ers.zip"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (/^\/api\/(auth\/|me$|trades|sim$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');

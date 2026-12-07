@@ -2,9 +2,9 @@
 //   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-acclive.js
 module.exports = async (page, t) => {
   const openAcc = async () => { await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('appMenu').open = true; }); await page.click('#menuAcc'); };
-  if (!t.signedIn) { await openAcc(); t.check(/Open The5ers terminal/.test(await page.textContent('#accBody')), 'signed out: live section asks to sign in'); return; }
+  if (!t.signedIn) { await openAcc(); t.check(/Sign in with Google/.test(await page.textContent('#accBody')) && !/60017/.test(await page.textContent('#accBody')), 'signed out: live section asks to sign in, shows no account'); return; }
   await openAcc();
-  await page.waitForFunction(() => /TradingView/.test(document.getElementById('accBody').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /No live accounts yet/.test(document.getElementById('accBody').textContent), null, { timeout: 8000 });
   t.check(true, 'EA offline: live section says not connected: ' + (await page.textContent('#accBody')).slice(0, 120));
   await page.click('#accX');
   await page.evaluate((key) => {
@@ -21,7 +21,7 @@ module.exports = async (page, t) => {
   t.check(/Open P&L -\$2\.11/.test(tx) && /USDJPY Buy 0\.1/.test(tx) && /GBPJPY Buy 0\.1/.test(tx) && /2 open trades/.test(tx), 'live account with both positions and open P&L: ' + tx.slice(0, 260));
   await t.shot('accounts-live');
   await page.click('#accBody [data-live]');
-  await page.waitForSelector('#t5Pop', { state: 'visible' });
+  await page.waitForSelector('#lvAccts', { state: 'visible' });
   t.check(await page.isHidden('#accPop') && (await page.inputValue('#nav')) === 'live', 'Open on the live account goes to the Live Trading page');
   await page.evaluate(() => clearInterval(window.__ea.timer));
 };
