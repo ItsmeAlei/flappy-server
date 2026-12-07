@@ -35,6 +35,7 @@
   }
   useCfg(DEF);
   function loadCfg() { try { chrome.storage.local.get(['cfg'], function (o) { if (o && o.cfg) useCfg(o.cfg); }); } catch (e) {} }
+  if (window === window.top) { try { chrome.runtime.sendMessage({ type: 'refresh' }); } catch (e) {} setTimeout(loadCfg, 3000); } // fresh rules when the terminal opens (1.0.4)
   loadCfg(); setInterval(loadCfg, 300000);
   function txt(el) { return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
   function clean(s) { return String(s).replace(/[−‒–]/g, '-').replace(/\s|USD|\$/g, ''); }

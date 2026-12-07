@@ -1,18 +1,44 @@
 {
   "manifest_version": 3,
   "name": "Aleiapps The5ers live P&L",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Shows your The5ers balance, equity, P/L and open trades on trading.aleiapps.com. Reads only the terminal page you have open; read-only.",
-  "permissions": ["storage", "alarms"],
-  "host_permissions": ["https://trading.aleiapps.com/*"],
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [{
-    "matches": ["https://hub.the5ers.com/*", "https://*.the5ers.com/*", "https://*.tradingview.com/*"],
-    "match_origin_as_fallback": true,
-    "js": ["content.js"],
-    "all_frames": true,
-    "match_about_blank": true,
-    "run_at": "document_idle"
-  }],
-  "action": { "default_popup": "popup.html", "default_title": "Aleiapps The5ers live P&L" }
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://trading.aleiapps.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hub.the5ers.com/*",
+        "https://*.the5ers.com/*",
+        "https://*.tradingview.com/*"
+      ],
+      "match_origin_as_fallback": true,
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://trading.aleiapps.com/*"
+      ],
+      "js": [
+        "site.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Aleiapps The5ers live P&L"
+  }
 }
