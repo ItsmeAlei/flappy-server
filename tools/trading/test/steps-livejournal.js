@@ -26,4 +26,26 @@ module.exports = async (page, t) => {
   t.check(g && g.result === 'loss' && g.pnl === -1.4, 'second trade closed as loss: ' + JSON.stringify(g && [g.result, g.pnl]));
   const inbox = await page.evaluate(() => fetch('/api/inbox').then((r) => r.json()));
   t.check(/won|lost/.test(JSON.stringify(inbox)), 'inbox got win/loss messages');
+  // 1.0.86: live-account trades are locked (no edit / result change / delete) and show live P&L
+  await page.waitForTimeout(2300); await snd(snap(10003.1, 10002.6, [P('444', 'USDJPY', '-0.5')]));
+  const lt = (await jr()).find((x) => x.broker.positionId === '444');
+  const codes = await page.evaluate((i) => Promise.all([fetch('/api/trades/' + i, { method: 'DELETE' }), fetch('/api/trades/' + i, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"result":"win"}' })]).then((r) => r.map((x) => x.status)), lt.id);
+  t.check(codes[0] === 403 && codes[1] === 403, 'server refuses delete and edit of a live-account trade: ' + codes);
+  // a hand-logged trade can be moved to Simulation; live-account trades carry the firm label
+  const mk = await page.evaluate(() => fetch('/api/trades', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pair: 'GBPUSD', dir: 'long', entry: 1.3, stop: 1.29, target: 1.32, lots: 0.1, setup: 'Momentum: last 4 weeks', mode: 'live' }) }).then((r) => r.json()));
+  const hid = mk.trade.id;
+  const mv = await page.evaluate((i) => fetch('/api/trades/' + i, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"mode":"sim"}' }).then((r) => r.json()), hid);
+  t.check(mv.trade && mv.trade.mode === 'sim' && /^\d{4}-\d\d-\d\d$/.test(mv.trade.week), 'hand-logged trade moved to Simulation: ' + JSON.stringify(mv.trade && [mv.trade.mode, mv.trade.week]));
+  const mvb = await page.evaluate((i) => fetch('/api/trades/' + i, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"mode":"sim"}' }).then((r) => r.status), lt.id);
+  t.check(mvb === 403, 'live-account trade cannot be moved: ' + mvb);
+  t.check(/The5ers/.test(lt.broker.label || '') && /#60017/.test(lt.broker.label || ''), 'trade carries its firm label: ' + lt.broker.label);
+  await page.reload(); await page.waitForTimeout(1500);
+  await page.selectOption('#nav', 'journal'); await page.waitForTimeout(500);
+  await page.evaluate(() => { const b = document.getElementById('tabLive'); if (b) b.click(); });
+  await page.waitForSelector('#jrows tr', { timeout: 10000 });
+  const row = await page.$$eval('#jrows tr', (rs) => rs.map((r) => ({ txt: r.textContent, sel: !!r.querySelector('select'), btns: [].map.call(r.querySelectorAll('button'), (b) => b.textContent) })).filter((r) => /USDJPY/.test(r.txt)));
+  t.check(row.length > 0 && row.every((r) => !r.sel && r.btns.indexOf('Edit') < 0 && r.btns.indexOf('Delete') < 0 && r.btns.indexOf('Chart') > -1), 'Live tab: no Result dropdown, Edit or Delete on live-account rows, Chart kept: ' + JSON.stringify(row[0] && row[0].btns));
+  t.check(row.some((r) => /The5ers/.test(r.txt) && /#60017/.test(r.txt)), 'row shows the prop firm: ' + (row[0] && row[0].txt.slice(0, 110)));
+  t.check(row.some((r) => /-\$0\.50 live/.test(r.txt)), 'live P&L shown: ' + (row[0] && row[0].txt.slice(0, 90)));
+  await t.shot('journal-live-locked');
 };
