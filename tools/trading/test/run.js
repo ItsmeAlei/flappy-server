@@ -64,19 +64,24 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
   let failures = 0;
   const runs = [['phone', devices['iPhone 13']], ['pc', { viewport: { width: 1366, height: 800 } }]].filter((r) => !ONLY || r[0] === ONLY);
   for (const [device, desc] of runs) {
+    // anything else outside the test server is blocked (registered first: later routes win in Playwright)
+    const mockCtx = async (c) => {
+      await c.route((u) => !/^http:\/\/localhost/.test(u.href) && !/^(data|blob):/.test(u.href), (r) => r.abort());
+      await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await c.route(/unpkg\.com\/lightweight-charts/, (r) => r.fulfill({ body: lib, contentType: 'application/javascript' }));
+      await c.route(/accounts\.google\.com\/gsi/, (r) => r.fulfill({ body: GSI_STUB, contentType: 'application/javascript' }));
+      await c.route(/api\.frankfurter\.dev/, (r) => r.fulfill({ body: JSON.stringify(frankfurter(r.request().url())), contentType: 'application/json' }));
+    };
+    // a second "device" for sync tests: same Google sign-in cookies, its own empty browser storage
+    const newDevice = async (cookies) => { const c = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } })); if (cookies) await c.addCookies(cookies); await mockCtx(c); return c; };
     const ctx = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } }));
     if (device === 'phone') await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{overflow-anchor:none}'; document.head.appendChild(s); }); });
-    // anything else outside the test server is blocked (registered first: later routes win in Playwright)
-    await ctx.route((u) => !/^http:\/\/localhost/.test(u.href) && !/^(data|blob):/.test(u.href), (r) => r.abort());
-    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-    await ctx.route(/unpkg\.com\/lightweight-charts/, (r) => r.fulfill({ body: lib, contentType: 'application/javascript' }));
-    await ctx.route(/accounts\.google\.com\/gsi/, (r) => r.fulfill({ body: GSI_STUB, contentType: 'application/javascript' }));
-    await ctx.route(/api\.frankfurter\.dev/, (r) => r.fulfill({ body: JSON.stringify(frankfurter(r.request().url())), contentType: 'application/json' }));
+    await mockCtx(ctx);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push('page error: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });
-    const t = { device, base, signedIn: SIGNED, log: (m) => console.log('  [' + device + '] ' + m),
+    const t = { device, base, signedIn: SIGNED, newDevice, log: (m) => console.log('  [' + device + '] ' + m),
       check: (ok, m) => { if (!ok) { failures++; console.log('  [' + device + '] FAIL ' + m); } else console.log('  [' + device + '] ok   ' + m); },
       shot: async (name, o) => { const f = path.join(OUT, device + '-' + name + '.png'); await page.screenshot({ path: f, fullPage: !!(o && o.full) }); console.log('  [' + device + '] shot ' + f); return f; } };
     console.log('\n== ' + device + ' ==');

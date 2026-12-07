@@ -14,7 +14,8 @@ module.exports = async (page, t) => {
   await page.click('#simPopOk');
   t.check(!(await page.isVisible('#simPop')), 'popup closes');
   // open a trade, play at fastest speed until it closes
-  await page.selectOption('#simSpeed', { index: (await page.$$eval('#simSpeed option', (o) => o.length)) - 1 });
+  // fastest timed speed (the last option is Instant since 1.0.35, which closes the trade before we can look)
+  await page.selectOption('#simSpeed', { index: (await page.$$eval('#simSpeed option', (o) => o.length)) - 2 });
   await page.click('#simBuy');
   await page.click('#simPlay');
   t.check((await page.textContent('#simPlay')).trim() === 'Pause', 'playing with a trade');
