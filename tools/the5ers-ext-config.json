@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "latestExt": "1.0.6",
+  "latestExt": "1.0.7",
   "note": "Page-reading rules for the Aleiapps The5ers live P&L extension. Data only (labels and patterns), no code. Edit this file to fix layout changes without a new extension download.",
   "summaryTags": "div,span,td,th,dt,dd,p,label,b,strong",
   "labels": {

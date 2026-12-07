@@ -161,4 +161,7 @@
   function later(wait) { if (laterT) return; laterT = setTimeout(function () { laterT = null; scan(); }, wait); }
   try { new MutationObserver(function () { later(CFG.quietMs); }).observe(document.documentElement, { subtree: true, childList: true, characterData: true }); } catch (e) {}
   (function loop() { scan(); seen(); setTimeout(loop, CFG.scanMs); })();
+  // 1.0.7 (Al): when the terminal tab closes (or leaves The5ers), tell the site so it turns red right away.
+  // If the whole browser quits this may not get out; the site then turns red after ~90 s without updates.
+  if (inHub && window === window.top) addEventListener('pagehide', function () { try { chrome.runtime.sendMessage({ type: 'closed' }); } catch (e) {} });
 })();
