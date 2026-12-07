@@ -41,7 +41,14 @@ module.exports = async (page, t) => {
   t.check(/The5ers/.test(lt.broker.label || '') && /#60017/.test(lt.broker.label || ''), 'trade carries its firm label: ' + lt.broker.label);
   await page.reload(); await page.waitForTimeout(1500);
   await page.selectOption('#nav', 'journal'); await page.waitForTimeout(500);
-  await page.evaluate(() => { const b = document.getElementById('tabLive'); if (b) b.click(); });
+  // 1.0.87 standing rule: trades that are not synced from a live account (hand-logged, mode live or not) are in Simulation, never Live
+  await page.evaluate(() => fetch('/api/trades', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pair: 'EURUSD', dir: 'short', entry: 1.1, stop: 1.11, target: 1.08, lots: 0.1, setup: 'Trend: 10-week vs 30-week average', mode: 'live' }) }));
+  await page.reload(); await page.waitForTimeout(1500); await page.selectOption('#nav', 'journal'); await page.waitForTimeout(500);
+  const tabRows = async (id) => { await page.evaluate((i) => document.getElementById(i).click(), id); await page.waitForTimeout(300); return page.$$eval('#jrows tr', (rs) => rs.map((r) => r.textContent)); };
+  const simRows = await tabRows('tabSim');
+  t.check(simRows.some((x) => /EURUSD/.test(x)) && !simRows.some((x) => /USDJPY/.test(x)), 'hand-logged trade is in Simulation, live-account ones are not');
+  const liveRows = await tabRows('tabLive');
+  t.check(!liveRows.some((x) => /EURUSD|GBPUSD/.test(x)) && liveRows.some((x) => /USDJPY/.test(x)), 'Live tab holds only the synced live-account trades');
   await page.waitForSelector('#jrows tr', { timeout: 10000 });
   const row = await page.$$eval('#jrows tr', (rs) => rs.map((r) => ({ txt: r.textContent, sel: !!r.querySelector('select'), btns: [].map.call(r.querySelectorAll('button'), (b) => b.textContent) })).filter((r) => /USDJPY/.test(r.txt)));
   t.check(row.length > 0 && row.every((r) => !r.sel && r.btns.indexOf('Edit') < 0 && r.btns.indexOf('Delete') < 0 && r.btns.indexOf('Chart') > -1), 'Live tab: no Result dropdown, Edit or Delete on live-account rows, Chart kept: ' + JSON.stringify(row[0] && row[0].btns));
