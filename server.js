@@ -1334,12 +1334,51 @@ function mt5Sync(b) {
   (Array.isArray(b.results) ? b.results : []).slice(0, 50).forEach((r) => { const id = String(r.id || ''); if (id && !mt5.results[id]) { mt5.results[id] = { ok: !!r.ok, error: String(r.error || '').slice(0, 200), positionId: String(r.position || ''), orderId: String(r.order || ''), entry: n(r.price), at: Date.now() }; } });
   Object.keys(mt5.results).forEach((k) => { if (Date.now() - mt5.results[k].at > 10 * 60000) delete mt5.results[k]; });
   mt5.waiters.forEach((w) => w());
+  try { mt5Journal(); } catch (e) { mt5.lastErr = 'journal: ' + e.message; }
   // answer: one line per item, easy to read in MQL5. CMD|id|buy/sell|PAIR|lots|sl|tp  and  WANT|PAIR,PAIR
   const now = Date.now(); Object.keys(mt5.want).forEach((p) => { if (now - mt5.want[p] > 120000) delete mt5.want[p]; });
   const out = mt5.cmds.splice(0).map((c) => c.line || ['CMD', c.id, c.side, c.pair, c.lots, c.stop, c.target].join('|'));
   const want = Object.keys(mt5.want); if (want.length) { out.push('WANT|' + want.join(',')); want.forEach((p) => { if (!mt5.wantSent[p] || mt5.wantSent[p] < mt5.want[p]) mt5.wantSent[p] = now; }); }
   out.push('OK|' + now);
   return out.join('\n') + '\n';
+}
+// Journal sync (1.0.41): the owner's Live journal mirrors the positions in the LIVE MT5 account (The5ers): positions opened in MT5 itself are added,
+// a matching hand-logged open trade is linked instead of duplicated, live P&L and stop/target follow MT5, and closes are filled in by brokerSyncClosed
+// (journal result + inbox). Demo accounts are never copied into the Live tab.
+function mt5Journal() {
+  const a = mt5.account; if (!a || !a.id || a.id === '0' || mt5.demo) return;
+  const allow = mt5Conf().allow, now = Date.now();
+  const users = Object.keys(tradesDb.users).map((k) => tradesDb.users[k]).filter((u) => u.emailVerified && allow.indexOf(String(u.email || '').toLowerCase()) > -1);
+  if (!users.length) return;
+  const sent = {}; Object.keys(mt5.results).forEach((k) => { const r = mt5.results[k]; if (r.positionId) sent[r.positionId] = true; });
+  const is5 = /5ers|five ?percent/i.test(a.server + ' ' + a.name);
+  let dirty = false;
+  users.forEach((u) => {
+    u.trades = u.trades || [];
+    mt5.positions.forEach((p) => {
+      if (!p.pair || !(p.entry > 0) || !p.id) return;
+      const dir = p.side === 'sell' ? 'short' : 'long', pp = /JPY$/.test(p.pair) ? 0.01 : 0.0001;
+      let t = u.trades.find((x) => x.broker && x.broker.name === 'MT5' && x.broker.positionId === p.id);
+      if (!t && sent[p.id]) return; // placed from the site a moment ago: /api/broker/order adds it
+      if (!t) {
+        t = u.trades.find((x) => x.mode !== 'sim' && x.result === 'open' && !x.broker && x.pair === p.pair && x.dir === dir && Math.abs((x.lots || 0) - p.lots) <= 0.011 && Math.abs(x.entry - p.entry) <= 15 * pp);
+        if (t) { t.broker = { name: 'MT5', positionId: p.id, env: 'live', acct: a.id, linked: true }; t.note = (t.note ? t.note + ' · ' : '') + 'Linked to MT5 position #' + p.id + '.'; dirty = true; }
+      }
+      if (!t) {
+        if (u.trades.length >= MAX_TRADES) return;
+        t = cleanTrade({ pair: p.pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots: p.lots, setup: 'Opened in MT5' + (is5 ? ' (The5ers)' : ''), mode: 'live', note: 'Copied from MT5 account #' + a.id + '.' });
+        if (!t) return;
+        t.id = crypto.randomBytes(8).toString('hex'); t.created = new Date(p.opened || now).toISOString();
+        t.broker = { name: 'MT5', positionId: p.id, env: 'live', acct: a.id, imported: true };
+        u.trades.unshift(t); dirty = true;
+      }
+      if (t.result !== 'open') return;
+      t.live = { pnl: p.pnl, at: now };
+      if ((p.stop || null) !== (t.stop || null) || (p.target || null) !== (t.target || null)) { t.stop = p.stop || null; t.target = p.target || null; dirty = true; }
+    });
+  });
+  if (dirty) saveTrades();
+  if (now - (mt5.jClosedAt || 0) > 10000) { mt5.jClosedAt = now; users.forEach((u) => { brokerSyncClosed(MT5B, u, mt5.positions).catch(() => {}); }); }
 }
 async function mt5Quote(pair) {
   if (!mt5Online()) throw new TLError('MT5 is offline. Start MT5 with the Aleiapps EA (server: sudo bash setup-mt5-server.sh status).');
@@ -1477,6 +1516,16 @@ async function brokerApi(req, res, p, sub) {
     } catch (e) {
       return send(res, 200, Object.assign(base, { error: e instanceof TLError ? e.message : 'broker error' }));
     }
+  }
+  // live bid/ask for the The5ers pop-up chart (MT5 only; the EA sends quotes for the pairs asked for)
+  if (req.method === 'GET' && p === '/api/broker/quote') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    if (!brokerAllowed(sub)) return send(res, 403, { error: 'not allowed' });
+    if (B !== MT5B) return send(res, 400, { error: 'Live prices come from MT5, which is offline.' });
+    const pair = String(new URL(req.url, 'http://x').searchParams.get('pair') || '').toUpperCase();
+    if (FX_PAIRS.indexOf(pair) < 0) return send(res, 400, { error: 'bad pair' });
+    try { const q = await B.quote(pair); return send(res, 200, { pair, bid: q.bp, ask: q.ap, mid: q.mid, closed: !!q.closed, at: q.at }); }
+    catch (e) { return send(res, 400, { error: e instanceof TLError ? e.message : 'broker error' }); }
   }
   if (req.method === 'POST' && (p === '/api/broker/preview' || p === '/api/broker/close' || p === '/api/broker/modify')) {
     if (!sub) return send(res, 401, { error: 'sign in first' });
@@ -1697,7 +1746,7 @@ async function tradingApi(req, res, url) {
   if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
   if (!sub) return send(res, 401, { error: 'sign in first' });
   const u = tradesDb.users[sub];
-  if (req.method === 'GET' && p === '/api/trades') return send(res, 200, { trades: u.trades });
+  if (req.method === 'GET' && p === '/api/trades') { const nw = Date.now(); return send(res, 200, { trades: u.trades.map((t) => (t.live && t.result === 'open' ? Object.assign({}, t, { live: { pnl: t.live.pnl, ago: nw - t.live.at } }) : t)) }); }
   if (req.method === 'POST' && p === '/api/trades') {
     return json((b) => {
       const t = cleanTrade(b); if (!t) return send(res, 400, { error: 'bad trade' });
