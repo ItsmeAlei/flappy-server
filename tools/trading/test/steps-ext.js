@@ -3,6 +3,8 @@
 module.exports = async (page, t) => {
   const zip = await page.evaluate(() => fetch('/ext/aleiapps-the5ers.zip').then((r) => r.status + ' ' + r.headers.get('content-type')));
   t.check(zip === '200 application/zip', 'extension zip downloads: ' + zip);
+  const cfg = await page.evaluate(() => fetch('/ext/the5ers-config.json').then((r) => r.json()));
+  t.check(cfg && cfg.labels && cfg.headers && cfg.latestExt, 'reading rules served as JSON (1.0.52), latest extension ' + (cfg && cfg.latestExt));
   const bad = await page.evaluate(() => fetch('/api/live/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + 'a'.repeat(40) }, body: '{}' }).then((r) => r.status));
   t.check(bad === 401, 'snapshot with an unknown key is refused');
   if (!t.signedIn) return;
