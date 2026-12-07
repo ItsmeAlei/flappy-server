@@ -26,6 +26,7 @@ module.exports = async (page, t) => {
   t.check(/\$9,999\.20/.test(box) && /\$10,005\.23/.test(box) && /USDJPY Buy 0\.1/.test(box), 'live numbers on the site: ' + box.slice(0, 220));
   const diag = await page.textContent('#lvDiag');
   t.check(/Extension 1\.0\.6 found/.test(diag) && /Key saved/.test(diag) && /Terminal found, balance, positions table/.test(diag) && /last live data/.test(diag), 'connection check all green: ' + diag);
+  t.check(!(await page.$('#extBox details.extguide')), 'install guide hidden once the extension is set up (1.0.56)');
   // live updates (1.0.55 / ext 1.0.6): the terminal is in the background; change its numbers, the site should follow within seconds
   const t0 = Date.now();
   await term.evaluate(() => { const v = [...document.querySelectorAll('.f')].find((f) => /Equity/.test(f.textContent)).querySelector('.v'); v.textContent = '10,123.45'; });
