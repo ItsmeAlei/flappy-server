@@ -90,7 +90,7 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
     const errors = [];
     page.on('pageerror', (e) => errors.push('page error: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });
-    const t = { device, base: SITE, ext: EXT, ctx, signedIn: SIGNED, newDevice, log: (m) => console.log('  [' + device + '] ' + m),
+    const t = { device, base: SITE, local: base, ext: EXT, ctx, signedIn: SIGNED, newDevice, log: (m) => console.log('  [' + device + '] ' + m),
       check: (ok, m) => { if (!ok) { failures++; console.log('  [' + device + '] FAIL ' + m); } else console.log('  [' + device + '] ok   ' + m); },
       shot: async (name, o) => { const f = path.join(OUT, device + '-' + name + '.png'); await page.screenshot({ path: f, fullPage: !!(o && o.full) }); console.log('  [' + device + '] shot ' + f); return f; } };
     console.log('\n== ' + device + ' ==');
