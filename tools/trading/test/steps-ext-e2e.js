@@ -4,9 +4,9 @@ module.exports = async (page, t) => {
   if (!t.ext) { t.check(false, 'run with --ext'); return; }
   await page.selectOption('#nav', 'live');
   await page.waitForSelector('#lvAccts', { state: 'visible' });
-  await page.waitForFunction(() => /Extension 1\.0\.5 found in this browser/.test((document.getElementById('lvDiag') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => /Extension 1\.0\.6 found in this browser/.test((document.getElementById('lvDiag') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
   const diag0 = await page.textContent('#lvDiag');
-  t.check(/Extension 1\.0\.5 found/.test(diag0) && /No key in the extension yet/.test(diag0), 'connection check before (no account yet): ' + diag0);
+  t.check(/Extension 1\.0\.6 found/.test(diag0) && /No key in the extension yet/.test(diag0), 'connection check before (no account yet): ' + diag0);
   await page.click('#lvKeyToExt');
   await page.waitForFunction(() => /Key saved in the extension/.test(document.getElementById('lvDiag').textContent), null, { timeout: 15000 }).catch(() => {});
   t.check(/Key saved in the extension/.test(await page.textContent('#lvDiag')), 'site put the key into the extension');
@@ -25,6 +25,12 @@ module.exports = async (page, t) => {
   const box = await page.textContent('#extBox');
   t.check(/\$9,999\.20/.test(box) && /\$10,005\.23/.test(box) && /USDJPY Buy 0\.1/.test(box), 'live numbers on the site: ' + box.slice(0, 220));
   const diag = await page.textContent('#lvDiag');
-  t.check(/Extension 1\.0\.5 found/.test(diag) && /Key saved/.test(diag) && /Terminal found, balance, positions table/.test(diag) && /last live data/.test(diag), 'connection check all green: ' + diag);
+  t.check(/Extension 1\.0\.6 found/.test(diag) && /Key saved/.test(diag) && /Terminal found, balance, positions table/.test(diag) && /last live data/.test(diag), 'connection check all green: ' + diag);
+  // live updates (1.0.55 / ext 1.0.6): the terminal is in the background; change its numbers, the site should follow within seconds
+  const t0 = Date.now();
+  await term.evaluate(() => { const v = [...document.querySelectorAll('.f')].find((f) => /Equity/.test(f.textContent)).querySelector('.v'); v.textContent = '10,123.45'; });
+  await page.waitForFunction(() => /\$10,123\.45/.test(document.getElementById('extBox').textContent), null, { timeout: 20000 }).catch(() => {});
+  const dt = Date.now() - t0;
+  t.check(/\$10,123\.45/.test(await page.textContent('#extBox')) && dt < 8000, 'change in a background terminal tab shows on the site in ' + dt + ' ms (no reload)');
   await page.locator('#extBox').scrollIntoViewIfNeeded(); await t.shot('ext-e2e');
 };
