@@ -110,5 +110,25 @@
     last = key; lastSent = now;
     try { chrome.runtime.sendMessage({ type: 'snapshot', snap: snap }); } catch (e) {}
   }
-  setInterval(scan, 5000); setTimeout(scan, 2500);
+  // 1.0.2: which account is open (top page only): account # from the address, the program title and platform from the page header,
+  // e.g. "$10K High Stakes 10%" and "#60017 • TradingView • Forex". Lets "+ Add a live account" on the site add the real account.
+  var lastSeen = '', lastSeenAt = 0;
+  function seen() {
+    if (!inHub || window !== window.top) return;
+    var m = (location.search || '').match(/tsAccountId=(\d+)/); if (!m) return;
+    var no = m[1], title = '', plat = '';
+    var els = all(document, 'div,span,h1,h2,h3,h4,p,b,strong');
+    for (var i = 0; i < els.length; i++) {
+      var t = txt(els[i]); if (!t || t.length > 60) continue;
+      if (!title && /^\$\s?[\d.]+\s?K\b.{2,40}$/i.test(t) && ![].some.call(els[i].children, function (c) { return txt(c) === t; })) title = t;
+      if (!plat && t.indexOf('#' + no) > -1 && /tradingview|ctrader|mt5|metatrader/i.test(t)) plat = (t.match(/tradingview|ctrader|mt5|metatrader/i) || [''])[0];
+      if (title && plat) break;
+    }
+    var info = { acctNo: no, title: title, platform: plat || 'TradingView' }, k = JSON.stringify(info), now = Date.now();
+    if (k === lastSeen && now - lastSeenAt < 600000) return;
+    if (!title && now - lastSeenAt < 20000) return; // header not drawn yet; try again shortly
+    lastSeen = k; lastSeenAt = now;
+    try { chrome.runtime.sendMessage({ type: 'seen', info: info }); } catch (e) {}
+  }
+  setInterval(function () { scan(); seen(); }, 5000); setTimeout(function () { scan(); seen(); }, 2500);
 })();

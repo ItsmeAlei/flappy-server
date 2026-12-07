@@ -9,6 +9,14 @@ chrome.runtime.onMessage.addListener((msg) => {
     else if (Date.now() - foundAt > 20000) chrome.storage.local.set({ seen: 'The5ers page open, but the Account Manager (Balance / Positions) was not found. Open the terminal and show the Account Manager panel at the bottom.', seenAt: Date.now() });
     return;
   }
+  if (msg && msg.type === 'seen') {
+    // which The5ers account is open (account #, program title, platform), so the site can add it for you (1.0.2)
+    chrome.storage.local.get(['key'], async (o) => {
+      if (!o.key) return;
+      try { await fetch(SITE + '/api/live/seen', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + o.key }, body: JSON.stringify(msg.info) }); } catch (e) {}
+    });
+    return;
+  }
   if (!msg || msg.type !== 'snapshot') return;
   chrome.storage.local.get(['key'], async (o) => {
     const key = o.key || '';
