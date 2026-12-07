@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Aleiapps The5ers live P&L",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Shows your The5ers balance, equity, P/L and open trades on trading.aleiapps.com. Reads only the terminal page you have open; read-only.",
   "permissions": [
     "storage"

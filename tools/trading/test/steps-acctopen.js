@@ -3,7 +3,7 @@
 //   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --only pc --steps tools/trading/test/steps-acctopen.js
 module.exports = async (page, t) => {
   const openAcc = async () => { await page.mouse.move(2, 2); await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('appMenu').open = true; }); await page.click('#menuAcc'); await page.waitForTimeout(300); };
-  const simRow = async (re) => { const r = await page.$$eval('#accBody .accrow.sim > div > b', (b) => b.map((x) => x.textContent)); return r.findIndex((x) => re.test(x)); };
+  const simRow = async (re) => { const r = await page.$$eval('#accBody .accrow.accsim > div > b', (b) => b.map((x) => x.textContent)); return r.findIndex((x) => re.test(x)); };
   await page.selectOption('#firm', 'mt5'); await page.waitForTimeout(300);
   await page.selectOption('#major', { index: 2 });
   await page.locator('#simStart').scrollIntoViewIfNeeded();
@@ -13,19 +13,19 @@ module.exports = async (page, t) => {
     await openAcc();
     const tx = await page.textContent('#accBody');
     t.check(/SIM MT5 demo · \$10,000/.test(tx) && !/MT5 MT5/.test(tx), 'label is "MT5 demo", not "MT5 MT5 demo"');
-    const bd = await page.$eval('#accBody .accrow.sim', (e) => getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderTopStyle + ' ' + getComputedStyle(e).borderRadius);
+    const bd = await page.$eval('#accBody .accrow.accsim', (e) => getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderTopStyle + ' ' + getComputedStyle(e).borderRadius);
     t.check(/^2px solid 12px/.test(bd), 'SIM card has an outline: ' + bd);
     if (v === 'live') await t.shot('acct-sim-outline');
-    await page.click('#accBody .accrow.sim [data-o="' + await simRow(/MT5/) + '"]'); await page.waitForTimeout(2500);
+    await page.click('#accBody .accrow.accsim [data-o="' + await simRow(/MT5/) + '"]'); await page.waitForTimeout(2500);
     const view = await page.evaluate(() => document.querySelector('main').dataset.view), y = await page.evaluate(() => document.getElementById('simChart').getBoundingClientRect().top);
     t.check(view === 'main' && await page.isVisible('#simChart') && y > -50 && y < 700, 'Open from ' + v + ' goes to the simulator: view ' + view + ' chart y ' + Math.round(y));
   }
   // open trade on another account: warning under the tapped card, in sight
   await page.selectOption('#firm', '5ers'); await page.waitForTimeout(300);
   await page.locator('#simStart').scrollIntoViewIfNeeded(); await page.click('#simStart'); await page.waitForTimeout(1500);
-  await page.locator('#simSell').scrollIntoViewIfNeeded(); await page.click('#simSell'); await page.waitForTimeout(500);
+  await page.locator('#simSell').scrollIntoViewIfNeeded(); await page.click('#simSell'); await page.waitForTimeout(1200);
   await openAcc();
-  await page.click('#accBody .accrow.sim [data-o="' + await simRow(/MT5/) + '"]'); await page.waitForTimeout(500);
+  await page.click('#accBody .accrow.accsim [data-o="' + await simRow(/MT5/) + '"]'); await page.waitForTimeout(500);
   const m = await page.evaluate(() => { const m = document.querySelector('#accBody .accrow .accmsg'); if (!m) return null; const r = m.getBoundingClientRect(); return { t: m.textContent, ok: r.top >= 0 && r.bottom <= innerHeight }; });
   t.check(m && /Close it first/.test(m.t) && m.ok, 'open-trade warning shows under the card, on screen: ' + JSON.stringify(m));
   await page.click('#accX');

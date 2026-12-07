@@ -19,7 +19,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === 'diag') {
     // what the page reader saw, so the pop-up can say why nothing is sent (1.0.1)
     const d = msg.diag || {};
-    if (d.found) { foundAt = Date.now(); chrome.storage.local.set({ seen: 'Terminal found' + (d.balance ? ', balance' : ', NO balance') + (d.table ? ', positions table' : ', NO positions table') + ' (' + d.frame + ')', seenAt: Date.now() }); }
+    if (d.found) { foundAt = Date.now(); chrome.storage.local.set({ seen: d.balance && d.table ? 'Terminal found' : 'Terminal found, but ' + (d.balance ? '' : 'no balance') + (!d.balance && !d.table ? ' and ' : '') + (d.table ? '' : 'no positions table') + ' yet', seenAt: Date.now() }); }
     else if (Date.now() - foundAt > 20000) chrome.storage.local.set({ seen: 'The5ers page open, but the Account Manager (Balance / Positions) was not found. Open the terminal and show the Account Manager panel at the bottom.', seenAt: Date.now() });
     return;
   }
@@ -29,6 +29,10 @@ chrome.runtime.onMessage.addListener((msg) => {
       if (!o.key) return;
       try { await fetch(SITE + '/api/live/seen', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + o.key }, body: JSON.stringify(msg.info) }); } catch (e) {}
     });
+    return;
+  }
+  if (msg && msg.type === 'closed') {
+    chrome.storage.local.get(['key'], (o) => { if (o.key) fetch(SITE + '/api/live/closed', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + o.key }, body: '{}', keepalive: true }).catch(() => {}); });
     return;
   }
   if (!msg || msg.type !== 'snapshot') return;

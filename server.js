@@ -1485,6 +1485,12 @@ function liveApi(req, res, url) {
       return send(res, 200, { ok: true });
     }, 4096);
   }
+  // 1.0.61 (Al): the extension (1.0.7+) says when the The5ers terminal tab closes, so the site turns red right away
+  if (p === '/api/live/closed') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    const u = extUser(); if (!u) return;
+    return readBody(req, () => { u.liveClosedAt = Date.now(); return send(res, 200, { ok: true }); }, 1024);
+  }
   if (p === '/api/live/snapshot') {
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     const u = extUser(); if (!u) return;
@@ -1497,7 +1503,7 @@ function liveApi(req, res, url) {
         qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
         opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
       u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: liveNum(b.balance), equity: liveNum(b.equity), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
-      u.liveAt = now;
+      u.liveAt = now; u.liveClosedAt = 0;
       if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
       return send(res, 200, { ok: true });
     }, 32768);
@@ -1506,7 +1512,7 @@ function liveApi(req, res, url) {
   if (!u) return send(res, 401, { error: 'sign in first' });
   if (p === '/api/live' && req.method === 'GET') {
     const L = u.live, now = Date.now();
-    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
+    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
   if (p === '/api/live/accounts' && req.method === 'POST') {
