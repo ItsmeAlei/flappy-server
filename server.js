@@ -1397,6 +1397,7 @@ function mt5Journal() {
         t.broker = { name: 'MT5', positionId: p.id, env: 'live', acct: a.id, imported: true };
         u.trades.unshift(t); dirty = true;
       }
+      if (t.broker && t.broker.name === 'MT5') { const lb = ((is5 ? 'The5ers (MT5)' : String(a.name || 'MT5').replace(/ live$/, '')) + ' · #' + a.id).slice(0, 80); if (t.broker.label !== lb) { t.broker.label = lb; dirty = true; } }
       if (t.result !== 'open') return;
       t.live = { pnl: p.pnl, at: now };
       if ((p.stop || null) !== (t.stop || null) || (p.target || null) !== (t.target || null)) { t.stop = p.stop || null; t.target = p.target || null; dirty = true; }
@@ -1488,6 +1489,11 @@ function liveJournal(L, u, pos, now, noClose) {
   u.trades = u.trades || [];
   let dirty = false; const key = {};
   const isMine = (t) => t.broker && t.broker.name === 'The5ers' && t.broker.acct === acct;
+  // 1.0.86: which prop firm / account a live trade came from, shown in the journal ("The5ers · $10K High Stakes · #60017")
+  const PN = { hs: 'High Stakes', pg: 'Pro Growth', hg: 'Hyper Growth', bc: 'Bootcamp', bcf: 'Bootcamp funded' };
+  const seen = (u.liveSeen || []).find((x) => x.acctNo === acct), la = (u.liveAccts || []).find((x) => x.acctNo === acct);
+  const what = (seen && seen.title) || (la && ((la.label) || ((PN[la.program] || '') + (la.size ? ' $' + Math.round(la.size / 1000) + 'K' : '')).trim())) || '';
+  const label = ('The5ers' + (what ? ' · ' + what : '') + ' · #' + acct).slice(0, 80);
   pos.forEach((p) => {
     const pair = mt5Pair(p.symbol); if (!pair || !(p.entry > 0)) return;
     const k = p.id || (p.symbol + '|' + p.side + '|' + p.entry), dir = p.side === 'sell' ? 'short' : 'long';
@@ -1507,6 +1513,7 @@ function liveJournal(L, u, pos, now, noClose) {
         u.trades.unshift(t); dirty = true;
       }
     }
+    if (t.broker.label !== label) { t.broker.label = label; dirty = true; }
     if (t.result !== 'open') return;
     t.live = { pnl: p.profit, at, bal: balance, miss: 0, missAt: 0 };
     if ((p.stop != null && p.stop !== t.stop) || (p.target != null && p.target !== t.target)) { t.stop = p.stop != null ? p.stop : t.stop; t.target = p.target != null ? p.target : t.target; dirty = true; }
@@ -1954,8 +1961,17 @@ async function tradingApi(req, res, url) {
   const m = /^\/api\/trades\/([0-9a-f]{16})$/.exec(p);
   const t = m && u.trades.find((x) => x.id === m[1]);
   if (!t) return send(res, 404, { error: 'no such trade' });
+  // 1.0.86 (Al): trades from live accounts are recorded by the broker sync only: no manual edit, result change or delete
+  if ((req.method === 'POST' || req.method === 'DELETE') && t.broker && t.broker.env === 'live') return send(res, 403, { error: 'Trades from live accounts are recorded automatically and can\'t be edited or deleted.' });
   if (req.method === 'POST') {
     return json((b) => {
+      // 1.0.86: a hand-logged trade that was not really taken on a live account can be moved to the Simulation tab (and back)
+      if (b.mode !== undefined) {
+        if (t.broker || (b.mode !== 'sim' && b.mode !== 'live')) return send(res, 400, { error: 'Only hand-logged trades can move between Live and Simulation.' });
+        t.mode = b.mode;
+        if (b.mode === 'sim' && !t.week) { const d = new Date(String(t.created || '').slice(0, 10) + 'T00:00:00Z'); if (!isNaN(d)) { d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); t.week = d.toISOString().slice(0, 10); } }
+        t.updated = new Date().toISOString(); saveTrades(); return send(res, 200, { trade: t });
+      }
       const wasOpen = t.result === 'open';
       if (b.result !== undefined) { if (T_RESULTS.indexOf(b.result) < 0) return send(res, 400, { error: 'bad result' }); t.result = b.result; }
       if (b.entry !== undefined) { const e = num(b.entry); if (!(e > 0)) return send(res, 400, { error: 'bad entry' }); t.entry = e; }
