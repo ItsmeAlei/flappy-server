@@ -21,5 +21,6 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /Replay again/.test(document.getElementById('tchartPlay').textContent), null, { timeout: 20000 });
   t.check(/Target hit|Stopped out|Closed|Day/.test(await page.textContent('#tchartPlayMsg')), 'replay ends: ' + (await page.textContent('#tchartPlayMsg')));
   await t.shot('replay-done');
+  t.check(/lasted \d+[dhm]/.test(await page.textContent('#tchartPlayMsg')), 'final line shows how long the trade lasted');
   await page.click('#tchartX');
 };

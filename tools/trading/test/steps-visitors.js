@@ -8,20 +8,23 @@ module.exports = async (page, t) => {
   const admin = !!process.env.VISITORS_ADMINS && t.signedIn;
   const st = await page.evaluate(() => fetch('/api/visitors').then((r) => r.status));
   await page.waitForTimeout(1200);
-  const shown = await page.evaluate(() => !document.getElementById('menuVis').hidden);
+  const shown = await page.evaluate(() => !document.getElementById('visBtn').hidden);
   if (!admin) {
-    t.check(st === (t.signedIn ? 403 : 401) && !shown, 'not the owner: server refuses (' + st + ') and Menu has no Visitors');
+    t.check(st === (t.signedIn ? 403 : 401) && !shown, 'not the owner: server refuses (' + st + ') and no Visitors button');
     return;
   }
-  t.check(st === 200 && shown, 'owner: Menu > Visitors shows (' + st + ')');
+  t.check(st === 200 && shown, 'owner: Visitors button shows (' + st + ')');
   // a second, anonymous browser (no session cookie)
   await page.evaluate(() => fetch('/api/visit', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 'anonvisitor1234567890' }) }));
   // a visitor on aleiapps.com (its own count)
   const mr = await (await page.request.post(t.local + '/api/visit', { headers: { 'X-Forwarded-Host': 'aleiapps.com' }, data: { v: 'mainvisitor1234567890' } })).json();
   const mh = await (await page.request.get(t.local + '/', { headers: { 'X-Forwarded-Host': 'aleiapps.com' } })).text();
   t.check(mr.n === 1 && /unique visitors this month/.test(mh), 'aleiapps.com counts its own visitors this month: ' + JSON.stringify(mr));
-  await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('appMenu').open = true; });
-  await page.click('#menuVis');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const pos = await page.evaluate(() => { const a = document.getElementById('acct').getBoundingClientRect(), b = document.getElementById('visBtn').getBoundingClientRect(); return { dy: b.top - a.bottom, dx: b.right - a.right, inMenu: !!document.querySelector('#appMenu #visBtn') }; });
+  t.check(!pos.inMenu && pos.dy >= -1 && pos.dy < 30 && Math.abs(pos.dx) < 40, 'Visitors button sits right under the account line: ' + JSON.stringify(pos));
+  await t.shot('visitors-btn');
+  await page.click('#visBtn');
   await page.waitForSelector('#visPop:not([hidden]) .visite', { timeout: 10000 });
   const tx = await page.textContent('#visBody');
   t.check(/^Month .*aleiapps\.com\s*1\s*unique visitors/.test(tx) && /trading\.aleiapps\.com/.test(tx) && /trading\.aleiapps\.com\s*2\s*unique visitors/.test(tx) && /1\s*signed in/.test(tx) && /1\s*anonymous/.test(tx), 'per-site numbers: ' + tx.slice(0, 200));

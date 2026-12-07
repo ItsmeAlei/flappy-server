@@ -12,6 +12,13 @@ module.exports = async (page, t) => {
   t.check(/Taken \w{3} \d{1,2}:\d{2} [AP]M/.test(d2), 'day and time on its own line: ' + d2);
   await page.waitForFunction(() => /Lot size \d/.test(document.querySelector('#towBody .plot').textContent), null, { timeout: 15000 });
   t.check(true, 'lot size line: ' + (await page.textContent('#towBody .plot')));
+  await page.click('#towBody .prow .ph'); await page.waitForSelector('#tchartNums .tmoney', { timeout: 20000 });
+  await page.waitForFunction(() => /if hit/.test((document.getElementById('tcStopM') || {}).textContent || ''), null, { timeout: 15000 });
+  const sm = await page.textContent('#tcStopM'), tp = await page.textContent('#tcTpM');
+  t.check(/^-\$[\d,.]+ \(-?1\.00%\) if hit$/.test(sm) && /^\$[\d,.]+ \(\+?1\.00%\) if hit$/.test(tp), 'stop/target money at 1% of the account: ' + sm + ' / ' + tp);
+  await t.shot('tchart-money');
+  await page.click('#tchartX').catch(() => page.keyboard.press('Escape')); await page.waitForTimeout(300);
+  if (!(await page.isVisible('#towBody .prow'))) { await page.click('#appMenu summary'); await page.click('#menuProsp'); await page.waitForSelector('#towBody .prow'); }
   await page.click('#towBody .prow .pq');
   await page.waitForSelector('#towBody .pback');
   const why = await page.textContent('#towBody');
