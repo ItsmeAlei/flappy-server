@@ -39,6 +39,8 @@ If Git is missing or there is no internet, start.bat just runs what you have.
 LIVE SERVER AUTO-DEPLOY (droplet)
 - Merging to main updates the live site only if the droplet pulls it. To install or repair that: sudo bash setup-autodeploy.sh
   (systemd timer every minute: git fetch + reset --hard to origin/main, restart `flappy` when changed).
+  It also installs the daily disk cleanup (setup-diskguard.sh: journal cap 200 MB, apt cache, old logs, MT5/Wine logs).
+  Disk over 80% -> log line + inbox note to admins. Check: sudo bash setup-diskguard.sh status.
   Check: sudo bash setup-autodeploy.sh status.  Update right now: sudo bash setup-autodeploy.sh run.
 
 TradeLocker (trading.aleiapps.com "Send to TradeLocker")
