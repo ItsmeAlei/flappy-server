@@ -8,14 +8,14 @@ module.exports = async (page, t) => {
   const fab = await page.evaluate(() => getComputedStyle(document.getElementById('tipsBtn')).opacity);
   t.check(fab === '0', 'Tips button gets out of the open menu');
   await page.click('#menuAcc');
-  t.check(await page.isVisible('#accPop') && (await page.$$('#accBody .accrow')).length === 1, 'one saved account: ' + (await page.textContent('#accBody')).slice(0, 90));
+  t.check(await page.isVisible('#accPop') && (await page.$$('#accBody .accrow:not(.live)')).length === 1, 'one saved account: ' + (await page.textContent('#accBody')).slice(0, 90));
   await t.shot('accounts');
   await page.click('#accBody [data-o]');
   t.check(!(await page.isVisible('#accPop')), 'Open closes the pop-up');
   await page.evaluate(() => document.getElementById('appMenu').open = true);
   await page.click('#menuAcc');
   await page.click('#accBody [data-r]');
-  t.check((await page.$$('#accBody .accrow')).length === 1, 'first tap only asks to confirm');
+  t.check((await page.$$('#accBody .accrow:not(.live)')).length === 1, 'first tap only asks to confirm');
   await page.click('#accBody [data-r]');
-  t.check((await page.$$('#accBody .accrow')).length === 0 && /No simulator accounts/.test(await page.textContent('#accBody')), 'second tap removes it');
+  t.check((await page.$$('#accBody .accrow:not(.live)')).length === 0 && /No simulator accounts/.test(await page.textContent('#accBody')), 'second tap removes it');
 };

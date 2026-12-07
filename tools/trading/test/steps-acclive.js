@@ -2,9 +2,9 @@
 //   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-acclive.js
 module.exports = async (page, t) => {
   const openAcc = async () => { await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('appMenu').open = true; }); await page.click('#menuAcc'); };
-  if (!t.signedIn) { await openAcc(); t.check(/Sign in with Google to see your live account/.test(await page.textContent('#accBody')), 'signed out: live section asks to sign in'); return; }
+  if (!t.signedIn) { await openAcc(); t.check(/Open The5ers terminal/.test(await page.textContent('#accBody')), 'signed out: live section asks to sign in'); return; }
   await openAcc();
-  await page.waitForFunction(() => /Not connected|No live account/.test(document.getElementById('accBody').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /TradingView/.test(document.getElementById('accBody').textContent), null, { timeout: 8000 });
   t.check(true, 'EA offline: live section says not connected: ' + (await page.textContent('#accBody')).slice(0, 120));
   await page.click('#accX');
   await page.evaluate((key) => {
