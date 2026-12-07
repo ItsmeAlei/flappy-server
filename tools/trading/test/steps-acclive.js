@@ -21,7 +21,7 @@ module.exports = async (page, t) => {
   t.check(/Open P&L -\$2\.11/.test(tx) && /USDJPY Buy 0\.1/.test(tx) && /GBPJPY Buy 0\.1/.test(tx) && /2 open trades/.test(tx), 'live account with both positions and open P&L: ' + tx.slice(0, 260));
   await t.shot('accounts-live');
   await page.click('#accBody [data-live]');
-  await page.waitForSelector('#t5Pop:not([hidden])');
-  t.check(await page.isHidden('#accPop'), 'Trade opens the The5ers pop-up');
+  await page.waitForSelector('#t5Pop', { state: 'visible' });
+  t.check(await page.isHidden('#accPop') && (await page.inputValue('#nav')) === 'live', 'Open on the live account goes to the Live Trading page');
   await page.evaluate(() => clearInterval(window.__ea.timer));
 };

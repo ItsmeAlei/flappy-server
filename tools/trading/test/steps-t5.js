@@ -2,10 +2,10 @@
 //   MT5_KEY=<40 chars> MT5_ALLOW=tester@example.com node tools/trading/test/run.js --signed-in --only phone --steps tools/trading/test/steps-t5.js
 module.exports = async (page, t) => {
   page.on('dialog', (d) => d.accept());
-  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuNow'); await page.click('#menu5ers'); await page.waitForSelector('#t5Pop:not([hidden])'); };
+  const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuNow'); await page.click('#menu5ers'); await page.waitForSelector('#t5Pop', { state: 'visible' }); };
   await open();
   await page.waitForSelector('#t5Chart canvas', { timeout: 10000 });
-  t.check(true, 'pop-up opens with a chart');
+  t.check(true, 'Live Trading page opens with a chart');
   if (!t.signedIn) {
     await page.waitForFunction(() => /Sign in/.test(document.getElementById('t5Warn').textContent), null, { timeout: 8000 });
     t.check(await page.isDisabled('#t5Buy'), 'signed out: asks to sign in, Buy disabled');
@@ -28,6 +28,7 @@ module.exports = async (page, t) => {
     ea.timer = setInterval(tick, 700); tick();
   }, process.env.MT5_KEY);
   await page.waitForFunction(() => /LIVE #26001234/.test(document.getElementById('t5St').textContent), null, { timeout: 10000 });
+  t.check(/Balance\$10,000\.00/.test(await page.textContent('#t5Acct')), 'account box shows balance: ' + await page.textContent('#t5Acct'));
   t.check(!(await page.isDisabled('#t5Buy')), 'The5ers account online: LIVE shown, Buy enabled');
   t.check(await page.isHidden('#t5Warn'), 'no warning for a The5ers server');
   await page.selectOption('#t5Pair', 'EURUSD');
@@ -57,6 +58,9 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /doesn't look like The5ers/.test(document.getElementById('t5Warn').textContent), null, { timeout: 8000 }).catch(async () => { throw new Error('warn: ' + await page.textContent('#t5Warn')); });
   t.check(true, 'warns when MT5 is logged in to another server');
   await page.evaluate(() => clearInterval(window.__ea.timer));
-  await page.click('#t5X');
-  t.check(await page.isHidden('#t5Pop'), 'X closes the pop-up');
+  t.check((await page.inputValue('#nav')) === 'live' && /#live$/.test(page.url()), 'Live Trading is its own Go to page (#live)');
+  await page.selectOption('#nav', 'journal');
+  t.check(await page.isHidden('#t5Pop'), 'leaving Live Trading hides it');
+  await page.selectOption('#nav', 'live');
+  t.check(await page.isVisible('#t5Pop') && await page.isVisible('#t5Chart canvas'), 'Go to > Live Trading opens it again with the chart');
 };
