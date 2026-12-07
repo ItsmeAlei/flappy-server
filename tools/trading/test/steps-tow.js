@@ -1,4 +1,4 @@
-// Trade of the week in the header Menu (1.0.13): live forex, Take me there closes it, futures firm, and simulator date.
+// Trade of the week in the header Menu (1.0.13): live forex, Take me there closes it, futures firm; since 1.0.57 the simulator does not change it.
 // node tools/trading/test/run.js --steps tools/trading/test/steps-tow.js
 module.exports = async (page, t) => {
   async function openTow() {
@@ -54,8 +54,14 @@ module.exports = async (page, t) => {
   await page.click('#simStart'); await page.waitForSelector('#simChart canvas'); await page.waitForTimeout(800);
   await page.click('#simSell');
   txt = await openTow();
-  t.check(/As of the simulator date/.test(txt), 'simulator: as of the replay date');
+  t.check(!/As of the simulator date/.test(txt), 'simulator running: still the real week, no simulator date (1.0.57)');
+  t.check((await page.textContent('#towH')) === h, 'simulator running: same week heading as live: ' + (await page.textContent('#towH')));
   await t.shot('tow-sim');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.click('#appMenu summary'); await page.click('#menuTol');
+  await page.waitForSelector('#towPop:not([hidden]) .tolh', { timeout: 20000 });
+  t.check((await page.textContent('#towH')) === lh, 'simulator running: last week is the real last week: ' + (await page.textContent('#towH')));
   await page.keyboard.press('Escape');
   t.check(await page.isHidden('#towPop'), 'Escape closes');
 };
