@@ -2000,19 +2000,60 @@ function advisorApi(req, res, url) {
   }, imgOk ? 6500000 : 24000);
 }
 
-// ---- Unique visitors on aleiapps.com: each browser keeps a random anonymous id; only a short hash is stored (visitors.json, git-ignored) ----
-const VIS_DB = path.join(DIR, 'visitors.json'), VIS_MAX = 500000;
-let visIds = new Set();
-try { visIds = new Set(JSON.parse(fs.readFileSync(VIS_DB, 'utf8')).ids || []); } catch (e) {}
+// ---- Visitors (1.0.63, Al): each browser keeps a random anonymous id; only a short salted hash is stored (visitors.json, git-ignored).
+// Per month and per site (main = aleiapps.com, trading = trading.aleiapps.com): unique visitors, visits (a new visit after 30 min away),
+// daily uniques, and for signed-in trading users their name/email, first/last visit and visit count. No IP addresses are stored.
+// Only the owner's Google account can read the details (GET /api/visitors on the trading site); everyone sees this month's unique count.
+const VIS_DB = process.env.VISITORS_FILE || path.join(DIR, 'visitors.json'), VIS_MAX = 500000, VIS_MONTH_MAX = 200000, VIS_GAP = 30 * 60000, VIS_KEEP_MONTHS = 13;
+let visIds = new Set(), visMonths = {};
+try { const d = JSON.parse(fs.readFileSync(VIS_DB, 'utf8')); visIds = new Set(d.ids || []); visMonths = (d.months && typeof d.months === 'object') ? d.months : {}; } catch (e) {}
 let visSaveT = null;
-function visSave() { if (visSaveT) return; visSaveT = setTimeout(() => { visSaveT = null; try { fs.writeFileSync(VIS_DB + '.tmp', JSON.stringify({ ids: Array.from(visIds) })); fs.renameSync(VIS_DB + '.tmp', VIS_DB); } catch (e) { console.error('could not save visitors:', e.message); } }, 2000); }
-function visAdd(v) {
-  v = String(v || '');
-  if (/^[A-Za-z0-9_-]{16,64}$/.test(v)) {
-    const h = crypto.createHash('sha256').update('vis:' + v).digest('hex').slice(0, 20);
-    if (!visIds.has(h) && visIds.size < VIS_MAX) { visIds.add(h); visSave(); }
+function visSave() { if (visSaveT) return; visSaveT = setTimeout(() => { visSaveT = null; try { fs.writeFileSync(VIS_DB + '.tmp', JSON.stringify({ ids: Array.from(visIds), months: visMonths })); fs.renameSync(VIS_DB + '.tmp', VIS_DB); } catch (e) { console.error('could not save visitors:', e.message); } }, 2000); }
+function visHash(v) { v = String(v || ''); return /^[A-Za-z0-9_-]{16,64}$/.test(v) ? crypto.createHash('sha256').update('vis:' + v).digest('hex').slice(0, 20) : null; }
+function visMonthKey(t) { return new Date(t).toISOString().slice(0, 7); }
+function visMonth(k) {
+  if (!visMonths[k]) { visMonths[k] = {}; const ks = Object.keys(visMonths).sort(); while (ks.length > VIS_KEEP_MONTHS) delete visMonths[ks.shift()]; }
+  return visMonths[k];
+}
+function visSite(m, site) { return m[site] || (m[site] = { v: {}, n: 0, visits: 0, days: {} }); }
+function visAdd(v) { const h = visHash(v); if (h && !visIds.has(h) && visIds.size < VIS_MAX) { visIds.add(h); visSave(); } return visIds.size; }
+// one page view from a browser; returns this month's unique count for that site
+function visHit(site, v, user) {
+  const h = visHash(v), now = Date.now(), day = new Date(now).toISOString().slice(0, 10), m = visMonth(visMonthKey(now)), S = visSite(m, site);
+  if (!h) return S.n;
+  let e = S.v[h];
+  if (!e) { if (S.n >= VIS_MONTH_MAX) return S.n; e = S.v[h] = { f: now, l: 0, c: 0, d: '' }; S.n++; }
+  if (now - e.l > VIS_GAP) { e.c++; S.visits++; }
+  if (e.d !== day) { e.d = day; S.days[day] = (S.days[day] || 0) + 1; }
+  e.l = now;
+  if (user && user.sub) {
+    const U = m.users || (m.users = {}), r = U[user.sub] || (U[user.sub] = { f: now, l: 0, c: 0 });
+    if (now - r.l > VIS_GAP) r.c++;
+    r.l = now; r.name = String(user.name || '').slice(0, 80); r.email = String(user.email || '').slice(0, 120); e.u = 1;
   }
-  return visIds.size;
+  if (site === 'main') visAdd(v);
+  visSave();
+  return S.n;
+}
+function visCount(site) { const m = visMonths[visMonthKey(Date.now())]; return m && m[site] ? m[site].n : 0; }
+// the owner's view: same accounts as advisor images (sha256 of Al's email), or env VISITORS_ADMINS (comma emails)
+function visAdminOk(u) {
+  if (!u || !u.emailVerified) return false;
+  const em = String(u.email || '').toLowerCase().trim(); if (!em) return false;
+  if (process.env.VISITORS_ADMINS) return process.env.VISITORS_ADMINS.toLowerCase().split(',').map((x) => x.trim()).indexOf(em) > -1;
+  return advisorImageOk(u);
+}
+function visReport() {
+  const out = { months: [] };
+  Object.keys(visMonths).sort().reverse().forEach((k) => {
+    const m = visMonths[k], sites = {};
+    ['main', 'trading'].forEach((st) => { const S = m[st]; if (!S) { sites[st] = { unique: 0, visits: 0, signedIn: 0, anon: 0, days: {} }; return; }
+      const signed = Object.keys(S.v).filter((h) => S.v[h].u).length;
+      sites[st] = { unique: S.n, visits: S.visits, signedIn: signed, anon: S.n - signed, days: S.days }; });
+    const users = Object.keys(m.users || {}).map((sub) => { const r = m.users[sub]; return { name: r.name, email: r.email, first: r.f, last: r.l, visits: r.c }; }).sort((a, b) => b.last - a.last);
+    out.months.push({ month: k, sites, users });
+  });
+  return out;
 }
 
 // ---- Who's online on trading.aleiapps.com: anonymous per-tab ids that ping every 30s; counted if seen in the last 70s ----
@@ -2171,6 +2212,16 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(JSON.stringify({ v }));
     }
+    if (req.method === 'POST' && url.pathname === '/api/visit') {
+      const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+      return readBody(req, (b) => send(res, 200, { n: visHit('trading', b && b.v, u ? { sub, name: u.name, email: u.email } : null) }), 512);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/visitors') {
+      const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+      if (!u) return send(res, 401, { error: 'sign in' });
+      if (!visAdminOk(u)) return send(res, 403, { error: 'not allowed' });
+      return send(res, 200, visReport());
+    }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       return readBody(req, (b) => {
@@ -2221,8 +2272,8 @@ const server = http.createServer((req, res) => {
     return send(res, 404, 'Not found', 'text/plain');
   }
   if (host === 'aleiapps.com' || host === 'www.aleiapps.com') {
-    if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visAdd(b && b.v) }));
-    if (req.method === 'GET' && url.pathname === '/api/visit') return send(res, 200, { n: visIds.size });
+    if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visHit('main', b && b.v), all: visIds.size }), 512);
+    if (req.method === 'GET' && url.pathname === '/api/visit') return send(res, 200, { n: visCount('main'), all: visIds.size });
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'index.html'), (err, buf) => {

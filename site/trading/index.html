@@ -62,4 +62,8 @@ try{id=sessionStorage.getItem('onl-id');if(!/^[a-z0-9]{16,40}$/.test(id||'')){id
 window.__onlPing=function(bye){if(bye){try{navigator.sendBeacon('/api/online',JSON.stringify({id:id,bye:1}));}catch(x){}return;}if(document.hidden)return;
 fetch('/api/online',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}).then(function(r){return r.json();}).then(function(j){if(typeof j.n==='number'){window.__onlN=j.n;if(window.__onlCb)window.__onlCb(j.n);}}).catch(function(){});};
 window.__onlPing();setInterval(function(){window.__onlPing();},30000);window.addEventListener('pagehide',function(){window.__onlPing(true);});})();
+// unique visitors (1.0.63): random per-browser id, the server stores only a hash
+window.__visit=function(){try{var v=localStorage.getItem('aleiapps-vid');if(!v){v='';var a=new Uint8Array(18);crypto.getRandomValues(a);for(var i=0;i<a.length;i++)v+=(a[i]%36).toString(36);v+=Date.now().toString(36);localStorage.setItem('aleiapps-vid',v);}
+return fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v:v})}).then(function(r){return r.json();});}catch(x){return Promise.reject(x);}};
+if(!window.__visitP)window.__visitP=window.__visit().catch(function(){return null;});
 </script></body></html>
