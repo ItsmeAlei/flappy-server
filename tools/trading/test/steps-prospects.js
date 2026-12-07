@@ -10,6 +10,8 @@ module.exports = async (page, t) => {
   t.check(/at 1% risk/.test(await page.textContent('#towBody .prow .pd')), 'description: ' + (await page.textContent('#towBody .prow .pd')));
   const d2 = await page.textContent('#towBody .prow .pd2');
   t.check(/Taken \w{3} \d{1,2}:\d{2} [AP]M/.test(d2), 'day and time on its own line: ' + d2);
+  await page.waitForFunction(() => /Lot size \d/.test(document.querySelector('#towBody .plot').textContent), null, { timeout: 15000 });
+  t.check(true, 'lot size line: ' + (await page.textContent('#towBody .plot')));
   // the account picker sits on its own row under the two tab buttons and stays inside the pop-up
   const bx = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const p = r('#towPop .mbox'); return { tabs: r('#towBody .ptabs'), sel: r('#towBody .psz'), pop: p, b: [...document.querySelectorAll('#towBody .ptabs button')].map((x) => x.getBoundingClientRect()) }; });
   t.check(bx.sel.top >= bx.tabs.bottom - 1, 'picker below the buttons');
