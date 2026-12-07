@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="verBar" hidden><span id="verMsg"></span><button id="verBtn">Reload</button><button id="verX" aria-label="Dismiss">&#10005;</button></div>
   <div id="ntModal" hidden><div class="panel" role="dialog" aria-label="Notifications"><div class="ph"><h2>Notifications</h2><button id="ntClose" aria-label="Close notifications">✕</button></div><div id="ntBody"></div><button class="tog" id="ntClear" style="margin-top:12px">Clear all</button></div></div>
   <div id="pnModal" hidden><div class="panel" role="dialog" aria-label="Patch notes"><div class="ph"><h2>Patch notes</h2><button id="pnClose" aria-label="Close patch notes">✕</button></div><div id="pnBody"></div></div></div>
-  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.118, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
+  <div id="betaTag" role="button" tabindex="0" aria-label="Beta version 1.0.119, non-official release"><b id="verTxt">Beta version 1.0.62</b><span>(non-official release)</span></div>
   <button class="big" id="abBtn" hidden>Booster</button>
   <div class="dock">
     <button class="big sec" id="olBtn" aria-label="Duels and online players"><span>Duels</span><small id="olCount"></small></button>
@@ -2466,8 +2466,9 @@ function handleDuels(list){
     }
   });
 }
-var GAME_VERSION="1.0.118",verShown="";
+var GAME_VERSION="1.0.119",verShown="";
 var PATCH=[
+["1.0.119",["Behind the scenes: the leaderboard and other data are now backed up once a day, outside the game folder, so they can be restored if something goes wrong"]],
 ["1.0.118",["aleiapps.com now shows how many unique visitors it has had"]],
 ["1.0.117",["The Snow biome now has snow falling softly in the background, like the rain in the Jungle"]],
 ["1.0.116",["Desert mummies are now randomized: different sizes, poses (arms out, raised, hanging or both sides), facing and tilt, plus trailing bandages","New random sarcophagi in the Desert: standing, lying down, or open with glowing eyes inside"]],

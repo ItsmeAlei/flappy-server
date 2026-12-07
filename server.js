@@ -62,6 +62,30 @@ function verifyGoogleGame(cred, cb) {
   rq.on('error', (e) => { console.log('google tokeninfo error', e && e.message); cb(null, 'server could not reach Google (' + (e && e.code || 'network') + ')'); });
 }
 
+// Daily copies of the data files, kept next to (not inside) the game folder so a re-clone or git clean can't delete them.
+const BACKUP_DIR = process.env.BACKUP_DIR || path.join(DIR, '..', 'flappy-backups');
+let lastBackupDay = '';
+function dailyBackup() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day === lastBackupDay) return;
+  lastBackupDay = day;
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    for (const f of ['scores.json', 'trades.json', 'visitors.json']) {
+      const src = path.join(DIR, f);
+      if (!fs.existsSync(src)) continue;
+      fs.copyFileSync(src, path.join(BACKUP_DIR, f.replace('.json', '') + '-' + day + '.json'));
+    }
+    const files = fs.readdirSync(BACKUP_DIR).filter((n) => /^(scores|trades|visitors)-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+    for (const pre of ['scores', 'trades', 'visitors']) {
+      const mine = files.filter((n) => n.indexOf(pre + '-') === 0);
+      while (mine.length > 30) { try { fs.unlinkSync(path.join(BACKUP_DIR, mine.shift())); } catch (e) {} }
+    }
+  } catch (e) { console.error('backup failed:', e.message); }
+}
+setTimeout(dailyBackup, 5000);
+setInterval(dailyBackup, 3600 * 1000);
+
 let saveTimer = null;
 function persist() {
   if (saveTimer) return;
@@ -440,7 +464,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.118';
+const GAME_VERSION = '1.0.119';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
