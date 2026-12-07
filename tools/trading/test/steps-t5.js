@@ -5,7 +5,7 @@ module.exports = async (page, t) => {
   const open = async () => { if (t.signedIn) await page.evaluate(() => fetch('/api/live/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accts: [{ firm: '5ers', program: 'hs', size: 10000, platform: 'mt5', acctNo: '26001234' }] }) })); await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#appMenu summary'); await page.click('#menuNow'); await page.click('#menu5ers'); await page.waitForSelector('#t5Pop', { state: 'visible' }); };
   await open();
   if (!t.signedIn) { await page.waitForTimeout(1000); t.check(await page.isHidden('#t5Bridge'), 'signed out: no MT5 trading section'); return; }
-  await page.waitForSelector('#t5Chart canvas', { timeout: 15000 });
+  await page.waitForSelector('#t5Chart script[src*="embed-widget-advanced-chart"]', { state: 'attached', timeout: 15000 });
   t.check(true, 'Live Trading page opens with a chart for an MT5 account');
   await page.waitForFunction(() => /offline/i.test(document.getElementById('t5St').textContent), null, { timeout: 8000 });
   t.check(await page.isDisabled('#t5Buy'), 'MT5 offline: Buy disabled');
@@ -58,5 +58,5 @@ module.exports = async (page, t) => {
   await page.selectOption('#nav', 'journal');
   t.check(await page.isHidden('#t5Pop'), 'leaving Live Trading hides it');
   await page.selectOption('#nav', 'live'); await page.waitForTimeout(500);
-  t.check(await page.isVisible('#t5Pop') && await page.isVisible('#t5Chart canvas'), 'Go to > Live Trading opens it again with the chart');
+  t.check(await page.isVisible('#t5Pop') && await page.isVisible('#t5Chart'), 'Go to > Live Trading opens it again with the chart');
 };
