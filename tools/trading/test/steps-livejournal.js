@@ -57,4 +57,13 @@ module.exports = async (page, t) => {
   t.check(row.some((r) => /The5ers/.test(r.txt) && /#60017/.test(r.txt)), 'row shows the prop firm: ' + (row[0] && row[0].txt.slice(0, 110)));
   t.check(row.some((r) => /-\$0\.50 live/.test(r.txt)), 'live P&L shown: ' + (row[0] && row[0].txt.slice(0, 90)));
   await t.shot('journal-live-locked');
+  // 1.0.92: the journal follows new terminal snapshots by itself (no reload) and keeps showing the last value, with an "as of" note, when stale
+  await page.waitForTimeout(2300); await snd(snap(10003.1, 10001.1, [P('444', 'USDJPY', '-2.00')]));
+  await page.waitForFunction(() => /-\$2\.00 live/.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
+  t.check(true, 'journal P&L followed the new snapshot without a reload');
+  // stale snapshot value (terminal closed): still shown, with "as of"
+  await page.route('**/api/trades', async (route) => { const r = await route.fetch(); const j = await r.json(); j.trades.forEach((x) => { if (x.live) x.live.ago = 3 * 3600 * 1000; }); await route.fulfill({ response: r, json: j }); });
+  await page.waitForFunction(() => /-\$[\d.]+/.test(document.getElementById('jrows').textContent) && /as of /.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
+  t.check(true, 'stale value shown with an as-of note: ' + (await page.$eval('#jrows .asof', (e) => e.parentElement.textContent)));
+  await page.unroute('**/api/trades');
 };
