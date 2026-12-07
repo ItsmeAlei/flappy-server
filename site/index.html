@@ -289,6 +289,7 @@ footer a{color:var(--muted)}
             <li>Your display name, country and chosen skin</li>
             <li>Market listings and how many accessories you hold</li>
             <li>Scores for the leaderboard</li>
+            <li>A random visitor ID made in your browser, stored only as a hash, to count unique visitors per month (no IP addresses)</li>
             <li>Chat messages from duels, for a short time</li>
             <li>If you sign in with Google: your account ID, email and saved progress</li>
           </ul>
@@ -316,7 +317,7 @@ footer a{color:var(--muted)}
 
 <script>
 (function(){try{var v=localStorage.getItem("aleiapps-vid");if(!v){v="";var a=new Uint8Array(18);crypto.getRandomValues(a);for(var i=0;i<a.length;i++)v+=(a[i]%36).toString(36);v+=Date.now().toString(36);localStorage.setItem("aleiapps-vid",v);}
-fetch("/api/visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:v})}).then(function(r){return r.json();}).then(function(d){if(d&&typeof d.n==="number"){document.getElementById("visn").textContent=d.n.toLocaleString();document.getElementById("visl").textContent=d.n===1?"unique visitor":"unique visitors";document.getElementById("vis").hidden=false;}}).catch(function(){});}catch(e){}})();
+fetch("/api/visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:v})}).then(function(r){return r.json();}).then(function(d){if(d&&typeof d.n==="number"){document.getElementById("visn").textContent=d.n.toLocaleString();document.getElementById("visl").textContent=d.n===1?"unique visitor this month":"unique visitors this month";document.getElementById("vis").hidden=false;}}).catch(function(){});}catch(e){}})();
 
 (function(){
   try{document.getElementById("yr").textContent=new Date().getFullYear();}catch(e){}

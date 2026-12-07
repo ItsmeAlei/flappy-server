@@ -54,7 +54,7 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
   const { privateKey, publicKey } = c.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = Object.assign(publicKey.export({ format: 'jwk' }), { kid: 'test', alg: 'RS256', use: 'sig' });
   fs.writeFileSync(path.join(tmp, 'jwks.json'), JSON.stringify({ keys: [jwk] }));
-  const env = Object.assign({}, process.env, { PORT: String(port), FX_CACHE_FILE: path.join(tmp, 'fx.json'), TRADING_DATA_FILE: path.join(tmp, 'trades.json'),
+  const env = Object.assign({}, process.env, { PORT: String(port), FX_CACHE_FILE: path.join(tmp, 'fx.json'), TRADING_DATA_FILE: path.join(tmp, 'trades.json'), VISITORS_FILE: path.join(tmp, 'visitors.json'),
     CHAT_FILE: path.join(tmp, 'chat.json'), MOCK_JWKS: path.join(tmp, 'jwks.json'), GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com' });
   delete env.PW;
   const srv = cp.spawn(process.execPath, ['-r', path.join(__dirname, 'mock-upstream.js'), 'server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
