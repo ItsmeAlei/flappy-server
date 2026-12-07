@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.60**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.61**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -89,6 +89,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - 1.0.57 (Al): Menu > Trade of the week and Trade of last week ignore the simulator: always the real current week and the main page firm (openTow/openTol use `isLucid()?'fut':'fx'`, asOf=null). Test steps-tow.js.
   - 1.0.58 (Al): Active accounts: SIM Open now switches to the main page first (it did nothing from Live Trading/Journal), open-trade warning shows under the tapped card (.accmsg), MT5 label no longer "MT5 MT5 demo" (rulesFor + acctLabel for old saves), SIM cards outlined (.accrow.sim, sky), demo broker accounts in their own "Demo accounts" section (orange outline). Test steps-acctopen.js (--signed-in --only pc with MT5_KEY/MT5_ALLOW).
   - 1.0.59 (Al): sim History pop-up and the "Last trade" line show how long a trade lasted (lastedTxt in js/15: "Lasted 3.5 days" / hours / min; open trade "Open for ...") instead of the UTC open-to-close range (kept as a hover title). Test steps-simreplay.js.
+  - 1.0.60 (Al): "Ask the AI advisor about the news ahead" button wherever upcoming high-impact news is listed (newsHtml in js/45 = advice cards / Trade of the week (?) panel, and the live trade Reasoning pop-up). newsAskBtn/NEWS_ASK + delegated click: closes the pop-up, opens the advisor and sends a question (what each event is, effect on the pair and open trades, hold/tighten/avoid); signed out it is put in the box. Test steps-newsask.js.
   - `holdStart()` keeps the scroll position still on Go/Next/Play.
   - `updatePick` only rebuilds the weekly pick box when its key (`sim._pk`) changes. Rebuilding on every candle caused the iPhone page jump.
 - **Chart tag:** `chartTag(el, sym, iv, t)` draws the "EURUSD · 4h" label plus the date.
