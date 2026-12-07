@@ -34,6 +34,9 @@ module.exports = async (page, t) => {
   await page.waitForTimeout(300);
   const lab2 = await page.$$eval('#towBody .prow .pn small', (e) => e.map((x) => x.textContent));
   t.check(lab2.length >= 1 && lab2.every((x) => /Minor/.test(x)), 'minor filter keeps only minors: ' + lab2.length);
+  const wr = await page.textContent('#towBody .pwr');
+  const nW = await page.$$eval('#towBody .prow .wl.w', (e) => e.length), nL = await page.$$eval('#towBody .prow .wl.l', (e) => e.length);
+  t.check(nW + nL === 0 ? /–/.test(wr) : wr.includes(Math.round(nW / (nW + nL) * 100) + '%') && wr.includes(nW + 'W ' + nL + 'L'), 'win rate matches shown rows: ' + wr);
   await t.shot('prospects-last');
   await page.click('#towBody .prow');
   t.check(await page.$eval('#towPop', (e) => e.hidden), 'pop-up closes on tap');
