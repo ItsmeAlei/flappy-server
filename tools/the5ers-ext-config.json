@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "latestExt": "1.0.3",
+  "note": "Page-reading rules for the Aleiapps The5ers live P&L extension. Data only (labels and patterns), no code. Edit this file to fix layout changes without a new extension download.",
+  "summaryTags": "div,span,td,th,dt,dd,p,label,b,strong",
+  "labels": { "balance": ["Balance"], "equity": ["Equity"], "pnl": ["P/L", "P&L", "Unrealized P&L"] },
+  "headers": {
+    "symbol": "^(symbol|instrument)",
+    "side": "^side",
+    "qty": "^(qty|quantity|amount|volume|size)",
+    "entry": "^(avg fill price|avg price|average price|entry|open price|price)",
+    "profit": "^(profit|unrealized|p&l|pl|pnl)",
+    "stop": "^(stop loss|sl)",
+    "target": "^(take profit|tp)",
+    "opened": "^(date|time|open time)",
+    "id": "^(position id|id)"
+  },
+  "required": ["symbol", "side", "entry"],
+  "gridSelector": "[role=grid],[role=table],[role=treegrid]",
+  "accountParam": "tsAccountId",
+  "titleRe": "^\\$\\s?[\\d.]+\\s?K\\b.{2,40}$",
+  "platformRe": "tradingview|ctrader|mt5|metatrader",
+  "headerTags": "div,span,h1,h2,h3,h4,p,b,strong"
+}

@@ -15,6 +15,27 @@
     }
   }
   var last = '', lastSent = 0, lastDiag = '';
+  // 1.0.3: the reading rules (labels, header patterns) are data. Built-in copy below; background.js downloads newer rules from
+  // trading.aleiapps.com/ext/the5ers-config.json every few hours and stores them, so layout fixes need no new download. No remote code.
+  var DEF = {"summaryTags": "div,span,td,th,dt,dd,p,label,b,strong", "labels": {"balance": ["Balance"], "equity": ["Equity"], "pnl": ["P/L", "P&L", "Unrealized P&L"]}, "headers": {"symbol": "^(symbol|instrument)", "side": "^side", "qty": "^(qty|quantity|amount|volume|size)", "entry": "^(avg fill price|avg price|average price|entry|open price|price)", "profit": "^(profit|unrealized|p&l|pl|pnl)", "stop": "^(stop loss|sl)", "target": "^(take profit|tp)", "opened": "^(date|time|open time)", "id": "^(position id|id)"}, "required": ["symbol", "side", "entry"], "gridSelector": "[role=grid],[role=table],[role=treegrid]", "accountParam": "tsAccountId", "titleRe": "^\\$\\s?[\\d.]+\\s?K\\b.{2,40}$", "platformRe": "tradingview|ctrader|mt5|metatrader", "headerTags": "div,span,h1,h2,h3,h4,p,b,strong"};
+  var CFG = DEF, RX = {};
+  function str(v, d) { return typeof v === 'string' && v.length < 300 ? v : d; }
+  function strs(v, d) { return Array.isArray(v) && v.length && v.every(function (x) { return typeof x === 'string' && x.length < 60; }) ? v.slice(0, 8) : d; }
+  function rx(v, d) { try { return new RegExp(str(v, d), 'i'); } catch (e) { return new RegExp(d, 'i'); } }
+  function useCfg(c) {
+    c = c && typeof c === 'object' ? c : {};
+    var L = c.labels || {}, H = c.headers || {};
+    CFG = { summaryTags: str(c.summaryTags, DEF.summaryTags), headerTags: str(c.headerTags, DEF.headerTags), gridSelector: str(c.gridSelector, DEF.gridSelector),
+      accountParam: /^[A-Za-z0-9_]{1,30}$/.test(c.accountParam || '') ? c.accountParam : DEF.accountParam,
+      labels: { balance: strs(L.balance, DEF.labels.balance), equity: strs(L.equity, DEF.labels.equity), pnl: strs(L.pnl, DEF.labels.pnl) },
+      required: strs(c.required, DEF.required) };
+    RX = { title: rx(c.titleRe, DEF.titleRe), platform: rx(c.platformRe, DEF.platformRe), headers: {} };
+    Object.keys(DEF.headers).forEach(function (k) { RX.headers[k] = rx(H[k], DEF.headers[k]); });
+    try { document.querySelectorAll(CFG.summaryTags + ',' + CFG.headerTags + ',' + CFG.gridSelector); } catch (e) { CFG.summaryTags = DEF.summaryTags; CFG.headerTags = DEF.headerTags; CFG.gridSelector = DEF.gridSelector; }
+  }
+  useCfg(DEF);
+  function loadCfg() { try { chrome.storage.local.get(['cfg'], function (o) { if (o && o.cfg) useCfg(o.cfg); }); } catch (e) {} }
+  loadCfg(); setInterval(loadCfg, 300000);
   function txt(el) { return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
   function clean(s) { return String(s).replace(/[−‒–]/g, '-').replace(/\s|USD|\$/g, ''); }
   function isNum(s) { return /^[+\-]?[\d,]*\.?\d+$/.test(clean(s)); }
@@ -27,8 +48,9 @@
     return out;
   }
   // summary: an element whose own text is exactly "Balance" etc.; value = nearest numeric text next to it
+  function summaryAny(labels) { for (var i = 0; i < labels.length; i++) { var v = summary(labels[i]); if (v != null) return v; } return null; }
   function summary(label) {
-    var els = all(document, 'div,span,td,th,dt,dd,p,label,b,strong');
+    var els = all(document, CFG.summaryTags);
     var want = label.toLowerCase();
     for (var i = 0; i < els.length; i++) {
       var el = els[i]; if (txt(el).toLowerCase() !== want) continue;
@@ -40,7 +62,7 @@
       }
       for (var j = 0; j < cands.length; j++) { var v = txt(cands[j]); if (v && v.length < 30 && isNum(v)) return num(v); }
       // label and value in one parent, e.g. "Balance 9,999.20"
-      var pt = txt(el.parentElement), m = pt.match(new RegExp('^' + label.replace(/[/]/g, '\\/') + '\\s*([+\\-\\u2212]?[\\d,]*\\.?\\d+)$', 'i'));
+      var pt = txt(el.parentElement), m = pt.match(new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '\\s*([+\\-\\u2212]?[\\d,]*\\.?\\d+)$', 'i'));
       if (m) return num(m[1]);
     }
     return null;
@@ -50,15 +72,13 @@
     var m = {};
     cells.forEach(function (c, i) {
       var n = norm(c); if (!n) return;
-      [['symbol', /^(symbol|instrument)/], ['side', /^side/], ['qty', /^(qty|quantity|amount|volume|size)/], ['entry', /^(avg fill price|avg price|average price|entry|open price|price)/],
-       ['profit', /^(profit|unrealized|p&l|pl|pnl)/], ['stop', /^(stop loss|sl)/], ['target', /^(take profit|tp)/], ['opened', /^(date|time|open time)/], ['id', /^(position id|id)/]]
-        .forEach(function (k) { if (m[k[0]] == null && k[1].test(n)) m[k[0]] = i; });
+      Object.keys(RX.headers).forEach(function (k) { if (m[k] == null && RX.headers[k].test(n)) m[k] = i; });
     });
     return m;
   }
   function rowsToPositions(head, rows) {
     var h = headerIndex(head);
-    if (h.symbol == null || h.side == null || h.entry == null) return null;
+    if (CFG.required.some(function (k) { return h[k] == null; }) || h.symbol == null) return null;
     var out = [];
     rows.forEach(function (r) {
       var sym = r[h.symbol]; if (!sym || norm(sym) === 'symbol') return;
@@ -77,7 +97,7 @@
       var ps = rowsToPositions(head, body.map(function (tr) { return [].map.call(tr.children, txt); }));
       if (ps) return ps;
     }
-    var grids = all(document, '[role=grid],[role=table],[role=treegrid]');
+    var grids = all(document, CFG.gridSelector);
     for (var k = 0; k < grids.length; k++) {
       var rows = [].slice.call(grids[k].querySelectorAll('[role=row]')); if (rows.length < 1) continue;
       var cells = function (r) { var c = r.querySelectorAll('[role=columnheader],[role=gridcell],[role=cell]'); return [].map.call(c.length ? c : r.children, txt); };
@@ -87,10 +107,11 @@
     return null;
   }
   function account() {
-    var m = (location.search || '').match(/tsAccountId=(\d+)/);
+    var re = new RegExp(CFG.accountParam + '=(\\d+)');
+    var m = (location.search || '').match(re);
     if (m) return m[1];
-    try { m = String(window.top.location.search).match(/tsAccountId=(\d+)/); if (m) return m[1]; } catch (e) {}
-    m = String(document.referrer || '').match(/tsAccountId=(\d+)/);
+    try { m = String(window.top.location.search).match(re); if (m) return m[1]; } catch (e) {}
+    m = String(document.referrer || '').match(re);
     return m ? m[1] : '';
   }
   function diag(d) {
@@ -98,7 +119,7 @@
     try { chrome.runtime.sendMessage({ type: 'diag', diag: d }); } catch (e) {}
   }
   function scan() {
-    var bal = summary('Balance'), eq = summary('Equity'), pl = summary('P/L'); if (pl == null) pl = summary('P&L');
+    var bal = summaryAny(CFG.labels.balance), eq = summaryAny(CFG.labels.equity), pl = summaryAny(CFG.labels.pnl);
     var ps = positions();
     var top = window === window.top;
     if (bal == null && eq == null && !ps) { if (top) diag({ frame: location.host, found: false, frames: window.frames.length }); return; } // nothing of the Account Manager here
@@ -115,13 +136,13 @@
   var lastSeen = '', lastSeenAt = 0;
   function seen() {
     if (!inHub || window !== window.top) return;
-    var m = (location.search || '').match(/tsAccountId=(\d+)/); if (!m) return;
+    var m = (location.search || '').match(new RegExp(CFG.accountParam + '=(\\d+)')); if (!m) return;
     var no = m[1], title = '', plat = '';
-    var els = all(document, 'div,span,h1,h2,h3,h4,p,b,strong');
+    var els = all(document, CFG.headerTags);
     for (var i = 0; i < els.length; i++) {
       var t = txt(els[i]); if (!t || t.length > 60) continue;
-      if (!title && /^\$\s?[\d.]+\s?K\b.{2,40}$/i.test(t) && ![].some.call(els[i].children, function (c) { return txt(c) === t; })) title = t;
-      if (!plat && t.indexOf('#' + no) > -1 && /tradingview|ctrader|mt5|metatrader/i.test(t)) plat = (t.match(/tradingview|ctrader|mt5|metatrader/i) || [''])[0];
+      if (!title && RX.title.test(t) && ![].some.call(els[i].children, function (c) { return txt(c) === t; })) title = t;
+      if (!plat && t.indexOf('#' + no) > -1 && RX.platform.test(t)) plat = (t.match(RX.platform) || [''])[0];
       if (title && plat) break;
     }
     var info = { acctNo: no, title: title, platform: plat || 'TradingView' }, k = JSON.stringify(info), now = Date.now();
