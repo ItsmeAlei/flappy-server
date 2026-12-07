@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.65**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.66**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -135,3 +135,4 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - The aleiapps.com front page still shows the Flappy-driven "BETA 1.0.x" badge (`renderSite` in server.js), not the trading version. Al hasn't decided on this yet.
 - The5ers and cTrader for US clients: sources disagree. Al was told to confirm with support. ACG may ban bots on non-MT5 accounts.
 - `fx-cache.json` is the only candle store. Deleting it forces full refetches, which cost credits.
+  - 1.0.65 (Al): simulator period "Live" (`SIM_PERIODS.live` in server.js: 5-min candles, 2 days). Starts on the newest candle; `liveStart/livePoll` (end of js/14) re-fetch every 60 s (server caches 5 min, so Twelve Data use stays tiny) and walk new candles through `step()` so stop/target are checked. Next at the live edge shows "Waiting for the next candle" instead of ending; End session really ends (`sim.liveOff`). Practice trades only. Test: steps-live.js. Note: steps-replay.js already fails on main (replay start text, pause holds candle) before this change.

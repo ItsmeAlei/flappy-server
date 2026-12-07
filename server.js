@@ -636,6 +636,7 @@ const SIM_PERIODS = {
   '3m': { interval: '4h', days: 91, intervals: SIM_ALL_TF },
   '6m': { interval: '4h', days: 182, intervals: SIM_ALL_TF },
   '1y': { interval: '1day', days: 365, intervals: SIM_ALL_TF },
+  live: { interval: '5min', days: 2, intervals: SIM_ALL_TF },
 };
 async function simCandles(pair, period, interval) {
   const cfg = SIM_PERIODS[period], now = Date.now(), iv = interval || cfg.interval;
