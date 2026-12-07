@@ -2082,11 +2082,32 @@ function chatState(sub, since) {
   return { me, admin: chatIsAdmin(u), online: chatOnline(now), msgs, last: chatDb.seq, ttlHours: Math.round(CHAT_TTL_MS / 360000) / 10, ids: since > 0 ? chatDb.msgs.filter((m) => !m.to || m.to === me || m.from === me).map((m) => m.id) : null };
 }
 
+// tv.aleiapps.com: the TV remote runs as a Cloudflare Worker (env TV_UPSTREAM overrides); this host passes web + WebSocket traffic through to it.
+const TV_UP = String(process.env.TV_UPSTREAM || 'tv-aleiapps.tv-aleiapps.workers.dev').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+function tvProxy(req, res) {
+  const h = Object.assign({}, req.headers, { host: TV_UP }); delete h['x-forwarded-host']; delete h.connection;
+  const up = https.request({ host: TV_UP, servername: TV_UP, path: req.url, method: req.method, headers: h }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+  up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain' }); res.end('TV remote is unavailable'); });
+  req.pipe(up);
+}
+function tvUpgrade(req, sock, head) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
+  if (host !== 'tv.aleiapps.com') return sock.destroy();
+  const up = tls.connect({ host: TV_UP, port: 443, servername: TV_UP }, () => {
+    const h = Object.assign({}, req.headers, { host: TV_UP }); delete h['x-forwarded-host'];
+    let t = req.method + ' ' + req.url + ' HTTP/1.1\r\n';
+    Object.keys(h).forEach((k) => { t += k + ': ' + h[k] + '\r\n'; });
+    up.write(t + '\r\n'); if (head && head.length) up.write(head);
+    up.pipe(sock); sock.pipe(up);
+  });
+  up.on('error', () => sock.destroy()); sock.on('error', () => up.destroy()); sock.on('close', () => up.destroy()); up.on('close', () => sock.destroy());
+}
 const tradeTries = {}, TRADE_MAX_FAILS = 4, TRADE_LOCK_MS = 30 * 60 * 1000;
 setInterval(() => { const n = Date.now(); Object.keys(tradeTries).forEach((k) => { if (tradeTries[k].until < n && !tradeTries[k].fails) delete tradeTries[k]; }); }, 600000).unref();
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0];
+  if (host === 'tv.aleiapps.com') return tvProxy(req, res);
   if (host === 'trading.aleiapps.com') {
     if (req.method === 'GET' && url.pathname === '/api/fx/candles') {
       const pair = String(url.searchParams.get('pair') || '').toUpperCase(), period = String(url.searchParams.get('period') || '');
@@ -2797,6 +2818,7 @@ server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') { console.log('\nPort ' + PORT + ' is already in use. Another copy of the server is probably still running.\nClose ALL old server windows (or end node.exe in Task Manager), then run start.bat again.\n'); return; }
   console.log('Server error: ' + e.message);
 });
+server.on('upgrade', tvUpgrade);
 server.listen(PORT, listenHost, () => {
   console.log('Flappy server is running.\n');
   console.log('  On this computer:  http://localhost:' + PORT);
