@@ -124,13 +124,46 @@ footer a{color:var(--muted)}
 }
 @media (max-width:520px){nav{gap:0}nav a{padding:6px 6px;font-size:13px}.brand{font-size:18px}.bar .wrap{gap:8px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* Menu items + Settings (same as trading.aleiapps.com) */
+.amenu-list button{display:block;width:100%;text-align:left;padding:10px 11px;font:600 16px var(--body,inherit);color:var(--ink);background:none;border:0;border-radius:8px;cursor:pointer}
+.amenu-list button:hover,.amenu-list button:focus-visible{background:var(--bg)}
+.amenu-list button.mset{border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
+#setPop{z-index:74}#setPop .mbox{position:relative;max-width:560px}#setPop .twx{position:absolute;top:10px;right:10px;font-size:20px;background:none;border:2px solid var(--line);color:var(--ink);border-radius:10px;padding:4px 10px;cursor:pointer}#setHd{padding-right:44px}
+.seth{font:700 17px var(--display);margin:4px 0 10px}
+.setgrid{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center}
+.setwheel{width:200px;height:200px;border-radius:50%;touch-action:none;cursor:crosshair;display:block}
+.setctl{display:flex;flex-direction:column;gap:10px;min-width:0}
+.setrow{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}.setrow b{font:600 13px var(--mono);color:var(--ink);margin-left:4px}
+.setrow input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:9px;border:2px solid var(--ink);margin:0;background:var(--line)}
+.setrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #111;box-shadow:0 0 0 2px #fff}
+.setrow input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #111}
+.sethex{display:flex;align-items:center;gap:10px}.sethex label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.sethex input{width:110px;font:500 16px var(--mono);color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:10px;padding:6px 10px}
+.setsw{width:36px;height:36px;border-radius:10px;border:2px solid var(--ink);flex:none}
+.setpre{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 12px}
+.setpre button{width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);cursor:pointer;padding:0}
+.setpre button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--ink)}
+.setscope{display:flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.setscope button{flex:1;padding:9px 8px;font:600 14px var(--body);background:var(--surface);color:var(--ink);border:0;cursor:pointer}
+.setscope button+button{border-left:2px solid var(--ink)}
+.setscope button[aria-pressed="true"]{background:var(--sky);color:var(--on-sky,#fff)}
+#setPop .sub{margin:6px 0}#setReset:disabled{opacity:.5;cursor:default}
+.amenu-list button.mhome{border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;margin-bottom:4px}
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}.modal[hidden]{display:none}
+@media (min-width:640px){.modal{align-items:center}}
+.mbox{background:var(--surface);color:var(--ink);border:2px solid var(--ink);border-radius:18px;padding:20px;width:100%;max-width:460px;max-height:90vh;overflow:auto;box-shadow:6px 6px 0 var(--ink)}
+.mbox h3{font:800 22px var(--display);margin:0 0 10px}.mrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.mbox .btn.sm{font-size:15px;padding:10px 18px;border-color:var(--ink);background:var(--sun);color:var(--sun-ink);box-shadow:3px 3px 0 var(--ink)}.mbox .btn.sec2{background:var(--surface);color:var(--ink)}
+#setPop .sub{color:var(--muted);font-size:14px}
+.amenu-list a{display:block;padding:10px 11px;font:600 16px var(--body,inherit);color:var(--ink);text-decoration:none;border-radius:8px}.amenu-list a:hover,.amenu-list a:focus-visible{background:var(--bg)}.amenu-list a small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+@media (max-width:520px){.setgrid{grid-template-columns:1fr;justify-items:center}.setctl{width:100%}}
 </style>
 </head>
 <body>
 
 <header class="bar">
   <div class="wrap">
-    <div class="bwrap"><a class="brand" href="#top" aria-label="Aleiapps LLC home"><i></i>Aleiapps LLC</a><details class="amenu" id="appMenu"><summary>Menu ▾</summary><div class="amenu-list" role="menu"><span role="menuitem" aria-disabled="true">Coming soon</span></div></details></div>
+    <div class="bwrap"><a class="brand" href="#top" aria-label="Aleiapps LLC home"><i></i>Aleiapps LLC</a><details class="amenu" id="appMenu"><summary>Menu ▾</summary><div class="amenu-list" role="menu"><a role="menuitem" href="https://flappy.aleiapps.com">Flappy<small>Play the game</small></a><a role="menuitem" href="https://trading.aleiapps.com">Trading<small>Prop firm trading tools</small></a><button type="button" role="menuitem" class="mset" id="menuSet">Settings</button></div></details></div>
     <nav aria-label="Main">
       <a href="#apps">Apps</a><a href="#updates">Updates</a><a href="#about">About</a><a href="#privacy">Privacy</a>
     </nav>
@@ -592,5 +625,163 @@ sm.addEventListener('pointerdown',function(e){sm._mouse=fine(e);});
 sm.addEventListener('click',function(e){if(sm._mouse){e.preventDefault();m.open=true;}});})();
 </script>
 
+<div class="modal" id="setPop" hidden role="dialog" aria-modal="true" aria-labelledby="setHd"><div class="mbox">
+      <button type="button" class="twx" id="setX" aria-label="Close">✕</button>
+      <h3 id="setHd">Settings</h3>
+      <h4 class="seth">Site color</h4>
+      <div class="setgrid">
+        <canvas id="setWheel" class="setwheel" aria-label="Color wheel: drag to pick a color"></canvas>
+        <div class="setctl">
+          <label class="setrow"><span>Hue <b id="setHv"></b></span><input type="range" id="setH" min="0" max="359" step="1"></label>
+          <label class="setrow"><span>Saturation <b id="setSv"></b></span><input type="range" id="setS" min="0" max="100" step="1"></label>
+          <label class="setrow"><span>Lightness <b id="setLv"></b></span><input type="range" id="setL" min="0" max="100" step="1"></label>
+          <div class="sethex"><span class="setsw" id="setSw"></span><label>Hex <input id="setHex" type="text" inputmode="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off"></label></div>
+        </div>
+      </div>
+      <div class="setpre" id="setPre" aria-label="Quick colors"></div>
+      <div class="setscope" id="setScope" role="group" aria-label="Color the"><button type="button" data-s="all">Whole site</button><button type="button" data-s="accent">Buttons and links only</button></div>
+      <p class="sub" id="setNote"></p>
+      <p class="sub" id="setSync"></p>
+      <div class="mrow"><button class="btn sm sec2" id="setReset" type="button">Reset to default</button><button class="btn sm" id="setDone" type="button">Done</button></div>
+    </div></div>
+<script>
+// ---- Menu > Settings on aleiapps.com (copied from trading.aleiapps.com js/30 + js/31; keep in sync). No sign-in here:
+// the color is kept in this browser and in a cookie shared with trading.aleiapps.com, so both sites use the same color.
+(function(){
+  function $(id){return document.getElementById(id);}
+  var me=null,api=function(){return Promise.reject(new Error('no api'));};
+  // ---- Site color settings (header Menu > Settings): color wheel, H/S/L sliders, hex, saved per browser and per signed-in user ----
+  var TH_KEY='theme-v1',TH_DEF='#2f7de1';
+  var TH_PRESETS=[['#2f7de1','Blue (default)'],['#0f9d8a','Teal'],['#2e9a52','Green'],['#7c4dff','Purple'],['#d6336c','Pink'],['#e8590c','Orange'],['#c92a2a','Red'],['#5c6b7a','Slate']];
+  function thClamp(x,a,b){return Math.max(a,Math.min(b,x));}
+  function thHexRgb(h){h=String(h||'').replace('#','');if(h.length===3)h=h.replace(/./g,'$&$&');if(!/^[0-9a-f]{6}$/i.test(h))return null;var n=parseInt(h,16);return [n>>16&255,n>>8&255,n&255];}
+  function thRgbHex(c){return '#'+c.map(function(v){return ('0'+Math.round(thClamp(v,0,255)).toString(16)).slice(-2);}).join('');}
+  function thHsl(h,s,l){s/=100;l/=100;var k=function(n){return (n+h/30)%12;},a=s*Math.min(l,1-l),f=function(n){return 255*(l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1)));};return [f(0),f(8),f(4)];}
+  function thToHsl(c){var r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,h=0,s=0,d=mx-mn;
+    if(d){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;}return [Math.round(h),Math.round(s*100),Math.round(l*100)];}
+  function thLum(c){var f=function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]);}
+  function thCon(a,b){var x=thLum(a),y=thLum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);}
+  // Move lightness (darker on light pages, lighter on dark pages) until the color reads on every background given.
+  function thFit(h,s,l,bgs,min,dark){for(var i=0;i<101;i++){var c=thHsl(h,s,l);if(bgs.every(function(b){return thCon(c,b)>=min;}))return {c:c,l:l};l=dark?Math.min(100,l+1):Math.max(0,l-1);}return {c:thHsl(h,s,l),l:l};}
+  function thDark(){return !!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}
+  function thLocal(){try{var t=JSON.parse(localStorage.getItem(TH_KEY)||'null');if(t&&(t.hex===null||thHexRgb(t.hex)))return {hex:t.hex?thRgbHex(thHexRgb(t.hex)):null,scope:t.scope==='accent'?'accent':'all',at:+t.at||0};}catch(e){}return {hex:null,scope:'all',at:0};}
+  // shared with the other aleiapps.com site (aleiapps.com <-> trading.aleiapps.com): one cookie for the whole domain, newest wins
+  function thCkGet(){var m=document.cookie.match(/(?:^|; )alei_theme=([^;]*)/);if(!m)return null;try{var t=JSON.parse(decodeURIComponent(m[1]));if(t&&(t.hex===null||thHexRgb(t.hex)))return {hex:t.hex?thRgbHex(thHexRgb(t.hex)):null,scope:t.scope==='accent'?'accent':'all',at:+t.at||0};}catch(e){}return null;}
+  function thCkSet(t){try{document.cookie='alei_theme='+encodeURIComponent(JSON.stringify({hex:t.hex,scope:t.scope,at:t.at}))+'; path=/; max-age=31536000; samesite=lax'+(/(^|\.)aleiapps\.com$/.test(location.hostname)?'; domain=aleiapps.com':'')+(location.protocol==='https:'?'; secure':'');}catch(e){}}
+  // 1.0.62 (Al): the color picked here or on aleiapps.com shows on both sites
+  function thLoad(){var a=thLocal(),c=thCkGet();if(c&&c.at>a.at){try{localStorage.setItem(TH_KEY,JSON.stringify(c));}catch(e){}return c;}if(a.at&&(!c||c.at<a.at))thCkSet(a);return a;}
+  var theme=thLoad(),thInfo={adjusted:false};
+  var TH_VARS=['--sky','--sky-soft','--on-sky','--bg','--surface','--ink','--muted','--line','--hero'];
+  function thApply(){
+    var st=document.documentElement.style;TH_VARS.forEach(function(v){st.removeProperty(v);});thInfo={adjusted:false};
+    if(!theme.hex)return;
+    var hsl=thToHsl(thHexRgb(theme.hex)),h=hsl[0],s=hsl[1],l=hsl[2],dk=thDark(),cs=getComputedStyle(document.documentElement);
+    var bg,surface,P={};
+    if(theme.scope==='all'){
+      var ts=Math.min(s,dk?40:55);
+      if(dk){P['--bg']=thHsl(h,ts,8);P['--surface']=thHsl(h,ts*0.8,12.5);P['--hero']=thHsl(h,ts,15);P['--line']=thHsl(h,ts*0.8,21);P['--sky-soft']=thHsl(h,ts,17);}
+      else{P['--bg']=thHsl(h,ts,97);P['--surface']=thHsl(h,ts*0.6,99.6);P['--hero']=thHsl(h,ts,91);P['--line']=thHsl(h,ts*0.7,87);P['--sky-soft']=thHsl(h,Math.min(s,70),93);}
+      bg=P['--bg'];surface=P['--surface'];
+      var is=Math.min(s,30);
+      P['--ink']=thFit(h,is,dk?93:11,[bg,surface],10,dk).c;
+      P['--muted']=thFit(h,Math.min(s,18),dk?70:40,[bg,surface,P['--hero']],4.5,dk).c;
+    }else{
+      bg=thHexRgb(cs.getPropertyValue('--bg').trim())||(dk?[11,21,34]:[243,247,251]);surface=thHexRgb(cs.getPropertyValue('--surface').trim())||(dk?[18,32,51]:[255,255,255]);
+      P['--sky-soft']=dk?thHsl(h,Math.min(s,45),17):thHsl(h,Math.min(s,70),93);
+    }
+    var fit=thFit(h,s,l,[bg,surface,P['--sky-soft']],4.5,dk);P['--sky']=fit.c;thInfo.adjusted=Math.abs(fit.l-l)>=1;thInfo.sky=thRgbHex(fit.c);
+    P['--on-sky']=thCon([255,255,255],fit.c)>=thCon(dk?[11,21,34]:[15,29,46],fit.c)?[255,255,255]:(dk?[11,21,34]:[15,29,46]);
+    Object.keys(P).forEach(function(k){st.setProperty(k,thRgbHex(P[k]));});
+  }
+  function thStore(){try{localStorage.setItem(TH_KEY,JSON.stringify(theme));}catch(e){}thCkSet(theme);}
+  var thSaveT=null;
+  function thSave(){
+    theme.at=Date.now();thStore();clearTimeout(thSaveT);
+    var msg=$('setSync');
+    if(!me){if(msg)msg.textContent='Saved in this browser for aleiapps.com and trading.aleiapps.com.';return;}
+    if(msg)msg.textContent='Saving…';
+    thSaveT=setTimeout(function(){api('POST','/api/prefs',{theme:theme}).then(function(){if(msg)msg.textContent='Saved on this device and to your Google account.';}).catch(function(){if(msg)msg.textContent='Saved on this device. Could not reach the server.';});},500);
+  }
+  var thSynced=false;
+  function themeSync(){
+    if(!me||thSynced)return;thSynced=true;
+    api('GET','/api/prefs').then(function(j){var sv=j&&j.prefs&&j.prefs.theme;
+      if(sv&&(+sv.at||0)>theme.at){theme={hex:sv.hex&&thHexRgb(sv.hex)?thRgbHex(thHexRgb(sv.hex)):null,scope:sv.scope==='accent'?'accent':'all',at:+sv.at};thStore();thApply();if(!$('setPop').hidden)thFill();}
+      else if(theme.at&&(!sv||(+sv.at||0)<theme.at))api('POST','/api/prefs',{theme:theme}).catch(function(){});
+    }).catch(function(){thSynced=false;});
+  }
+  // ---- picker state + drawing ----
+  var thPick=[214,74,54];
+  function thWheel(){
+    var cv=$('setWheel');if(!cv)return;var css=cv.clientWidth||240,dpr=Math.min(3,window.devicePixelRatio||1),n=Math.round(css*dpr);
+    if(cv.width!==n){cv.width=n;cv.height=n;cv._img=null;}
+    var ctx=cv.getContext('2d');
+    if(!cv._img){var img=ctx.createImageData(n,n),d=img.data,R=n/2;
+      for(var y=0;y<n;y++)for(var x=0;x<n;x++){var dx=x-R+0.5,dy=y-R+0.5,r=Math.sqrt(dx*dx+dy*dy)/R,i=(y*n+x)*4;if(r>1){d[i+3]=0;continue;}
+        var c=thHsl((Math.atan2(dy,dx)*180/Math.PI+450)%360,r*100,50);d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=r>0.985?Math.round(255*(1-r)/0.015):255;}
+      cv._img=img;}
+    ctx.putImageData(cv._img,0,0);
+    var R2=n/2,a=(thPick[0]-90)*Math.PI/180,rr=thPick[1]/100*R2*0.985,px=R2+Math.cos(a)*rr,py=R2+Math.sin(a)*rr;
+    ctx.lineWidth=3*dpr;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(px,py,8*dpr,0,7);ctx.stroke();ctx.lineWidth=1.5*dpr;ctx.strokeStyle='#000';ctx.beginPath();ctx.arc(px,py,10*dpr,0,7);ctx.stroke();
+    ctx.fillStyle=thRgbHex(thHsl(thPick[0],thPick[1],50));ctx.beginPath();ctx.arc(px,py,6*dpr,0,7);ctx.fill();
+  }
+  function thTracks(){
+    var h=thPick[0],s=thPick[1],l=thPick[2];
+    $('setH').style.background='linear-gradient(90deg,'+[0,60,120,180,240,300,360].map(function(x){return thRgbHex(thHsl(x,s,l));}).join(',')+')';
+    $('setS').style.background='linear-gradient(90deg,'+thRgbHex(thHsl(h,0,l))+','+thRgbHex(thHsl(h,100,l))+')';
+    $('setL').style.background='linear-gradient(90deg,#000,'+thRgbHex(thHsl(h,s,50))+',#fff)';
+  }
+  function thFill(){
+    var hex=theme.hex||TH_DEF;thPick=thToHsl(thHexRgb(hex));
+    $('setH').value=thPick[0];$('setS').value=thPick[1];$('setL').value=thPick[2];$('setHex').value=hex;
+    [].forEach.call(document.querySelectorAll('#setScope button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.s===theme.scope));});
+    thShow();
+  }
+  function thShow(){
+    var hex=thRgbHex(thHsl(thPick[0],thPick[1],thPick[2]));
+    $('setHv').textContent=thPick[0]+'°';$('setSv').textContent=thPick[1]+'%';$('setLv').textContent=thPick[2]+'%';
+    $('setSw').style.background=hex;
+    [].forEach.call(document.querySelectorAll('#setPre button'),function(b){b.setAttribute('aria-pressed',String(theme.hex?b.dataset.c===theme.hex:b.dataset.c===TH_DEF));});
+    $('setNote').textContent=!theme.hex?'Using the default colors.':thInfo.adjusted?'Buttons and links use a '+(thDark()?'lighter':'darker')+' shade ('+thInfo.sky+') so text stays easy to read.':'Text contrast looks good with this color.';
+    $('setReset').disabled=!theme.hex;
+    thTracks();thWheel();
+  }
+  // Called whenever the picker changes: apply live, save shortly after.
+  function thSet(fromHex){
+    if(!fromHex){theme.hex=thRgbHex(thHsl(thPick[0],thPick[1],thPick[2]));$('setHex').value=theme.hex;}
+    thApply();thShow();clearTimeout(thSet.t);thSet.t=setTimeout(thSave,250);
+  }
+  function openSettings(){
+    var m=$('appMenu');if(m)m.open=false;
+    $('setPop').hidden=false;$('setSync').textContent='Saved in this browser for aleiapps.com and trading.aleiapps.com. Sign in on the trading site to keep it on all your devices.';
+    thFill();themeSync();
+  }
+  (function(){
+    var pre=$('setPre');TH_PRESETS.forEach(function(p){var b=document.createElement('button');b.type='button';b.dataset.c=p[0];b.title=p[1];b.setAttribute('aria-label',p[1]);b.style.background=p[0];pre.appendChild(b);});
+    pre.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;thPick=thToHsl(thHexRgb(b.dataset.c));$('setH').value=thPick[0];$('setS').value=thPick[1];$('setL').value=thPick[2];theme.hex=b.dataset.c;$('setHex').value=b.dataset.c;thSet(true);});
+    ['setH','setS','setL'].forEach(function(id,k){$(id).addEventListener('input',function(){thPick[k]=+this.value;thSet();});});
+    $('setHex').addEventListener('input',function(){var c=thHexRgb(this.value);if(!c)return;theme.hex=thRgbHex(c);thPick=thToHsl(c);$('setH').value=thPick[0];$('setS').value=thPick[1];$('setL').value=thPick[2];thSet(true);});
+    $('setHex').addEventListener('blur',function(){this.value=theme.hex||TH_DEF;});
+    $('setScope').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;theme.scope=b.dataset.s;if(!theme.hex)theme.hex=TH_DEF;thFill();thApply();thShow();thSave();});
+    $('setReset').onclick=function(){theme={hex:null,scope:'all',at:0};thApply();thFill();thSave();};
+    $('setX').onclick=$('setDone').onclick=function(){$('setPop').hidden=true;};
+    $('setPop').addEventListener('click',function(e){if(e.target===this)this.hidden=true;});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('setPop').hidden)$('setPop').hidden=true;});
+    var cv=$('setWheel'),drag=false;
+    function at(e){var r=cv.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,R=r.width/2;
+      thPick[0]=Math.round((Math.atan2(dy,dx)*180/Math.PI+450)%360);thPick[1]=Math.round(thClamp(Math.sqrt(dx*dx+dy*dy)/R,0,1)*100);
+      if(thPick[2]<8||thPick[2]>92)thPick[2]=50;$('setH').value=thPick[0];$('setS').value=thPick[1];$('setL').value=thPick[2];thSet();}
+    cv.addEventListener('pointerdown',function(e){drag=true;try{cv.setPointerCapture(e.pointerId);}catch(x){}at(e);e.preventDefault();});
+    cv.addEventListener('pointermove',function(e){if(drag)at(e);});
+    cv.addEventListener('pointerup',function(){drag=false;});cv.addEventListener('pointercancel',function(){drag=false;});
+    $('menuSet').addEventListener('click',openSettings);
+    if(window.matchMedia){var mq=matchMedia('(prefers-color-scheme: dark)'),re=function(){thApply();if(!$('setPop').hidden)thShow();};if(mq.addEventListener)mq.addEventListener('change',re);else if(mq.addListener)mq.addListener(re);}
+    thApply();
+    document.addEventListener('visibilitychange',function(){if(document.hidden)return;var c=thCkGet();if(c&&c.at>theme.at){theme=c;try{localStorage.setItem(TH_KEY,JSON.stringify(c));}catch(e){}thApply();if(!$('setPop').hidden)thFill();}});
+    if(typeof meReady!=='undefined'&&meReady&&meReady.then)meReady.then(themeSync);
+  })();
+
+})();
+</script>
 </body>
 </html>
