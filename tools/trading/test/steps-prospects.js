@@ -12,6 +12,11 @@ module.exports = async (page, t) => {
   t.check(/Taken \w{3} \d{1,2}:\d{2} [AP]M/.test(d2), 'day and time on its own line: ' + d2);
   await page.waitForFunction(() => /Lot size \d/.test(document.querySelector('#towBody .plot').textContent), null, { timeout: 15000 });
   t.check(true, 'lot size line: ' + (await page.textContent('#towBody .plot')));
+  await page.click('#towBody .prow .pq');
+  await page.waitForSelector('#towBody .pback');
+  const why = await page.textContent('#towBody');
+  t.check(/Strategy: /.test(why) && /How the % is worked out/.test(why) && /\d+ of \d+ = \d+%/.test(why) && (await page.$$eval('#towBody .phist div', (e) => e.length)) > 5, 'why pop-up: ' + why.slice(0, 160));
+  await page.click('#towBody .pback'); await page.waitForSelector('#towBody .prow');
   // the account picker sits on its own row under the two tab buttons and stays inside the pop-up
   const bx = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const p = r('#towPop .mbox'); return { tabs: r('#towBody .ptabs'), sel: r('#towBody .psz'), pop: p, b: [...document.querySelectorAll('#towBody .ptabs button')].map((x) => x.getBoundingClientRect()) }; });
   t.check(bx.sel.top >= bx.tabs.bottom - 1, 'picker below the buttons');
