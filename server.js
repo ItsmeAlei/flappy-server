@@ -1506,7 +1506,7 @@ function liveApi(req, res, url) {
   if (!u) return send(res, 401, { error: 'sign in first' });
   if (p === '/api/live' && req.method === 'GET') {
     const L = u.live, now = Date.now();
-    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
+    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
   if (p === '/api/live/accounts' && req.method === 'POST') {

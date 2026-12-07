@@ -1,0 +1,30 @@
+// End to end with the REAL extension (1.0.54): site Connection check, key handed to the extension, fake terminal read, numbers on the site.
+//   node tools/trading/test/run.js --ext --signed-in --steps tools/trading/test/steps-ext-e2e.js
+module.exports = async (page, t) => {
+  if (!t.ext) { t.check(false, 'run with --ext'); return; }
+  await page.selectOption('#nav', 'live');
+  await page.waitForSelector('#lvAccts', { state: 'visible' });
+  await page.waitForFunction(() => /Extension 1\.0\.5 found in this browser/.test((document.getElementById('lvDiag') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+  const diag0 = await page.textContent('#lvDiag');
+  t.check(/Extension 1\.0\.5 found/.test(diag0) && /No key in the extension yet/.test(diag0), 'connection check before (no account yet): ' + diag0);
+  await page.click('#lvKeyToExt');
+  await page.waitForFunction(() => /Key saved in the extension/.test(document.getElementById('lvDiag').textContent), null, { timeout: 15000 }).catch(() => {});
+  t.check(/Key saved in the extension/.test(await page.textContent('#lvDiag')), 'site put the key into the extension');
+  const term = await t.ctx.newPage();
+  await term.goto('https://hub.the5ers.com/en/terminal?tsAccountId=60017');
+  await term.waitForTimeout(9000);
+  await page.bringToFront();
+  const sw = t.ctx.serviceWorkers()[0];
+  if (sw) t.log('extension storage: ' + await sw.evaluate(() => new Promise((ok) => chrome.storage.local.get(null, (o) => { if (o.key) o.key = '…' + o.key.slice(-4); delete o.cfg; ok(JSON.stringify(o)); }))));
+  t.log('server /api/live: ' + await page.evaluate(() => fetch('/api/live').then((r) => r.text())));
+  await page.waitForSelector('#lvNew', { timeout: 20000 });
+  await page.waitForFunction(() => /#60017/.test((document.getElementById('lvNew') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+  t.check(/#60017/.test(await page.textContent('#lvNew')), 'terminal seen: button offers #60017: ' + (await page.textContent('#lvNew')));
+  await page.click('#lvNew');
+  await page.waitForFunction(() => /Live from your The5ers terminal/.test((document.getElementById('extBox') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+  const box = await page.textContent('#extBox');
+  t.check(/\$9,999\.20/.test(box) && /\$10,005\.23/.test(box) && /USDJPY Buy 0\.1/.test(box), 'live numbers on the site: ' + box.slice(0, 220));
+  const diag = await page.textContent('#lvDiag');
+  t.check(/Extension 1\.0\.5 found/.test(diag) && /Key saved/.test(diag) && /Terminal found, balance, positions table/.test(diag) && /last live data/.test(diag), 'connection check all green: ' + diag);
+  await page.locator('#extBox').scrollIntoViewIfNeeded(); await t.shot('ext-e2e');
+};

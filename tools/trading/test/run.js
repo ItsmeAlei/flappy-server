@@ -16,7 +16,8 @@ const S = require('./synth');
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? (process.argv[i + 1] || true) : null; };
 const OUT = path.resolve(arg('--out') || '/tmp/trading-shots');
-const ONLY = arg('--only'), STEPS = arg('--steps'), SIGNED = !!arg('--signed-in');
+const EXT = !!arg('--ext'); // 1.0.54: load the real browser extension (tools/the5ers-ext), serve the site as https://trading.aleiapps.com (pc only)
+const ONLY = EXT ? 'pc' : arg('--only'), STEPS = arg('--steps'), SIGNED = !!arg('--signed-in');
 const PW = process.env.PW || (() => { try { return fs.readFileSync(path.join(ROOT, '.trading-pw'), 'utf8').replace(/\r?\n$/, ''); } catch (e) { return ''; } })();
 if (!PW) { console.error('No password: set PW or create .trading-pw'); process.exit(1); }
 
@@ -74,14 +75,22 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
     };
     // a second "device" for sync tests: same Google sign-in cookies, its own empty browser storage
     const newDevice = async (cookies) => { const c = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } })); if (cookies) await c.addCookies(cookies); await mockCtx(c); return c; };
-    const ctx = await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } }));
+    const extDir = path.join(ROOT, 'tools', 'the5ers-ext');
+    const ctx = EXT ? await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'ext-ud-')), { channel: 'chromium', headless: true, viewport: desc.viewport, timezoneId: 'America/Chicago', args: ['--headless=new', '--disable-extensions-except=' + extDir, '--load-extension=' + extDir] })
+      : await browser.newContext(Object.assign({}, desc, { deviceScaleFactor: 1, timezoneId: 'America/Chicago', extraHTTPHeaders: { 'X-Forwarded-Host': 'trading.aleiapps.com' } }));
     if (device === 'phone') await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{overflow-anchor:none}'; document.head.appendChild(s); }); });
     await mockCtx(ctx);
-    const page = await ctx.newPage();
+    if (EXT) {
+      // the real site address, answered by the test server; a fake The5ers terminal page built from Al's screenshot
+      await ctx.route(/^https:\/\/trading\.aleiapps\.com\//, async (r) => { const u = new URL(r.request().url()); const h = Object.assign({}, r.request().headers(), { 'x-forwarded-host': 'trading.aleiapps.com' }); try { r.fulfill({ response: await r.fetch({ url: base + u.pathname + u.search, headers: h }) }); } catch (e) { r.abort(); } });
+      await ctx.route(/^https:\/\/hub\.the5ers\.com\//, (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, 'fixtures', process.env.TERMINAL_FIXTURE || 'the5ers-terminal.html')) }));
+    }
+    const page = EXT ? (ctx.pages()[0] || await ctx.newPage()) : await ctx.newPage();
+    const SITE = EXT ? 'https://trading.aleiapps.com' : base;
     const errors = [];
     page.on('pageerror', (e) => errors.push('page error: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });
-    const t = { device, base, signedIn: SIGNED, newDevice, log: (m) => console.log('  [' + device + '] ' + m),
+    const t = { device, base: SITE, ext: EXT, ctx, signedIn: SIGNED, newDevice, log: (m) => console.log('  [' + device + '] ' + m),
       check: (ok, m) => { if (!ok) { failures++; console.log('  [' + device + '] FAIL ' + m); } else console.log('  [' + device + '] ok   ' + m); },
       shot: async (name, o) => { const f = path.join(OUT, device + '-' + name + '.png'); await page.screenshot({ path: f, fullPage: !!(o && o.full) }); console.log('  [' + device + '] shot ' + f); return f; } };
     console.log('\n== ' + device + ' ==');
@@ -89,10 +98,10 @@ const GSI_STUB = 'window.google={accounts:{id:{initialize:function(){},renderBut
       const now = Math.floor(Date.now() / 1000), b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
       const unsigned = b64({ alg: 'RS256', kid: 'test', typ: 'JWT' }) + '.' + b64({ iss: 'accounts.google.com', aud: env.GOOGLE_CLIENT_ID, sub: 'tester-1', email: 'tester@example.com', email_verified: true, name: 'Test User', iat: now, exp: now + 3600 });
       const tok = unsigned + '.' + c.sign('RSA-SHA256', Buffer.from(unsigned), privateKey).toString('base64url');
-      const r = await ctx.request.post(base + '/api/auth/google', { data: { credential: tok } });
-      t.check(r.status() === 200, 'fake Google sign-in');
+      if (EXT) { await page.goto(SITE + '/'); const st = await page.evaluate((tk) => fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: tk }) }).then((x) => x.status), tok); t.check(st === 200, 'fake Google sign-in'); }
+      else { const r = await ctx.request.post(base + '/api/auth/google', { data: { credential: tok } }); t.check(r.status() === 200, 'fake Google sign-in'); }
     }
-    await page.goto(base + '/');
+    await page.goto(SITE + '/');
     await page.waitForSelector('#appVer, #p:visible', { timeout: 20000 });
     if (await page.locator('#p').isVisible().catch(() => false)) { await page.fill('#p', PW); await page.click('#b'); }
     await page.waitForSelector('#appVer', { timeout: 20000 });
