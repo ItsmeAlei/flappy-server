@@ -1391,7 +1391,7 @@ function mt5Journal() {
       }
       if (!t) {
         if (u.trades.length >= MAX_TRADES) return;
-        t = cleanTrade({ pair: p.pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots: p.lots, setup: 'Opened in MT5' + (is5 ? ' (The5ers)' : ''), mode: 'live', note: 'Copied from MT5 account #' + a.id + '.' });
+        t = cleanTrade({ pair: p.pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots: p.lots, setup: is5 ? 'The5ers' : 'MT5', mode: 'live', note: 'Copied from MT5 account #' + a.id + '.' });
         if (!t) return;
         t.id = crypto.randomBytes(8).toString('hex'); t.created = new Date(p.opened || now).toISOString();
         t.broker = { name: 'MT5', positionId: p.id, env: 'live', acct: a.id, imported: true };
@@ -1505,7 +1505,7 @@ function liveJournal(L, u, pos, now, noClose) {
       t = u.trades.find((x) => x.mode !== 'sim' && x.result === 'open' && !x.broker && x.pair === pair && x.dir === dir && Math.abs(x.entry - p.entry) <= 15 * pp && (lots == null || !x.lots || Math.abs(x.lots - lots) <= 0.011));
       if (t) { t.broker = { name: 'The5ers', positionId: k, env: 'live', acct, linked: true }; t.note = (t.note ? t.note + ' · ' : '') + 'Linked to your The5ers trade.'; dirty = true; }
       else {
-        t = cleanTrade({ pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots, setup: 'Opened on The5ers', mode: 'live', note: 'Copied from The5ers account #' + acct + '.' });
+        t = cleanTrade({ pair, dir, entry: p.entry, stop: p.stop, target: p.target, lots, setup: 'The5ers', mode: 'live', note: 'Copied from The5ers account #' + acct + '.' });
         if (!t) return;
         t.id = crypto.randomBytes(8).toString('hex'); const od = Date.parse(p.opened);
         t.created = new Date(Number.isFinite(od) && od > 0 && od <= now ? od : now).toISOString();
