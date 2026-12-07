@@ -1,9 +1,11 @@
 // Sends the snapshot from content.js to trading.aleiapps.com with your extension key. Talks to no other site.
 const SITE = 'https://trading.aleiapps.com';
 let foundAt = 0;
-// 1.0.3: download the page-reading rules (data only: labels and patterns) on start and every 6 hours; the page reader uses them,
-// or its built-in copy if this never works. Also notes when a newer extension version exists.
+// 1.0.4 (Al): download the page-reading rules (data only: labels and patterns) when you open trading.aleiapps.com or your
+// The5ers terminal, at most once a minute. No timer. The page reader uses them, or its built-in copy if this never works.
+let cfgTried = 0;
 async function refreshCfg() {
+  if (Date.now() - cfgTried < 60000) return; cfgTried = Date.now();
   try {
     const r = await fetch(SITE + '/ext/the5ers-config.json', { cache: 'no-cache' });
     if (!r.ok) return;
@@ -11,10 +13,9 @@ async function refreshCfg() {
     if (c && typeof c === 'object' && !Array.isArray(c)) chrome.storage.local.set({ cfg: c, cfgAt: Date.now(), latestExt: typeof c.latestExt === 'string' ? c.latestExt.slice(0, 12) : '' });
   } catch (e) {}
 }
-chrome.runtime.onInstalled.addListener(() => { refreshCfg(); chrome.alarms.create('cfg', { periodInMinutes: 360 }); });
-chrome.runtime.onStartup.addListener(() => { refreshCfg(); chrome.alarms.create('cfg', { periodInMinutes: 360 }); });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'cfg') refreshCfg(); });
+chrome.runtime.onInstalled.addListener(() => { refreshCfg(); });
 chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === 'refresh') { refreshCfg(); return; }
   if (msg && msg.type === 'diag') {
     // what the page reader saw, so the pop-up can say why nothing is sent (1.0.1)
     const d = msg.diag || {};
