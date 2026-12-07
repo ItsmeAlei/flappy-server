@@ -24,6 +24,16 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /last week/.test(document.querySelector('#towBody .advice-week') ? document.querySelector('#towBody .advice-week').textContent : ''), null, { timeout: 20000 });
   const wl = await page.$$eval('#towBody .prow .wl', (e) => e.map((x) => x.textContent));
   t.check(wl.length >= 3 && wl.some((x) => x === 'W' || x === 'L'), 'last week rows have W/L: ' + wl.slice(0, 6).join(','));
+  await page.selectOption('#towBody .pflt', 'major');
+  await page.waitForFunction(() => document.querySelector('#towBody .pflt').value === 'major', null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  const lab = await page.$$eval('#towBody .prow .pn small', (e) => e.map((x) => x.textContent));
+  t.check(lab.length >= 1 && lab.every((x) => /Major/.test(x)), 'major filter keeps only majors: ' + lab.length);
+  await page.selectOption('#towBody .pflt', 'minor');
+  await page.waitForFunction(() => document.querySelector('#towBody .pflt').value === 'minor', null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  const lab2 = await page.$$eval('#towBody .prow .pn small', (e) => e.map((x) => x.textContent));
+  t.check(lab2.length >= 1 && lab2.every((x) => /Minor/.test(x)), 'minor filter keeps only minors: ' + lab2.length);
   await t.shot('prospects-last');
   await page.click('#towBody .prow');
   t.check(await page.$eval('#towPop', (e) => e.hidden), 'pop-up closes on tap');
