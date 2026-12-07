@@ -1764,6 +1764,24 @@ async function tradingApi(req, res, url) {
     }
     return send(res, 405, { error: 'method' });
   }
+  // Active accounts list (simulator accounts + removed ones), synced across the user's devices, last write wins (1.0.46)
+  if (p === '/api/simaccts') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    const au = tradesDb.users[sub];
+    if (req.method === 'GET') return send(res, 200, { data: au.simAccts || null });
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+    return readBody(req, (b) => {
+      const d = b && b.data, n = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : 0), str = (v, m) => String(v == null ? '' : v).replace(/[<>]/g, '').slice(0, m);
+      if (!d || !Array.isArray(d.list) || d.list.length > 20 || typeof d.removed !== 'object' || !Number.isFinite(Number(d.at))) return send(res, 400, { error: 'bad data' });
+      const list = d.list.map((x) => ({ id: str(x.id, 80), firm: str(x.firm, 10), rules: str(x.rules, 10), size: n(x.size), label: str(x.label, 60), balance: n(x.balance), openPnl: n(x.openPnl), open: !!x.open,
+        trades: Math.max(0, Math.round(n(x.trades))), wins: Math.max(0, Math.round(n(x.wins))), pair: str(x.pair, 10), at: n(x.at) }));
+      const removed = {}; Object.keys(d.removed || {}).slice(0, 100).forEach((k) => { removed[str(k, 80)] = n(d.removed[k]); });
+      const at = Math.round(Number(d.at));
+      if (au.simAccts && au.simAccts.at > at) return send(res, 409, { data: au.simAccts }); // a newer list from another device wins
+      au.simAccts = { list, removed, at }; saveTrades(); return send(res, 200, { ok: true });
+    }, 32768);
+  }
   if (p === '/api/prefs') {
     if (!sub) return send(res, 401, { error: 'sign in first' });
     const pu = tradesDb.users[sub];
@@ -2122,7 +2140,7 @@ const server = http.createServer((req, res) => {
     if (url.pathname.startsWith('/api/live')) return liveApi(req, res, url);
     if (url.pathname === '/ext/aleiapps-the5ers.zip' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'the5ers-ext.zip')); res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="aleiapps-the5ers.zip"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
-    if (/^\/api\/(auth\/|me$|trades|sim$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|simaccts$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {
