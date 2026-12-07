@@ -10,7 +10,7 @@ module.exports = async (page, t) => {
   await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('appMenu').open = true; });
   await page.click('#menuAcc');
   const txt = await page.textContent('#accBody');
-  t.check((await page.$$('#accBody .accrow')).length === 2 && /Current P&L \$0\.00/.test(txt), 'two accounts with Current P&L: ' + txt.slice(0, 200));
+  t.check((await page.$$('#accBody .accrow:not(.live)')).length === 2 && /Current P&L \$0\.00/.test(txt), 'two accounts with Current P&L: ' + txt.slice(0, 200));
   await t.shot('accounts-pnl');
   const idx = await page.evaluate((v) => JSON.parse(localStorage.getItem('sim-accts-v1')).findIndex((x) => String(x.size) === v), first);
   await page.click('#accBody [data-o="' + idx + '"]');
