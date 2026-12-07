@@ -62,10 +62,19 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /-\$2\.00 live/.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
   t.check(true, 'journal P&L followed the new snapshot without a reload');
   // stale snapshot value (terminal closed): still shown, with "as of"
-  await page.route('**/api/trades', async (route) => { const r = await route.fetch(); const j = await r.json(); j.trades.forEach((x) => { if (x.live) x.live.ago = 3 * 3600 * 1000; }); await route.fulfill({ response: r, json: j }); });
+  await page.route('**/api/trades', async (route) => { const r = await route.fetch(); const j = await r.json(); j.trades.forEach((x) => { if (x.live) x.live.ago = 3600 * 1000; }); await route.fulfill({ response: r, json: j }); });
   await page.waitForFunction(() => /-\$[\d.]+/.test(document.getElementById('jrows').textContent) && /as of /.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
   t.check(true, 'stale value shown with an as-of note: ' + (await page.$eval('#jrows .asof', (e) => e.parentElement.textContent)));
   const gap = await page.$eval('#jrows .asof', (e) => { const r = document.createRange(); r.selectNodeContents(e.parentElement.firstChild); return Math.round(e.getBoundingClientRect().top - r.getBoundingClientRect().bottom); });
   t.check(gap <= 3, 'as-of note sits snugly under the amount (gap ' + gap + 'px)');
   await page.unroute('**/api/trades');
+  // 1.0.97: silent for over 2 h -> predictive P&L from the price feed, labelled; real numbers come back when fresh
+  await page.route('**/api/fx?pair=*', (route) => route.fulfill({ json: { price: 150.5, pair: 'USDJPY', source: 'twelvedata' } }));
+  await page.route('**/api/trades', async (route) => { const r = await route.fetch(); const j = await r.json(); j.trades.forEach((x) => { if (x.live) x.live.ago = 3 * 3600 * 1000; }); await route.fulfill({ response: r, json: j }); });
+  await page.waitForFunction(() => /predictive/.test(document.getElementById('jrows').textContent), null, { timeout: 15000 });
+  t.check(true, 'over 2 h silent: journal shows a predictive P&L: ' + (await page.$eval('#jrows', (e) => (/[+-]\$[\d,.]+ predictive/.exec(e.textContent) || [''])[0])));
+  await page.unroute('**/api/trades');
+  await page.waitForFunction(() => !/predictive/.test(document.getElementById('jrows').textContent), null, { timeout: 12000 });
+  t.check(true, 'fresh terminal data switches predictive mode off');
+  await page.unroute('**/api/fx?pair=*');
 };
