@@ -17,5 +17,5 @@ module.exports = async (page, t) => {
   await page.click('#accBody [data-r]');
   t.check((await page.$$('#accBody .accrow')).length === 1, 'first tap only asks to confirm');
   await page.click('#accBody [data-r]');
-  t.check((await page.$$('#accBody .accrow')).length === 0 && /No accounts/.test(await page.textContent('#accBody')), 'second tap removes it');
+  t.check((await page.$$('#accBody .accrow')).length === 0 && /No simulator accounts/.test(await page.textContent('#accBody')), 'second tap removes it');
 };
