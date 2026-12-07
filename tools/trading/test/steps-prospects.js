@@ -6,8 +6,8 @@ module.exports = async (page, t) => {
   t.check(n >= 3, 'lists several prospects: ' + n);
   t.check(/Trade prospects/.test(await page.textContent('#towH')), 'title');
   await t.shot('prospects');
-  await page.waitForFunction(() => /typical hold about/.test(document.querySelector('#towBody .pdur').textContent), null, { timeout: 20000 });
-  t.check(/Take it \w{3}/.test(await page.textContent('#towBody .pdur')), 'this week shows day and hold: ' + (await page.textContent('#towBody .pdur')));
+  await page.waitForFunction(() => /hold about/.test(document.querySelector('#towBody .pdur').textContent), null, { timeout: 20000 });
+  t.check(/take \w{3}, hold about/.test(await page.textContent('#towBody .pdur')), 'this week shows day and hold: ' + (await page.textContent('#towBody .pdur')));
   const pair = await page.getAttribute('#towBody .prow', 'data-pair');
   await page.click('#towBody .prow');
   t.check(await page.$eval('#towPop', (e) => e.hidden), 'pop-up closes on tap');
@@ -20,6 +20,7 @@ module.exports = async (page, t) => {
   const wl = await page.$$eval('#towBody .prow .wl', (e) => e.map((x) => x.textContent));
   t.check(wl.length >= 3 && wl.some((x) => x === 'W' || x === 'L'), 'last week rows have W/L: ' + wl.slice(0, 6).join(','));
   const lt = await page.textContent('#towBody .prow .pd');
-  t.check(/Taken \w{3} .*(lasted|open after) \d+ day/.test(lt), 'last week shows day and duration: ' + lt);
+  t.check(/at 1% risk · \w{3} (to \w{3}, |, open )?\d+ day|at 1% risk · \w{3}(, open | to \w{3}, )\d+ day/.test(lt), 'last week shows day and duration: ' + lt);
+  t.check(/(Major|Minor) pair/.test(await page.textContent('#towBody .prow .pn')), 'major/minor label');
   await t.shot('prospects-last');
 };
