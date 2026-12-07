@@ -53,7 +53,7 @@ module.exports = async (page, t) => {
   const row = await page.$$eval('#jrows tr', (rs) => rs.map((r) => ({ txt: r.textContent, sel: !!r.querySelector('select'), btns: [].map.call(r.querySelectorAll('button'), (b) => b.textContent) })).filter((r) => /USDJPY/.test(r.txt)));
   t.check(row.length > 0 && row.every((r) => !r.sel && r.btns.indexOf('Edit') < 0 && r.btns.indexOf('Delete') < 0 && r.btns.indexOf('Chart') > -1), 'Live tab: no Result dropdown, Edit or Delete on live-account rows, Chart kept: ' + JSON.stringify(row[0] && row[0].btns));
   t.check(!/Opened on/.test(row[0].txt) && /The5ers/.test(row[0].txt), 'setup column says The5ers, not Opened on');
-  t.check(await page.$$eval('#jrows .fromfirm img.firmlogo', (e) => e.length > 0), 'small firm logo before the firm name');
+  t.check(await page.$$eval('#jrows .fromfirm img.firmlogo', (e) => e.length > 0 && /^data:image\/png/.test(e[0].src) && e[0].naturalWidth > 0), 'small firm logo (PNG) before the firm name');
   t.check(row.some((r) => /The5ers/.test(r.txt) && /#60017/.test(r.txt)), 'row shows the prop firm: ' + (row[0] && row[0].txt.slice(0, 110)));
   t.check(row.some((r) => /-\$0\.50 live/.test(r.txt)), 'live P&L shown: ' + (row[0] && row[0].txt.slice(0, 90)));
   await t.shot('journal-live-locked');
