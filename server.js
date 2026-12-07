@@ -440,7 +440,7 @@ function board(qid) {
   return out;
 }
 
-const GAME_VERSION = '1.0.117';
+const GAME_VERSION = '1.0.118';
 // aleiapps.com front page: version badge and update log are rebuilt from the game's PATCH list, and only advance on every 10th version (1.0.70, 1.0.80, ...).
 let sitePatchCache = { m: 0, list: [] };
 function gamePatches() {
@@ -2000,6 +2000,21 @@ function advisorApi(req, res, url) {
   }, imgOk ? 6500000 : 24000);
 }
 
+// ---- Unique visitors on aleiapps.com: each browser keeps a random anonymous id; only a short hash is stored (visitors.json, git-ignored) ----
+const VIS_DB = path.join(DIR, 'visitors.json'), VIS_MAX = 500000;
+let visIds = new Set();
+try { visIds = new Set(JSON.parse(fs.readFileSync(VIS_DB, 'utf8')).ids || []); } catch (e) {}
+let visSaveT = null;
+function visSave() { if (visSaveT) return; visSaveT = setTimeout(() => { visSaveT = null; try { fs.writeFileSync(VIS_DB + '.tmp', JSON.stringify({ ids: Array.from(visIds) })); fs.renameSync(VIS_DB + '.tmp', VIS_DB); } catch (e) { console.error('could not save visitors:', e.message); } }, 2000); }
+function visAdd(v) {
+  v = String(v || '');
+  if (/^[A-Za-z0-9_-]{16,64}$/.test(v)) {
+    const h = crypto.createHash('sha256').update('vis:' + v).digest('hex').slice(0, 20);
+    if (!visIds.has(h) && visIds.size < VIS_MAX) { visIds.add(h); visSave(); }
+  }
+  return visIds.size;
+}
+
 // ---- Who's online on trading.aleiapps.com: anonymous per-tab ids that ping every 30s; counted if seen in the last 70s ----
 const ONLINE_WINDOW = 70000, onlineSeen = new Map(), onlineByIp = new Map();
 function onlineCount() {
@@ -2206,6 +2221,8 @@ const server = http.createServer((req, res) => {
     return send(res, 404, 'Not found', 'text/plain');
   }
   if (host === 'aleiapps.com' || host === 'www.aleiapps.com') {
+    if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visAdd(b && b.v) }));
+    if (req.method === 'GET' && url.pathname === '/api/visit') return send(res, 200, { n: visIds.size });
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'index.html'), (err, buf) => {

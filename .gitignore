@@ -11,3 +11,5 @@ chat.json
 chat.json.tmp
 .trading-src/
 .trading-pw
+visitors.json
+visitors.json.tmp
