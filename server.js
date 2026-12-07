@@ -1482,8 +1482,8 @@ function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9
 // Open positions are added once (key = position id, else symbol+side+entry), live P&L and stop/target follow, and a position that is gone from two
 // snapshots in a row (>= 8 s apart) is closed in the journal: P&L from the balance change when it is the only close, else its last seen P&L.
 // An empty list while equity differs from balance is a page that has not loaded its table yet, so nothing is closed then.
-function liveJournal(L, u, pos, now) {
-  const acct = L.account, balance = L.balance;
+function liveJournal(L, u, pos, now, noClose) {
+  const acct = L.account, balance = L.balance, at = noClose ? L.at : now;
   if (!acct || balance == null) return false;
   u.trades = u.trades || [];
   let dirty = false; const key = {};
@@ -1508,9 +1508,10 @@ function liveJournal(L, u, pos, now) {
       }
     }
     if (t.result !== 'open') return;
-    t.live = { pnl: p.profit, at: now, bal: balance, miss: 0, missAt: 0 };
+    t.live = { pnl: p.profit, at, bal: balance, miss: 0, missAt: 0 };
     if ((p.stop != null && p.stop !== t.stop) || (p.target != null && p.target !== t.target)) { t.stop = p.stop != null ? p.stop : t.stop; t.target = p.target != null ? p.target : t.target; dirty = true; }
   });
+  if (noClose) return dirty;
   if (!pos.length && L.equity != null && Math.abs(L.equity - balance) > 0.01) return dirty;
   const due = [];
   u.trades.filter((t) => isMine(t) && t.result === 'open' && !key[t.broker.positionId]).forEach((t) => {
@@ -1526,6 +1527,14 @@ function liveJournal(L, u, pos, now) {
     inboxTradeClosed(u, t, 'Closed on The5ers'); dirty = true;
   });
   return dirty;
+}
+// 1.0.76b: the page asks for the journal or live card; a stored snapshot that was never copied (taken before this feature, terminal now closed)
+// is imported once, open trades only. Nothing is closed from stored data.
+function liveImportStored(u) {
+  const L = u.live;
+  if (!L || !L.at || u.liveImp === L.at || !Array.isArray(L.positions)) return;
+  u.liveImp = L.at;
+  try { liveJournal(L, u, L.positions, Date.now(), true); saveTrades(); } catch (e) { /* never break the page */ }
 }
 function liveApi(req, res, url) {
   const p = url.pathname;
@@ -1586,6 +1595,7 @@ function liveApi(req, res, url) {
   const sub = sessionUser(req), u = sub && tradesDb.users[sub];
   if (!u) return send(res, 401, { error: 'sign in first' });
   if (p === '/api/live' && req.method === 'GET') {
+    liveImportStored(u);
     const L = u.live, now = Date.now();
     return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
   }
@@ -1932,7 +1942,7 @@ async function tradingApi(req, res, url) {
   if (!p.startsWith('/api/trades')) return send(res, 404, { error: 'not found' });
   if (!sub) return send(res, 401, { error: 'sign in first' });
   const u = tradesDb.users[sub];
-  if (req.method === 'GET' && p === '/api/trades') { const nw = Date.now(); return send(res, 200, { trades: u.trades.map((t) => (t.live && t.result === 'open' ? Object.assign({}, t, { live: { pnl: t.live.pnl, ago: nw - t.live.at } }) : t)) }); }
+  if (req.method === 'GET' && p === '/api/trades') { liveImportStored(u); const nw = Date.now(); return send(res, 200, { trades: u.trades.map((t) => (t.live && t.result === 'open' ? Object.assign({}, t, { live: { pnl: t.live.pnl, ago: nw - t.live.at } }) : t)) }); }
   if (req.method === 'POST' && p === '/api/trades') {
     return json((b) => {
       const t = cleanTrade(b); if (!t) return send(res, 400, { error: 'bad trade' });
