@@ -8,6 +8,8 @@ module.exports = async (page, t) => {
   t.check(await page.$$eval('#towBody .prow', (e) => e.every((x) => x.querySelector('.wl'))), 'every this-week row has a badge');
   t.check(/(Major|Minor) pair/.test(await page.textContent('#towBody .prow .pn')), 'major/minor label');
   t.check(/at 1% risk/.test(await page.textContent('#towBody .prow .pd')), 'description: ' + (await page.textContent('#towBody .prow .pd')));
+  const d2 = await page.textContent('#towBody .prow .pd2');
+  t.check(/Taken \w{3} \d{1,2}:\d{2} [AP]M/.test(d2), 'day and time on its own line: ' + d2);
   // the account picker sits on its own row under the two tab buttons and stays inside the pop-up
   const bx = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const p = r('#towPop .mbox'); return { tabs: r('#towBody .ptabs'), sel: r('#towBody .psz'), pop: p, b: [...document.querySelectorAll('#towBody .ptabs button')].map((x) => x.getBoundingClientRect()) }; });
   t.check(bx.sel.top >= bx.tabs.bottom - 1, 'picker below the buttons');

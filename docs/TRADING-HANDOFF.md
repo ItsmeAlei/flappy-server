@@ -27,7 +27,7 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Signed-in Google users whose account is trusted skip the password (`/api/unlock/session`). If the password or key ever changes, they need to enter it once more.
 
 ## Rules Al set
-- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.75**. README.txt documents this too.
+- **Version bump on every merged PR that changes the trading page.** Change `#appVer` "Beta Version 1.0.N" by +1. The next one is **1.0.76**. README.txt documents this too.
 - **Merge tested PRs to main without asking.** Before each PR, reset the branch to `origin/main` (other threads push to main often).
 - **Mobile first.** Al mostly uses an iPhone. Test at iPhone 13 and at 1366x800. iOS Safari has no scroll anchoring (see the caveats below).
 - **Risk:** sizing targets 1% of the account per trade. Prop-firm daily and max loss limits come from `PROGRAMS` (page) and `T_PROGRAMS` (server). **Keep the two in sync.**
@@ -145,3 +145,4 @@ This is a short guide to the trading site for whoever picks up the work next. It
   - 1.0.72 (Al): Trade prospects rebuilt: both tabs share one daily-close replay (W / L / grey open badge, pair + Major/Minor, Buy/Sell, %, one description line with the coloured $ result). This week = replay of this week so far (rows start open); tapping a row opens its trade chart (the old tap-to-select-pair and hold-time lines are gone). Two wide tab pills, account size picker on its own centred row below.
   - 1.0.73 (Al): Trade prospects filter dropdown (.pflt: All / Major / Minor pairs) under the summary line, applies to both tabs (forex only; `pFilter` resets when the menu item is tapped).
   - 1.0.74 (Al): Trade prospects shows "Win rate N% (xW yL)" at the far right of the filter row: W/(W+L) of the rows currently shown (open trades excluded), follows tab, filter and account size.
+  - 1.0.75 (Al): Trade prospects rows: day/time/duration on its own line ("Taken Fri 4:00 PM to Mon 4:00 PM · 1 day"). Entry/exit times are the 5 PM New York daily close the price comes from (`nyClose`), shown in the device time zone, so entry reads as the Friday before the week, not Monday.
