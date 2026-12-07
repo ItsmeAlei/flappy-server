@@ -1456,15 +1456,39 @@ function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9
 function liveApi(req, res, url) {
   const p = url.pathname;
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' }); return res.end(); }
-  if (p === '/api/live/snapshot') {
-    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+  const extUser = () => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
-    if (!/^[a-f0-9]{40}$/.test(tok)) return send(res, 401, { error: 'Paste your extension key from the site (Live Trading > Live P&L extension).' });
+    if (!/^[a-f0-9]{40}$/.test(tok)) { send(res, 401, { error: 'Paste your extension key from the site (Live Trading > Live P&L extension).' }); return null; }
     const h = crypto.createHash('sha256').update(tok).digest('hex');
-    const sub = Object.keys(tradesDb.users).find((k) => tradesDb.users[k].liveTok === h);
-    if (!sub) return send(res, 401, { error: 'That extension key is not valid any more. Make a new one on the site.' });
-    const u = tradesDb.users[sub], now = Date.now();
+    const s = Object.keys(tradesDb.users).find((k) => tradesDb.users[k].liveTok === h);
+    if (!s) { send(res, 401, { error: 'That extension key is not valid any more. Make a new one on the site.' }); return null; }
+    return tradesDb.users[s];
+  };
+  // 1.0.51: the extension tells which The5ers account is open (account #, the program title shown on the page, platform),
+  // so "+ Add a live account" can add the real account. Labels only, no numbers from The5ers' servers.
+  if (p === '/api/live/seen') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    const u = extUser(); if (!u) return;
+    if (u.liveSeenAt && Date.now() - u.liveSeenAt < 5000) return send(res, 429, { error: 'slow down' });
+    u.liveSeenAt = Date.now();
+    return readBody(req, (b) => {
+      b = b || {};
+      const acctNo = String(b.acctNo || '').replace(/\D/g, '').slice(0, 15), title = String(b.title || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!acctNo) return send(res, 400, { error: 'no account number' });
+      const m = title.match(/\$\s?([\d.]+)\s?K\b/i), size = m ? Math.round(Number(m[1]) * 1000) : 0;
+      const program = /high stakes/i.test(title) ? 'hs' : /pro growth/i.test(title) ? 'pg' : /hyper growth/i.test(title) ? 'hg' : /bootcamp/i.test(title) ? (/fund/i.test(title) ? 'bcf' : 'bc') : '';
+      const platform = /ctrader/i.test(String(b.platform || '')) ? 'ctrader' : /mt5|metatrader/i.test(String(b.platform || '')) ? 'mt5' : 'tradingview';
+      const list = (u.liveSeen || []).filter((x) => x.acctNo !== acctNo);
+      list.unshift({ acctNo, title, size: size >= 1000 && size <= 1000000 ? size : 0, program, platform, at: Date.now() });
+      u.liveSeen = list.slice(0, 6); saveTrades();
+      return send(res, 200, { ok: true });
+    }, 4096);
+  }
+  if (p === '/api/live/snapshot') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    const u = extUser(); if (!u) return;
+    const now = Date.now();
     if (u.liveAt && now - u.liveAt < 2000) return send(res, 429, { error: 'slow down' });
     return readBody(req, (b) => {
       b = b || {};
@@ -1482,7 +1506,7 @@ function liveApi(req, res, url) {
   if (!u) return send(res, 401, { error: 'sign in first' });
   if (p === '/api/live' && req.method === 'GET') {
     const L = u.live, now = Date.now();
-    return send(res, 200, { accts: u.liveAccts || [], hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
+    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, stale: now - L.at > LIVE_STALE_MS }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
   if (p === '/api/live/accounts' && req.method === 'POST') {
@@ -1508,7 +1532,7 @@ function liveApi(req, res, url) {
     u.liveTok = crypto.createHash('sha256').update(tok).digest('hex'); saveTrades();
     return send(res, 200, { key: tok }); // shown once; only its hash is kept
   }
-  if (p === '/api/live/forget' && req.method === 'POST') { delete u.liveTok; delete u.live; saveTrades(); return send(res, 200, { ok: true }); }
+  if (p === '/api/live/forget' && req.method === 'POST') { delete u.liveTok; delete u.live; delete u.liveSeen; saveTrades(); return send(res, 200, { ok: true }); }
   return send(res, 404, { error: 'not found' });
 }
 function mt5Api(req, res, url) {
@@ -1873,8 +1897,19 @@ const ADVISOR_SYSTEM = [
   '- You cannot place, close or change orders. The trader does that on the page.',
   '- This is education, not financial advice. Do not repeat that disclaimer in every reply, but say it if someone asks what to buy with real money.',
   '- Stay on trading and this site. Politely decline anything else.',
+  '- The trader may attach a chart screenshot. Describe only what you can actually see in it (pair, timeframe, trend, levels, their marked lines). If a price or label is not readable, say so instead of guessing.',
 ].join('\n');
 function advisorCaps() { return { user: Math.max(0, Number(process.env.ADVISOR_USER_DAILY) || 30), all: Math.max(0, Number(process.env.ADVISOR_GLOBAL_DAILY) || 300), tokens: Math.min(4000, Math.max(200, Number(process.env.ADVISOR_MAX_TOKENS) || 1200)) }; }
+// Chart images in the advisor (1.0.51, Al): only for the Google accounts Al picked. Env ADVISOR_IMAGE_USERS (comma emails) overrides;
+// the default is a sha256 of Al's email so the address itself isn't in this public repo.
+const ADVISOR_IMAGE_HASHES = ['beddaa02a1cf62642a9d9e34e5114165e545e5a1c86a75adf8363593683957e9'];
+function advisorImageOk(u) {
+  if (!u || !u.emailVerified) return false;
+  const em = String(u.email || '').toLowerCase().trim(); if (!em) return false;
+  if (process.env.ADVISOR_IMAGE_USERS != null && process.env.ADVISOR_IMAGE_USERS !== '') return process.env.ADVISOR_IMAGE_USERS.toLowerCase().split(',').map((x) => x.trim()).indexOf(em) > -1;
+  return ADVISOR_IMAGE_HASHES.indexOf(crypto.createHash('sha256').update(em).digest('hex')) > -1;
+}
+const ADVISOR_IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 function advisorUse() {
   const d = new Date().toISOString().slice(0, 10);
   if (!tradesDb.advisor || tradesDb.advisor.day !== d) tradesDb.advisor = { day: d, all: 0, users: {} };
@@ -1889,15 +1924,26 @@ function journalStats(u) {
 function advisorApi(req, res, url) {
   const sub = sessionUser(req), u = sub && tradesDb.users[sub], caps = advisorCaps(), use = advisorUse();
   const left = () => Math.max(0, Math.min(caps.user - (use.users[sub] || 0), caps.all - use.all));
-  if (req.method === 'GET' && url.pathname === '/api/advisor/status') return send(res, 200, { on: !!process.env.ANTHROPIC_API_KEY, signedIn: !!u, left: u ? left() : 0, perDay: caps.user });
+  if (req.method === 'GET' && url.pathname === '/api/advisor/status') return send(res, 200, { on: !!process.env.ANTHROPIC_API_KEY, signedIn: !!u, left: u ? left() : 0, perDay: caps.user, images: advisorImageOk(u) });
   if (req.method !== 'POST' || url.pathname !== '/api/advisor') return send(res, 404, { error: 'not found' });
   if (!u) return send(res, 401, { error: 'Sign in with Google to use the advisor.' });
   if (!process.env.ANTHROPIC_API_KEY) return send(res, 503, { error: 'The advisor is not switched on yet.' });
   if ((use.users[sub] || 0) >= caps.user) return send(res, 429, { error: 'You have used all ' + caps.user + ' advisor messages for today. They reset at midnight UTC.' });
   if (use.all >= caps.all) return send(res, 429, { error: 'The advisor is very busy today and has reached its daily limit. Please try again tomorrow.' });
   if (!/application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'json only' });
+  const imgOk = advisorImageOk(u);
   readBody(req, (b) => {
     if (!b || !Array.isArray(b.messages)) return send(res, 400, { error: 'bad request' });
+    // images go with the newest question only (max 3, ~1.5 MB each as base64); everyone else gets a 403
+    let imgs = [];
+    if (Array.isArray(b.images) && b.images.length) {
+      if (!imgOk) return send(res, 403, { error: 'Image upload is not turned on for your account.' });
+      for (const im of b.images.slice(0, 3)) {
+        const mt = String((im && im.media_type) || ''), data = String((im && im.data) || '');
+        if (ADVISOR_IMG_TYPES.indexOf(mt) < 0 || !data || data.length > 2000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return send(res, 400, { error: 'Images must be PNG, JPG, WebP or GIF, under about 1.5 MB.' });
+        imgs.push({ type: 'image', source: { type: 'base64', media_type: mt, data } });
+      }
+    }
     // last 12 turns, alternating, starting and ending with the trader; each capped in size
     const msgs = [];
     b.messages.slice(-12).forEach((m) => {
@@ -1906,6 +1952,7 @@ function advisorApi(req, res, url) {
     });
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return send(res, 400, { error: 'bad request' });
+    if (imgs.length) { const lastM = msgs[msgs.length - 1]; lastM.content = imgs.concat([{ type: 'text', text: lastM.content }]); }
     let ctx = ''; try { ctx = JSON.stringify(b.context || {}).slice(0, 12000); } catch (e) {}
     const server = { today: new Date().toISOString().slice(0, 10), traderFirstName: String(u.name || '').split(' ')[0].slice(0, 30), journal: journalStats(u) };
     use.users[sub] = (use.users[sub] || 0) + 1; use.all++; saveTrades();
@@ -1944,7 +1991,7 @@ function advisorApi(req, res, url) {
     up.on('error', () => finish({ error: 'Could not reach the advisor. Try again in a minute.' }));
     res.on('close', () => { if (!ended) { ended = true; try { up.destroy(); } catch (e) {} } }); // the trader closed the page mid-reply
     up.end(body);
-  }, 24000);
+  }, imgOk ? 6500000 : 24000);
 }
 
 // ---- Who's online on trading.aleiapps.com: anonymous per-tab ids that ping every 30s; counted if seen in the last 70s ----

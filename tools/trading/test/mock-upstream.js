@@ -69,7 +69,7 @@ https.request = function (opts, cb) {
     let j = {}; try { j = JSON.parse(body); } catch (e) {}
     globalThis.__lastAdvisorRequest = j;
     const sys = (j.system || []).map((x) => x.text).join('\n'), m = sys.match(/"(?:pair|selectedMarket)":"([A-Z0-9]+)"/), q = (j.messages || []).slice(-1)[0];
-    const text = 'Mock advisor (' + j.model + '): you asked "' + String(q && q.content).slice(0, 60) + '". Pair in context: ' + (m ? m[1] : 'none') + '. Risk 1% per trade.';
+    const text = 'Mock advisor (' + j.model + '): you asked "' + (Array.isArray(q && q.content) ? q.content.map((b) => b.type === 'image' ? '[image ' + b.source.media_type + ']' : b.text).join(' ') : String(q && q.content)).slice(0, 80) + '". Pair in context: ' + (m ? m[1] : 'none') + '. Risk 1% per trade.';
     const ev = [{ type: 'message_start', message: { id: 'msg_mock', model: j.model } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }]
       .concat(text.match(/.{1,12}/g).map((t) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } })))
       .concat([{ type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 30 } }, { type: 'message_stop' }]);
