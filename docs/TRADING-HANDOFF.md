@@ -191,3 +191,4 @@ This is a short guide to the trading site for whoever picks up the work next. It
 - Chart: replay shows full history, vertical axis swipe on touch, duration, Stop/Target money + % of account.
 - Reload bar restores where you were (sessionStorage reload-v1). Visitors button under the second photo. "Still open" option in missed trades.
 - Next version: 1.0.98. Pre-existing failing tests on main: steps-mt5.js, steps-t5journal.js, two checks in steps-replay.js.
+- 2026-12-08 (tests PR): steps-t5journal.js updated to the current labels (setup "The5ers", row "The5ers (MT5) · #acct", summary "(live)"). steps-mt5.js (phone and pc, run separately) and steps-replay.js pass again once `--signed-in` works (Domain cookie fix in 1.0.115); no failures known in those three now.

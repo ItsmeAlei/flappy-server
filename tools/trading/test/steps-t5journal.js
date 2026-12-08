@@ -19,11 +19,11 @@ module.exports = async (page, t) => {
   const tr = await page.evaluate(() => fetch('/api/trades').then((r) => r.json()).then((j) => j.trades.filter((x) => x.mode !== 'sim')));
   const eu = tr.filter((x) => x.pair === 'EURUSD'), gj = tr.find((x) => x.pair === 'GBPJPY');
   t.check(eu.length === 1 && eu[0].broker && eu[0].broker.positionId === '5001', 'hand-logged trade linked to the MT5 position, not duplicated');
-  t.check(gj && /Opened in MT5 \(The5ers\)/.test(gj.setup) && gj.live && gj.live.pnl === -7.1, 'position opened in MT5 added with live P&L');
+  t.check(gj && /The5ers/.test(gj.setup) && gj.live && gj.live.pnl === -7.1, 'position opened in MT5 added with live P&L');
   await page.evaluate(() => { location.hash = '#journal'; });
   await page.evaluate(() => clearInterval(window.__ea.timer)); await page.reload(); await startEa(false); await page.waitForSelector('#jrows tr', { timeout: 15000 });
-  await page.waitForFunction(() => /live/.test(document.getElementById('jrows').textContent) && /GBPJPY · MT5/.test(document.getElementById('jrows').textContent), null, { timeout: 20000 });
-  t.check(/open P&L \+\$16\.30 \(live from MT5\)/.test(await page.textContent('#jsum')), 'summary shows open P&L: ' + await page.textContent('#jsum'));
+  await page.waitForFunction(() => /live/.test(document.getElementById('jrows').textContent) && /GBPJPYThe5ers \(MT5\) · #26001234/.test(document.getElementById('jrows').textContent), null, { timeout: 20000 });
+  t.check(/open P&L \+\$16\.30 \(live\)/.test(await page.textContent('#jsum')), 'summary shows open P&L: ' + await page.textContent('#jsum'));
   await t.shot('journal-mt5');
   // GBPJPY closes in MT5
   await page.evaluate(() => clearInterval(window.__ea.timer)); await startEa(true);
