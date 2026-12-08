@@ -1,6 +1,26 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.105: open Trade prospects rows use the live price and show its time"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.104: time shown on the open Trade of last week P&L"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.103: pick card says 'for the week' with today to a week later, duplicate date line removed"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.102: tidier phone header (brand and account on top, Menu, online and inbox below)"
+},
+{
+"d": "2026-12-08",
+"t": "aleiapps.com keeps its own colour after sign-in is shared (no account colour sync on the main page)"
+},
+{
+"d": "2026-12-08",
 "t": "Update log: owner-only list of site updates at the bottom of aleiapps.com"
 },
 {
