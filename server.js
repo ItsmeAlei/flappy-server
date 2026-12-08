@@ -2119,11 +2119,28 @@ function visMonth(k) {
 function visSite(m, site) { return m[site] || (m[site] = { v: {}, n: 0, visits: 0, days: {} }); }
 function visAdd(v) { const h = visHash(v); if (h && !visIds.has(h) && visIds.size < VIS_MAX) { visIds.add(h); visSave(); } return visIds.size; }
 // one page view from a browser; returns this month's unique count for that site
-function visHit(site, v, user) {
+function visUA(ua) {
+  ua = String(ua || '');
+  const device = /iPad|Tablet|Nexus 7|SM-T/i.test(ua) ? 'Tablet' : /Mobi|iPhone|Android/i.test(ua) ? 'Phone' : ua ? 'Computer' : 'Unknown';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ua ? 'Other' : 'Unknown';
+  return { device, browser };
+}
+// Demographics (Al: only these three): country (Cloudflare's CF-IPCountry header, no IP kept), device type and browser, counted once per new visitor per month.
+function visDemo(req) {
+  const c = String((req && req.headers && req.headers['cf-ipcountry']) || '').toUpperCase();
+  const ua = visUA(req && req.headers && req.headers['user-agent']);
+  return { country: /^[A-Z]{2}$/.test(c) && c !== 'XX' && c !== 'T1' ? c : 'Unknown', device: ua.device, browser: ua.browser };
+}
+function visTally(S, d) {
+  const D = S.demo || (S.demo = {});
+  ['country', 'device', 'browser'].forEach((k) => { const o = D[k] || (D[k] = {}); if (Object.keys(o).length < 200 || o[d[k]]) o[d[k]] = (o[d[k]] || 0) + 1; });
+  S.dn = (S.dn || 0) + 1;
+}
+function visHit(site, v, user, req) {
   const h = visHash(v), now = Date.now(), day = new Date(now).toISOString().slice(0, 10), m = visMonth(visMonthKey(now)), S = visSite(m, site);
   if (!h) return S.n;
   let e = S.v[h];
-  if (!e) { if (S.n >= VIS_MONTH_MAX) return S.n; e = S.v[h] = { f: now, l: 0, c: 0, d: '' }; S.n++; }
+  if (!e) { if (S.n >= VIS_MONTH_MAX) return S.n; e = S.v[h] = { f: now, l: 0, c: 0, d: '' }; S.n++; visTally(S, visDemo(req)); }
   if (now - e.l > VIS_GAP) { e.c++; S.visits++; }
   if (e.d !== day) { e.d = day; S.days[day] = (S.days[day] || 0) + 1; }
   e.l = now;
@@ -2150,7 +2167,7 @@ function visReport() {
     const m = visMonths[k], sites = {};
     ['main', 'trading'].forEach((st) => { const S = m[st]; if (!S) { sites[st] = { unique: 0, visits: 0, signedIn: 0, anon: 0, days: {} }; return; }
       const signed = Object.keys(S.v).filter((h) => S.v[h].u).length;
-      sites[st] = { unique: S.n, visits: S.visits, signedIn: signed, anon: S.n - signed, days: S.days }; });
+      sites[st] = { unique: S.n, visits: S.visits, signedIn: signed, anon: S.n - signed, days: S.days, demo: S.demo || {}, demoN: S.dn || 0 }; });
     const users = Object.keys(m.users || {}).map((sub) => { const r = m.users[sub]; return { name: r.name, email: r.email, first: r.f, last: r.l, visits: r.c }; }).sort((a, b) => b.last - a.last);
     out.months.push({ month: k, sites, users });
   });
@@ -2315,7 +2332,7 @@ const server = http.createServer((req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/api/visit') {
       const sub = sessionUser(req), u = sub && tradesDb.users[sub];
-      return readBody(req, (b) => send(res, 200, { n: visHit('trading', b && b.v, u ? { sub, name: u.name, email: u.email } : null) }), 512);
+      return readBody(req, (b) => send(res, 200, { n: visHit('trading', b && b.v, u ? { sub, name: u.name, email: u.email } : null, req) }), 512);
     }
     if (req.method === 'GET' && url.pathname === '/api/visitors') {
       const sub = sessionUser(req), u = sub && tradesDb.users[sub];
@@ -2373,7 +2390,7 @@ const server = http.createServer((req, res) => {
     return send(res, 404, 'Not found', 'text/plain');
   }
   if (host === 'aleiapps.com' || host === 'www.aleiapps.com') {
-    if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visHit('main', b && b.v), all: visIds.size }), 512);
+    if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visHit('main', b && b.v, null, req), all: visIds.size }), 512);
     if (req.method === 'GET' && url.pathname === '/api/visit') return send(res, 200, { n: visCount('main'), all: visIds.size });
     // owner-only update log (checked here on the server, same account check as the Visitors view)
     if (req.method === 'GET' && url.pathname === '/api/updatelog') {
