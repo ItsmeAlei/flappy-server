@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.103: pick card says 'for the week' with today to a week later, duplicate date line removed"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.102: tidier phone header (brand and account on top, Menu, online and inbox below)"
 },
 {
