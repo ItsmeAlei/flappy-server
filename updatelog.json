@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.115: AI advisor replies show bold, italics, headings and lists instead of raw ** marks (built safely, no HTML from the reply runs)"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.114: main weekly pick card shows the P&L had you taken the trade as the site suggested (week's entry, same stop/target/size, W/L once hit)"
 },
 {
