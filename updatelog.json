@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.111: simulator \"Speed\" renamed \"Play speed\""
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.110: Trade prospects (?) on a closed row explains why it won or lost; rows whose live price passed the stop or target now close as W / L"
 },
 {
