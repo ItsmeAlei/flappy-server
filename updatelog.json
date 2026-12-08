@@ -1,6 +1,22 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.109: Ongoing count under the Trade prospects win rate"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.107-1.0.108: advisor uses the asked pair; Trade prospects mark W or L when price touched target or stop during a day"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.107: the AI advisor answers about the pair the question came from"
+},
+{
+"d": "2026-12-08",
+"t": "Trading 1.0.106: current P&L on the Trade of the week pop-up, live price with its time"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.105: open Trade prospects rows use the live price and show its time"
 },
 {
