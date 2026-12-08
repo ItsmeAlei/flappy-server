@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.119: Track record shows a paper test next to the site picks: the top major pair each week with a 1:2 target (from the backtest); live picks unchanged"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.118: inbox alerts: a message when one of this week's top Trade prospects hits its stop or target, and about an hour before high-impact news for a pair you have open; Trade prospects no longer pops back open after you close it"
 },
 {
