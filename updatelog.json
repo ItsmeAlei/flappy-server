@@ -1,0 +1,222 @@
+[
+{
+"d": "2026-12-08",
+"t": "Update log: owner-only list of site updates at the bottom of aleiapps.com"
+},
+{
+"d": "2026-12-07",
+"t": "aleiapps.com Menu: Games submenu with Flappy, Trading subtitle Trade Helper, Fitness app (coming soon)"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.101: time shown next to every per-trade P&L value"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.99-1.0.100: size/R:R on trade chart, predictive price refresh"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.98: fix predictive P&L NaN and note layout"
+},
+{
+"d": "2026-12-07",
+"t": "Predictive P&L when the extension is silent over 2 h (1.0.97)"
+},
+{
+"d": "2026-12-07",
+"t": "Show remaining UTC times in the visitor's local time zone (1.0.96)"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.95: local time under the date on the chart label"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.93-1.0.94: tighter as-of note, replay shows earlier history"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.92: journal P&L from the last snapshot, as-of note, follows new snapshots"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.91: real The5ers logo in the journal"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.90: setup column shows the firm, small firm logo in the journal"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.87-1.0.89: Live tab only synced trades, prospects P&L and total"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.86: lock live-account trades, live P&L, firm labels, move to simulation"
+},
+{
+"d": "2026-12-07",
+"t": "Import the stored The5ers snapshot into the journal when the page loads"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.79-1.0.85: Reload keeps place, Visitors button, chart money, replay duration, Still open, axis swipe, subtitle lines"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.78: (?) under the win % in Trade prospects explains the strategy and history"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.77: lot size line in Trade prospects rows"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.76: auto-copy The5ers trades into the Live journal"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.75: time taken and own line for day/duration in Trade prospects"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.74: win rate on the Trade prospects filter row"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.73: Major/Minor filter in Trade prospects"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.72: prospects rows like last week on both tabs, picker on its own row"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.71: Trade now moved up under Main page"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.70: account size picker in Trade prospects"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.69: compact prospects rows, no greying, Major/Minor label"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.68: weekday and duration on Trade prospects rows"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.67: last week tab in Trade prospects with W/L"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.66: Menu > Trade prospects pop-up"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.65: Live period"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.64: Current block in the trade projection"
+},
+{
+"d": "2026-12-07",
+"t": "Trading 1.0.64: Current block in the trade projection"
+},
+{
+"d": "2026-12-07",
+"t": "1.0.119: daily backups of scores/trades/visitors outside the repo folder"
+},
+{
+"d": "2026-12-07",
+"t": "Visitors: monthly unique count in both footers, owner-only Visitors view (1.0.63)"
+},
+{
+"d": "2026-12-07",
+"t": "1.0.118: unique visitor counter on aleiapps.com footer"
+},
+{
+"d": "2026-12-07",
+"t": "aleiapps.com Menu: Flappy, Trading, Settings; site color shared with trading.aleiapps.com (1.0.62)"
+},
+{
+"d": "2026-12-07",
+"t": "Live P&L turns red when the The5ers terminal closes; no debug text in Connection check; extension 1.0.7 (1.0.61)"
+},
+{
+"d": "2026-12-06",
+"t": "Ask the AI advisor about the news ahead button (1.0.60)"
+},
+{
+"d": "2026-12-06",
+"t": "Sim trades show how long they lasted instead of UTC ranges (1.0.59)"
+},
+{
+"d": "2026-12-06",
+"t": "Active accounts: fix SIM Open from other views, MT5 label, outlines, Demo section (1.0.58)"
+},
+{
+"d": "2026-12-06",
+"t": "Trade of the week / last week always use the real current week (1.0.57)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.56: prop firm strategies pickers + sizing, reasoning per live trade, hide install guide once set up"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.55: live P&L updates within seconds (extension 1.0.6 watches the page, site refreshes every 3 s)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.54: extension 1.0.5 connection check on the site, key handed to the extension, real-extension e2e test"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.53: extension 1.0.4 refreshes its reading rules when you open the site or terminal (no timer)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.52: extension 1.0.3 downloads its page-reading rules from the site (data only)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.51: AI advisor chart images (allowed accounts only), add the real The5ers account from the extension (1.0.2)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.50: live P&L extension 1.0.1 (sturdier terminal reader, page check status, update steps)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.49: floating buttons stay with Menu open, smaller on phones, price feed note hidden"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.48: bug sweep fixes (pop-up close buttons, lab heading, header wrap, live page alignment, inbox on sign-in)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.47: spacing fixes (floating buttons, extension steps, phone bottom room)"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.46: sync sim session and Active accounts across devices"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.45: per-user live accounts + live P&L extension"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.44: Open The5ers terminal button (Live Trading + Active accounts), no MT5 text for the TradingView account"
+},
+{
+"d": "2026-12-06",
+"t": "Trading 1.0.43: Live Trading page under Go to (The5ers chart, account box, enter/exit trades)"
+}
+]
