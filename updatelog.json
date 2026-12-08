@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.106: current P&L on the Trade of the week pop-up, live price with its time"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.105: open Trade prospects rows use the live price and show its time"
 },
 {
