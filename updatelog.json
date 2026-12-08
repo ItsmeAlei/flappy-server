@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.107: the AI advisor answers about the pair the question came from"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.106: current P&L on the Trade of the week pop-up, live price with its time"
 },
 {
