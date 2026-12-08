@@ -14,7 +14,7 @@ module.exports = async (page, t) => {
   t.check(true, 'lot size line: ' + (await page.textContent('#towBody .plot')));
   const tot = await page.textContent('#towBody .ptot');
   t.check(/^Would have made [+-]\$[\d,.]+ \([+-]\d+\.\d%\) on \$[\d,]+/.test(tot), 'total P&L line: ' + tot);
-  const pn = await page.$$eval('#towBody .prow .pnlr', (e) => e.map((x) => x.textContent));
+  const pn = await page.$$eval('#towBody .prow .pnlr:not(.pnlc)', (e) => e.map((x) => x.textContent));
   t.check(pn.length > 0 && pn.every((x) => /^-?\$[\d,.]+As of: \w{3}, \w{3} \d+, [\d:]+ [AP]M (\(daily close\)|\(live price [\d.]+\))$/.test(x)), 'open rows show P&L with As of: ' + pn[0]);
   await page.click('#towBody .prow .ph'); await page.waitForSelector('#tchartNums .tmoney', { timeout: 20000 });
   await page.waitForFunction(() => /if hit/.test((document.getElementById('tcStopM') || {}).textContent || ''), null, { timeout: 15000 });

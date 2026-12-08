@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.112: closed Trade prospects rows show the total gained or lost at the bottom right"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.111: simulator \"Speed\" renamed \"Play speed\"; AI advisor replies no longer move the scroll while streaming"
 },
 {
