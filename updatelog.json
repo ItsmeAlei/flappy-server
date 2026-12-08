@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.113: Visitors pop-up shows demographics per site (country, device, browser); counted from now on"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.112: closed Trade prospects rows show the total gained or lost at the bottom right"
 },
 {
