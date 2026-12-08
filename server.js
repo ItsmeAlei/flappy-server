@@ -886,7 +886,7 @@ function sessionUser(req) {
 }
 function setSession(res, sub) {
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
-  res.setHeader('Set-Cookie', 'tsess=' + encodeURIComponent(sub + '.' + exp + '.' + sessionSign(sub, exp)) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400);
+  res.setHeader('Set-Cookie', 'tsess=' + encodeURIComponent(sub + '.' + exp + '.' + sessionSign(sub, exp)) + '; Path=/; Domain=.aleiapps.com; HttpOnly; Secure; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400);
 }
 const T_RESULTS = ['open', 'win', 'loss', 'breakeven'];
 function num(v) { const n = Number(v); return isFinite(n) ? n : null; }
@@ -1847,7 +1847,7 @@ async function tradingApi(req, res, url) {
     });
   }
   if (req.method === 'POST' && p === '/api/auth/logout') {
-    res.setHeader('Set-Cookie', 'tsess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+    res.setHeader('Set-Cookie', ['tsess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', 'tsess=; Path=/; Domain=.aleiapps.com; HttpOnly; Secure; SameSite=Lax; Max-Age=0']);
     return send(res, 200, { ok: true });
   }
   const sub = sessionUser(req);
@@ -2375,6 +2375,12 @@ const server = http.createServer((req, res) => {
   if (host === 'aleiapps.com' || host === 'www.aleiapps.com') {
     if (req.method === 'POST' && url.pathname === '/api/visit') return readBody(req, (b) => send(res, 200, { n: visHit('main', b && b.v), all: visIds.size }), 512);
     if (req.method === 'GET' && url.pathname === '/api/visit') return send(res, 200, { n: visCount('main'), all: visIds.size });
+    // owner-only update log (checked here on the server, same account check as the Visitors view)
+    if (req.method === 'GET' && url.pathname === '/api/updatelog') {
+      const sub = sessionUser(req), u = sub && tradesDb.users[sub];
+      if (!u || !visAdminOk(u)) return send(res, 404, 'Not found', 'text/plain');
+      return fs.readFile(path.join(DIR, 'updatelog.json'), (err, buf) => { res.setHeader('Cache-Control', 'no-store'); err ? send(res, 200, []) : send(res, 200, JSON.parse(buf.toString('utf8'))); });
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'index.html'), (err, buf) => {
