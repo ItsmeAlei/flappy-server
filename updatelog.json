@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.117: Trade prospects has a Track record tab: the last 26 weeks of prospects replayed, overall win rate, total P&L for all prospects and for the top idea each week; tap a week to see its trades"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.116: simulator trades opened from a plan (Next trade of the week, Take this in the simulator, the weekly pick) keep their stop and target: lines locked with a lock icon, boxes read-only; manual Buy/Sell trades can still be dragged"
 },
 {
