@@ -1,7 +1,7 @@
 [
 {
 "d": "2026-12-08",
-"t": "Trading 1.0.111: simulator \"Speed\" renamed \"Play speed\""
+"t": "Trading 1.0.111: simulator \"Speed\" renamed \"Play speed\"; AI advisor replies no longer move the scroll while streaming"
 },
 {
 "d": "2026-12-08",
