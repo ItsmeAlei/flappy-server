@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.118: inbox alerts: a message when one of this week's top Trade prospects hits its stop or target, and about an hour before high-impact news for a pair you have open; Trade prospects no longer pops back open after you close it"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.117: Trade prospects has a Track record tab: the last 26 weeks of prospects replayed, overall win rate, total P&L for all prospects and for the top idea each week; tap a week to see its trades"
 },
 {

@@ -831,6 +831,78 @@ function inboxTradeClosed(u, t, how) {
   return inboxAdd(u, { kind: t.result, tradeId: t.id, pair: t.pair, title: t.pair + ' ' + (t.dir === 'long' ? 'buy' : 'sell') + ' ' + word + (pnl ? ' ' + pnl : ''),
     text: (how || 'Trade closed') + '. Entry ' + t.entry + (t.exit ? ', exit ' + t.exit : '') + '.' });
 }
+// ---- 1.0.118 Alerts (inbox only): watched Trade prospects hitting stop/target, and high-impact news ahead for open trades ----
+// The page sends this week's top prospects (POST /api/alerts/watch); a sweep checks them against the live price feed.
+const ALERT_WATCH_MAX = 6, NEWS_AHEAD_MS = 75 * 60000;
+function alertsWatch(u, b) {
+  const wk = fxMonday(new Date().toISOString()), items = (Array.isArray(b.items) ? b.items : []).slice(0, ALERT_WATCH_MAX).map((x) => {
+    const pair = String(x.pair || '').toUpperCase(), dir = x.dir === 'short' ? 'short' : 'long', entry = Number(x.entry), stop = Number(x.stop), target = Number(x.target);
+    if (FX_PAIRS.indexOf(pair) < 0 || !(entry > 0) || !(stop > 0) || !(target > 0)) return null;
+    if (dir === 'long' ? !(stop < entry && target > entry) : !(stop > entry && target < entry)) return null;
+    return { pair, dir, entry, stop, target, name: String(x.name || '').slice(0, 60), from: String(x.from || '').slice(0, 10) };
+  }).filter(Boolean);
+  const old = u.watch && u.watch.week === wk ? u.watch.items : [];
+  // keep what was already alerted, so re-sending the list never repeats a message
+  items.forEach((it) => { const o = old.find((q) => q.pair === it.pair && q.dir === it.dir && Math.abs(q.entry - it.entry) < 1e-9); if (o && o.done) it.done = o.done; });
+  u.watch = { week: wk, items, at: Date.now() };
+  return items.length;
+}
+function fmtPx(pair, v) { return (+v).toFixed(/JPY/.test(pair) ? 3 : 5); }
+async function alertsProspects() {
+  if (fxWeekend()) return;
+  const wk = fxMonday(new Date().toISOString()), users = Object.keys(tradesDb.users).map((k) => tradesDb.users[k]).filter((u) => u.watch && u.watch.week === wk && u.watch.items.some((it) => !it.done));
+  if (!users.length) return;
+  const pairs = [...new Set([].concat(...users.map((u) => u.watch.items.filter((it) => !it.done).map((it) => it.pair))))].slice(0, 12), px = {};
+  // Twelve Data's free tier is small (7/min, 750/day, shared with every page view): reuse prices under 30 min old and fetch
+  // at most 2 more per sweep, only while the minute budget has room, so pairs are checked in turn.
+  let fetched = 0;
+  for (const p of pairs) {
+    let r = fxStore.price[p];
+    if ((!r || Date.now() - r.at > 30 * 60000) && fetched < 2 && fxCalls.length <= 3 && fxDay.n < 600) { fetched++; try { r = await getPrice(p); } catch (e) {} }
+    if (r && r.v > 0 && Date.now() - r.at < 3 * 3600000) px[p] = r;
+  }
+  let dirty = false;
+  users.forEach((u) => u.watch.items.forEach((it) => {
+    const r = px[it.pair]; if (it.done || !r) return;
+    const sg = it.dir === 'long' ? 1 : -1, won = (r.v - it.target) * sg >= 0, lost = (r.v - it.stop) * sg <= 0;
+    if (!won && !lost) return;
+    it.done = won ? 'win' : 'loss'; dirty = true;
+    inboxAdd(u, { kind: it.done, src: 'prospect', pair: it.pair, title: 'Prospect ' + it.pair + ' ' + (sg > 0 ? 'buy' : 'sell') + ' hit its ' + (won ? 'target' : 'stop'),
+      text: 'Trade prospects idea' + (it.name ? ' (' + it.name + ')' : '') + ': entry ' + fmtPx(it.pair, it.entry) + ', ' + (won ? 'target ' + fmtPx(it.pair, it.target) : 'stop ' + fmtPx(it.pair, it.stop)) + '. Live price ' + fmtPx(it.pair, r.v) + '. At 1% risk that is ' + (won ? '+1%' : '-1%') + ' of the account.' });
+  }));
+  if (dirty) saveTrades();
+}
+// Pairs a user has open for real: journal trades that aren't simulator ones (live-account copies included) plus extension positions.
+function openPairs(u) {
+  const s = new Set();
+  (u.trades || []).forEach((t) => { if (t.mode !== 'sim' && t.result === 'open' && t.pair) s.add(String(t.pair).toUpperCase()); });
+  const L = u.live; if (L && Array.isArray(L.positions) && Date.now() - (L.at || 0) < 6 * 3600000) L.positions.forEach((p) => { const sym = String(p.pair || p.symbol || '').toUpperCase().replace(/[^A-Z]/g, ''), fp = FX_PAIRS.find((x) => sym.indexOf(x) > -1); if (fp) s.add(fp); });
+  return [...s].filter((p) => FX_PAIRS.indexOf(p) > -1);
+}
+async function alertsNews() {
+  const users = Object.keys(tradesDb.users).map((k) => tradesDb.users[k]).map((u) => [u, openPairs(u)]).filter((x) => x[1].length);
+  if (!users.length) return;
+  const ev = await ffWeek(); if (!Array.isArray(ev) || !ev.length) return;
+  const now = Date.now(), soon = ev.filter((e) => { const t = Date.parse(e.time || ''); return isFinite(t) && t > now && t - now <= NEWS_AHEAD_MS; });
+  if (!soon.length) return;
+  let dirty = false;
+  users.forEach(([u, pairs]) => {
+    if (!u.newsSent || typeof u.newsSent !== 'object') u.newsSent = {};
+    Object.keys(u.newsSent).forEach((k) => { if (now - u.newsSent[k] > 3 * 86400000) delete u.newsSent[k]; });
+    soon.forEach((e) => {
+      const hit = pairs.filter((p) => p.slice(0, 3) === e.ccy || p.slice(3) === e.ccy), key = e.ccy + '|' + e.time + '|' + e.title;
+      if (!hit.length || u.newsSent[key]) return;
+      u.newsSent[key] = now; dirty = true;
+      const mins = Math.max(1, Math.round((Date.parse(e.time) - now) / 60000));
+      inboxAdd(u, { kind: 'news', src: 'news', pair: hit[0], title: 'High-impact news in about ' + mins + ' min: ' + e.ccy + ' ' + e.title,
+        text: 'You have ' + hit.join(', ') + ' open. Big news can move price fast, past a stop. Check your firm\'s news rule.' + (e.forecast ? ' Forecast ' + e.forecast + (e.previous ? ', previous ' + e.previous : '') + '.' : '') });
+    });
+  });
+  if (dirty) saveTrades();
+}
+setInterval(() => { alertsNews().catch(() => {}); }, 15 * 60000).unref();
+setInterval(() => { alertsProspects().catch(() => {}); }, 30 * 60000).unref();
+setTimeout(() => { alertsNews().catch(() => {}); alertsProspects().catch(() => {}); }, 90000).unref();
 function httpsJson(u) {
   return new Promise((resolve, reject) => {
     const req = https.get(u, { timeout: 10000 }, (r) => {
@@ -1937,6 +2009,13 @@ async function tradingApi(req, res, url) {
     }
     return send(res, 405, { error: 'method' });
   }
+  if (p === '/api/alerts/watch' && req.method === 'POST') {
+    if (!sub) return send(res, 401, { error: 'sign in first' });
+    return json((b) => { const n = alertsWatch(tradesDb.users[sub], b || {}); saveTrades(); send(res, 200, { ok: true, watching: n }); });
+  }
+  if (p === '/api/alerts/check' && req.method === 'POST' && process.env.ALERTS_TEST === '1') {
+    return Promise.all([alertsNews(), alertsProspects()]).then(() => send(res, 200, { ok: true }), (e) => send(res, 500, { error: e.message }));
+  }
   if (p === '/api/inbox' || p === '/api/inbox/read' || p === '/api/inbox/delete') {
     if (!sub) return send(res, 401, { error: 'sign in first' });
     const iu = tradesDb.users[sub], box = Array.isArray(iu.inbox) ? iu.inbox : (iu.inbox = []);
@@ -2382,7 +2461,7 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/ext/the5ers-config.json' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'the5ers-ext-config.json')); JSON.parse(f); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (url.pathname === '/ext/aleiapps-the5ers.zip' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'the5ers-ext.zip')); res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="aleiapps-the5ers.zip"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
     if (url.pathname === '/mt5/AleiappsBridge.mq5' && (req.method === 'GET' || req.method === 'HEAD')) { try { const f = fs.readFileSync(path.join(DIR, 'tools', 'mt5', 'AleiappsBridge.mq5')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="AleiappsBridge.mq5"', 'Cache-Control': 'no-store' }); return res.end(req.method === 'HEAD' ? undefined : f); } catch (e) { return send(res, 404, { error: 'not found' }); } }
-    if (/^\/api\/(auth\/|me$|trades|sim$|simaccts$|tips$|prefs$|unlock\/|broker\/|inbox)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
+    if (/^\/api\/(auth\/|me$|trades|sim$|simaccts$|tips$|prefs$|unlock\/|broker\/|inbox|alerts\/)/.test(url.pathname)) return tradingApi(req, res, url).catch(() => send(res, 500, { error: 'server error' }));
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return fs.readFile(path.join(DIR, 'site', 'trading', 'index.html'), (err, buf) => {

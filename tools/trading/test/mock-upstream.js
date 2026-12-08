@@ -36,6 +36,8 @@ function ffMock() {
     const day = t.toISOString().slice(0, 10), k = kinds[(d + 42) % kinds.length];
     ccys.forEach((c, i) => { if ((d + i) % 3) return; out.push({ title: k[0], country: c, date: day + 'T13:30:00+00:00', impact: 'High', forecast: k[1], previous: k[2] }); });
   }
+  // 1.0.118 alerts test: a USD event 30 minutes from now
+  if (process.env.FF_SOON) out.push({ title: 'Fed Chair Speaks', country: 'USD', date: new Date(Date.now() + 30 * 60000).toISOString(), impact: 'High', forecast: '', previous: '' });
   return out;
 }
 function reply(cb, status, body) {
