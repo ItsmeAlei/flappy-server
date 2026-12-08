@@ -50,7 +50,7 @@ module.exports = async (page, t) => {
   await page.selectOption('#major', { index: 1 });
   await page.locator('#simStart').scrollIntoViewIfNeeded();
   const per = await page.$$eval('#simPeriod option', (o) => o.map((x) => x.value));
-  await page.selectOption('#simPeriod', per[per.length - 1]);
+  await page.selectOption('#simPeriod', per.includes('1y') ? '1y' : per[per.length - 1]);
   await page.click('#simStart'); await page.waitForSelector('#simChart canvas'); await page.waitForTimeout(800);
   await page.click('#simSell');
   txt = await openTow();

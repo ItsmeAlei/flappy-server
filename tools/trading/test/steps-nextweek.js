@@ -4,7 +4,7 @@ module.exports = async (page, t) => {
   page.on('dialog', (d) => d.accept());
   await page.selectOption('#major', { index: 1 });
   const per = await page.$$eval('#simPeriod option', (o) => o.map((x) => x.value));
-  await page.selectOption('#simPeriod', per[per.length - 1]);
+  await page.selectOption('#simPeriod', per.includes('1y') ? '1y' : per[per.length - 1]);
   await page.locator('#simStart').scrollIntoViewIfNeeded();
   await page.click('#simStart'); await page.waitForSelector('#simChart canvas'); await page.waitForTimeout(800);
   // open a trade first: the button must close it after the confirm
