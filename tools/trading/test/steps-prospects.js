@@ -15,7 +15,7 @@ module.exports = async (page, t) => {
   const tot = await page.textContent('#towBody .ptot');
   t.check(/^Would have made [+-]\$[\d,.]+ \([+-]\d+\.\d%\) on \$[\d,]+/.test(tot), 'total P&L line: ' + tot);
   const pn = await page.$$eval('#towBody .prow .pnlr', (e) => e.map((x) => x.textContent));
-  t.check(pn.length > 0 && pn.every((x) => /^-?\$[\d,.]+As of: \w{3}, \w{3} \d+, [\d:]+ [AP]M \(daily close\)$/.test(x)), 'open rows show P&L with As of: ' + pn[0]);
+  t.check(pn.length > 0 && pn.every((x) => /^-?\$[\d,.]+As of: \w{3}, \w{3} \d+, [\d:]+ [AP]M (\(daily close\)|\(live price [\d.]+\))$/.test(x)), 'open rows show P&L with As of: ' + pn[0]);
   await page.click('#towBody .prow .ph'); await page.waitForSelector('#tchartNums .tmoney', { timeout: 20000 });
   await page.waitForFunction(() => /if hit/.test((document.getElementById('tcStopM') || {}).textContent || ''), null, { timeout: 15000 });
   const sm = await page.textContent('#tcStopM'), tp = await page.textContent('#tcTpM');
@@ -28,6 +28,17 @@ module.exports = async (page, t) => {
   const why = await page.textContent('#towBody');
   t.check(/Strategy: /.test(why) && /How the % is worked out/.test(why) && /\d+ of \d+ = \d+%/.test(why) && (await page.$$eval('#towBody .phist div', (e) => e.length)) > 5, 'why pop-up: ' + why.slice(0, 160));
   await page.click('#towBody .pback'); await page.waitForSelector('#towBody .prow');
+  {
+    const ci = await page.$$eval('#towBody .prow', (e) => e.findIndex((x) => x.querySelector('.wl.w,.wl.l')));
+    if (ci >= 0) {
+      await page.click('#towBody .prow:nth-child(' + (ci + 1) + ') .pq');
+      await page.waitForSelector('#towBody .pwhy');
+      await page.waitForFunction(() => !/Checking the price/.test(document.querySelector('#towBody .pwhy').textContent), null, { timeout: 15000 });
+      const wy = await page.textContent('#towBody .pwhy');
+      t.check(/Why it (won|lost)/.test(wy) && /(Target|Stop) hit/.test(wy) && /on \w{3} \d{4}-\d\d-\d\d/.test(wy), 'closed row explains result: ' + wy.slice(0, 200));
+      await page.click('#towBody .pback'); await page.waitForSelector('#towBody .prow');
+    } else console.log('(no closed row to check)');
+  }
   // the account picker sits on its own row under the two tab buttons and stays inside the pop-up
   const bx = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const p = r('#towPop .mbox'); return { tabs: r('#towBody .ptabs'), sel: r('#towBody .psz'), pop: p, b: [...document.querySelectorAll('#towBody .ptabs button')].map((x) => x.getBoundingClientRect()) }; });
   t.check(bx.sel.top >= bx.tabs.bottom - 1, 'picker below the buttons');
