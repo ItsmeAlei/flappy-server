@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-08",
+"t": "Trading 1.0.104: time shown on the open Trade of last week P&L"
+},
+{
+"d": "2026-12-08",
 "t": "Trading 1.0.103: pick card says 'for the week' with today to a week later, duplicate date line removed"
 },
 {
