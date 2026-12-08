@@ -886,7 +886,10 @@ function sessionUser(req) {
 }
 function setSession(res, sub) {
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
-  res.setHeader('Set-Cookie', 'tsess=' + encodeURIComponent(sub + '.' + exp + '.' + sessionSign(sub, exp)) + '; Path=/; Domain=.aleiapps.com; HttpOnly; Secure; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400);
+  // Shared with aleiapps.com only when served from it (local test servers on localhost would reject the Domain).
+  const host = String((res.req && res.req.headers.host) || '').split(':')[0].toLowerCase();
+  const dom = /(^|\.)aleiapps\.com$/.test(host) ? ' Domain=.aleiapps.com;' : '';
+  res.setHeader('Set-Cookie', 'tsess=' + encodeURIComponent(sub + '.' + exp + '.' + sessionSign(sub, exp)) + '; Path=/;' + dom + ' HttpOnly; Secure; SameSite=Lax; Max-Age=' + SESSION_DAYS * 86400);
 }
 const T_RESULTS = ['open', 'win', 'loss', 'breakeven'];
 function num(v) { const n = Number(v); return isFinite(n) ? n : null; }
