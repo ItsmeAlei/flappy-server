@@ -709,6 +709,7 @@ sm.addEventListener('click',function(e){if(sm._mouse){e.preventDefault();m.open=
   }
   var thSynced=false;
   function themeSync(){
+    return; // the main page keeps its own colour: the account's saved trading colour must not recolour it (owner sign-in is now shared across aleiapps.com)
     if(!me||thSynced)return;thSynced=true;
     api('GET','/api/prefs').then(function(j){var sv=j&&j.prefs&&j.prefs.theme;
       if(sv&&(+sv.at||0)>theme.at){theme={hex:sv.hex&&thHexRgb(sv.hex)?thRgbHex(thHexRgb(sv.hex)):null,scope:sv.scope==='accent'?'accent':'all',at:+sv.at};thStore();thApply();if(!$('setPop').hidden)thFill();}
