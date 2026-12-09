@@ -3,12 +3,12 @@
 //   ADVISOR_USER_DAILY=3 node tools/trading/test/run.js --signed-in --steps tools/trading/test/steps-advisor.js
 module.exports = async (page, t) => {
   const open = async () => { await page.evaluate(() => window.scrollTo(0, 0)); 
-    const fab = await page.evaluate(() => { const b = document.getElementById('advBtn'), t = document.getElementById('tipsBtn'), r = b.getBoundingClientRect(), q = t.getBoundingClientRect();
-      return { right: innerWidth - r.right, overlap: !(r.bottom <= q.top || r.top >= q.bottom || r.right <= q.left || r.left >= q.right), inMenu: !!document.querySelector('#appMenu #menuAdv') }; });
-    t.check(fab.right < 40 && !fab.overlap && !fab.inMenu, 'advisor button floats on the right, clear of Tips, not in Menu ' + JSON.stringify(fab));
-    await page.click('#advBtn'); await page.waitForSelector('#adv:not([hidden])'); };
+    // 1.0.129: one floating "?" button opens a small menu with AI advisor and Tips
+    const fab = await page.evaluate(() => { const r = document.getElementById('helpFab').getBoundingClientRect(); return { right: innerWidth - r.right, w: r.width, inMenu: !!document.querySelector('#appMenu #menuAdv') }; });
+    t.check(fab.w && fab.right < 40 && !fab.inMenu, 'help button floats on the right, advisor not in Menu ' + JSON.stringify(fab));
+    await page.click('#helpFab'); await page.click('#advBtn'); await page.waitForSelector('#adv:not([hidden])'); };
   await open();
-  t.check(await page.isHidden('#tipsBtn').catch(() => true), 'Tips button hidden while the advisor is open');
+  t.check(await page.isHidden('#helpFab').catch(() => true), 'help button hidden while the advisor is open');
   if (!t.signedIn) {
     t.check(/Sign in to use the advisor/.test(await page.textContent('#advMsgs')), 'signed out: asks to sign in');
     t.check(await page.isHidden('#advForm'), 'signed out: no message box');
