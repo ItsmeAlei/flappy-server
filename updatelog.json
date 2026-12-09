@@ -1,5 +1,9 @@
 [
 {
+"d": "2026-12-09",
+"t": "Trading 1.0.121: live account Balance no longer shows $0.00 when the terminal page gives a blank or zero balance (keeps the last good balance, or works it out from equity minus open P&L); predictive equity follows the predictive P&L"
+},
+{
 "d": "2026-12-08",
 "t": "Trading 1.0.120: on a PC without the extension, the red \"The5ers terminal not open\" note has an Add extension button that opens the install guide"
 },
