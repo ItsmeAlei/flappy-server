@@ -22,10 +22,16 @@ module.exports = async (page, t) => {
   const term = await box('#accBody [data-term]'), ch = await box('#accBody .lvchance');
   if (t.device === 'pc') t.check(ch.x > term.x + term.width - 2 && Math.abs((ch.y + ch.height / 2) - (term.y + term.height / 2)) < 12, 'sits to the right of Open The5ers terminal');
   if (t.device === 'phone') t.check(ch.x + ch.width <= 390 && ch.x >= 0, 'fully on screen on the phone');
+  await page.waitForFunction(() => /SL 209\.99 \(-\$[\d.,]+\) · TP 211\.076 \(\+\$[\d.,]+\)/.test(document.querySelector('#accBody .accpos').textContent), null, { timeout: 15000 });
+  const line = await page.textContent('#accBody .accpos > div');
+  t.check(/GBPJPY Buy 0\.15 1:2\.9 @ 210\.266 · SL 209\.99 \(-\$\d+\.\d\d\) · TP 211\.076 \(\+\$\d+\.\d\d\)/.test(line), 'SL/TP price + money in brackets, reward to risk next to size: ' + line);
+  t.check(/ · now \$0\.00/.test(line), 'current P/L labelled now');
   await t.shot('chance');
   await page.click('#accX');
   await page.selectOption('#nav', 'live');
   await page.waitForSelector('#lvAccts .lvcard', { timeout: 15000 }).catch(() => {}); t.check(!!(await page.$('#lvAccts .lvcard')), 'live card rendered'); await page.waitForSelector('#lvAccts .lvchance', { timeout: 5000 });
   t.check(true, 'also on the Live Trading account card');
+  await page.waitForFunction(() => /SL 209\.99 \(-\$/.test(document.querySelector('#lvAccts .accpos').textContent), null, { timeout: 15000 });
+  t.check(true, 'Live Trading lines show SL/TP money too');
   await t.shot('chance-live');
 };

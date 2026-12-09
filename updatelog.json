@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.133: live trade lines show what you'd lose or make at your stop loss and take profit in brackets, like SL 209.99 (-$28.63), plus the reward to risk (1:2.9) next to the trade size"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.132: live account cards show the chance that all your open trades reach take profit before stop loss (\"15% chance of succeeding\"), next to Open The5ers terminal"
 },
 {
