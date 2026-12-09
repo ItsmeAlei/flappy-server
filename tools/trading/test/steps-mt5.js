@@ -94,6 +94,13 @@ module.exports = async (page, t) => {
   t.check(await page.evaluate(() => window.__ea.cmds.some((l) => /^MODIFY\|[^|]+\|777\|1\.096\|1\.11$/.test(l))), 'EA got MODIFY for the stop');
   const far = await page.evaluate(() => fetch('/api/broker/modify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ positionId: '777', stop: 1.05, target: 1.11, account: 100000 }) }).then((r) => r.json()));
   t.check(/more than 1%/.test(far.error || ''), 'stop that risks over 1% is refused: ' + far.error);
+  // 1.0.130 Aggressive risk model: real orders may size up to 1.5%, otherwise still capped at 1%
+  const pv = (body) => page.evaluate((b) => fetch('/api/broker/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json()), body);
+  const pb = { pair: 'EURUSD', dir: 'long', stopPips: 20, targetPips: 40, riskPct: 1.5, account: 100000, rules: 'hs' };
+  const capd = await pv(pb), ag = await pv(Object.assign({ riskModel: 'aggr' }, pb));
+  t.check(capd.risk > 900 && capd.risk <= 1000 && ag.risk > 1400 && ag.risk <= 1500, 'preview: 1.5% capped at 1% unless Aggressive: ' + capd.risk + ' / ' + ag.risk);
+  const farA = await page.evaluate(() => fetch('/api/broker/modify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ positionId: '777', stop: 1.05, target: 1.11, account: 100000, riskModel: 'aggr' }) }).then((r) => r.json()));
+  t.check(/more than 1\.5%/.test(farA.error || ''), 'Aggressive edit names the 1.5% cap: ' + farA.error);
   await page.click('#towBody [data-close="778"]');
   await page.waitForFunction(() => window.__ea.cmds.some((l) => /^CLOSE\|[^|]+\|778$/.test(l)), null, { timeout: 25000 });
   t.check(true, 'Close sends CLOSE to the EA');
