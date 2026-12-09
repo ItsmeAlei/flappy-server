@@ -6,7 +6,7 @@ module.exports = async (page, t) => {
   const txt = await page.textContent('#towBody');
   t.check(/Prop firm strategies/.test(await page.textContent('#towH')), 'pop-up title');
   t.check(/No strategy here is proven to win/.test(txt) && /Most prop firm accounts fail/.test(txt), 'honest warning first');
-  t.check(/Risk 0\.25% to 0\.5% per trade \(\$[\d,]+ to \$[\d,]+\)/.test(txt), 'risk range in dollars for this account');
+  t.check(/Risk 0\.5% per trade \(\$[\d,]+\)/.test(txt), 'risk per trade in dollars for this account (Consistent by default, 1.0.128)');
   t.check(/Max loss: \$[\d,]+ = about \d+ losses in a row/.test(txt), 'max loss fitted to the account');
   t.check(/news rule/.test(txt), 'The5ers news rule mentioned: ' + (txt.match(/news rule[^.]*\./) || [''])[0]);
   t.check(/Forex strategies/.test(txt) && /rollover/.test(txt) && !/micros/.test(txt), 'The5ers: forex set');
