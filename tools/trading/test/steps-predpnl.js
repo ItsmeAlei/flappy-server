@@ -21,7 +21,7 @@ module.exports = async (page, t) => {
   await page.waitForFunction(() => /predictive/.test(document.getElementById('accBody').textContent) && /swap\/fees/.test(document.getElementById('accBody').textContent), null, { timeout: 20000 });
   const tx = await page.textContent('#accBody');
   const money = (re) => { const m = re.exec(tx); return m ? Number(m[1].replace(/,/g, '')) * (/-\$/.test(m[0]) ? -1 : 1) : NaN; };
-  const per = [...tx.matchAll(/JPY Buy 0\.1 @ [\d.]+ ([+-]?)\$([\d,.]+)/g)].map((m) => Number(m[2].replace(/,/g, '')) * (m[1] === '-' ? -1 : 1));
+  const per = [...tx.matchAll(/JPY Buy 0\.1 @ [\d.]+ · now ([+-]?)\$([\d,.]+)/g)].map((m) => Number(m[2].replace(/,/g, '')) * (m[1] === '-' ? -1 : 1));
   const pl = money(/P\/L -?\$([\d,.]+) predictive/), bal = money(/Balance -?\$([\d,.]+)/), eq = money(/equity -?\$([\d,.]+)/);
   const want = Math.round((per[0] + per[1] - 5.61) * 100) / 100;
   t.check(per.length === 2 && Math.abs(pl - want) < 0.011, 'predictive P/L = positions ' + per.join(' + ') + ' + swap -5.61 = ' + pl);
