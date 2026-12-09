@@ -39,6 +39,6 @@
   "headerTags": "div,span,h1,h2,h3,h4,p,b,strong",
   "scanMs": 5000,
   "minSendMs": 2500,
-  "keepMs": 30000,
+  "keepMs": 10000,
   "quietMs": 700
 }

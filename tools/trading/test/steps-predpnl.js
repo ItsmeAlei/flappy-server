@@ -63,5 +63,16 @@ module.exports = async (page, t) => {
   t.check(/New key sent/.test(await page.textContent('#accBody')), 'bad key: Make a new key sends a new key to the extension');
   await page.evaluate(() => clearInterval(window.__extPing));
   await page.click('#accX');
-  await page.unroute('**/api/live'); await page.unroute('**/api/fx?pair=*');
+  await page.unroute('**/api/live');
+  // 1.0.126: terminal gone (no snapshot for 35 s) -> the open card goes back to predictive by itself
+  await page.waitForTimeout(2200);
+  await post('/api/live/snapshot', { account: '60017', balance: '9999.20', equity: '10,086.75', pnl: '87.55', ver: '1.0.7', positions: [
+    { symbol: 'USDJPY', side: 'Buy', qty: '0.1', entry: '160.903', profit: '19.72', id: '1' }, { symbol: 'GBPJPY', side: 'Buy', qty: '0.1', entry: '208.795', profit: '73.44', id: '2' }] });
+  const t0 = Date.now();
+  await page.click('#appMenu summary'); await page.click('#menuAcc');
+  await page.waitForFunction(() => /Live from your The5ers terminal/.test(document.getElementById('accBody').textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /predictive/.test(document.getElementById('accBody').textContent), null, { timeout: 60000 });
+  t.check(true, 'silent ' + Math.round((Date.now() - t0) / 1000) + ' s: card switched from live to predictive without a reload');
+  await page.click('#accX');
+  await page.unroute('**/api/fx?pair=*');
 };
