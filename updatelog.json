@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.127: the header shows just your Google picture and Sign out (your name no longer repeats next to it)"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.126: when your The5ers terminal closes, the live account card switches back to predictive P&L within about 35 seconds (it used to wait 2 hours)"
 },
 {
