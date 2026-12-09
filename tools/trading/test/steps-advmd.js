@@ -3,7 +3,7 @@
 module.exports = async (page, t) => {
   await page.waitForSelector('#inboxBtn:not([hidden])', { timeout: 8000 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.click('#advBtn'); await page.waitForSelector('#advForm:not([hidden])');
+  await page.click('#helpFab'); await page.click('#advBtn'); await page.waitForSelector('#advForm:not([hidden])');
   await page.fill('#advText', 'MDTEST please'); await page.click('#advSend');
   await page.waitForFunction(() => { const m = [...document.querySelectorAll('#advMsgs .am')].pop(); return m && !m.classList.contains('typing') && /done/.test(m.textContent); }, null, { timeout: 15000 });
   const r = await page.evaluate(() => { const m = [...document.querySelectorAll('#advMsgs .am')].pop();

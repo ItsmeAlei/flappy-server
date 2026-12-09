@@ -1,7 +1,7 @@
 // Tips pop-up (1.0.33): drag by the header (position kept), tap outside closes, taps inside and drags don't.
 // node tools/trading/test/run.js --steps tools/trading/test/steps-tips-pop.js
 module.exports = async (page, t) => {
-  const open = async () => { if (await page.isHidden('#tips')) await page.click('#tipsBtn'); await page.waitForSelector('#tips:not([hidden])'); };
+  const open = async () => { if (await page.isHidden('#tips')) { await page.click('#helpFab'); await page.click('#tipsBtn'); } await page.waitForSelector('#tips:not([hidden])'); };
   await page.evaluate(() => window.scrollTo(0, 0));
   await open();
   const r0 = await page.locator('#tips').boundingBox();
