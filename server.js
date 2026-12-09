@@ -1671,7 +1671,9 @@ function liveApi(req, res, url) {
       const pos = (Array.isArray(b.positions) ? b.positions : []).slice(0, 50).map((x) => ({
         symbol: String((x && x.symbol) || '').replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 20), side: /sell|short/i.test(String(x && x.side)) ? 'sell' : 'buy',
         qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
-        opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
+        opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24), raw: String((x && x.symbol) || '') }))
+        // 1.0.135: the terminal's empty-table text ("There are no open positions") was read as a trade: a real row has a symbol without spaces and an entry or size
+        .filter((x) => x.symbol && !/\s/.test(x.raw.trim()) && !/no\s*open|nopositi/i.test(x.raw) && (x.entry != null || x.qty != null)).map((x) => { delete x.raw; return x; });
       let bal = liveNum(b.balance), pl = liveNum(b.pnl); const eq = liveNum(b.equity);
       if (pl === 0 && pos.length && !pos.some((x) => x.profit)) { pl = null; pos.forEach((x) => { x.profit = null; }); } // open trades all at exactly 0: nothing was read
       if (pl === 0 && pos.some((x) => x.profit)) pl = null; // open trades in profit/loss but P/L 0: the page reader picked up the wrong number
