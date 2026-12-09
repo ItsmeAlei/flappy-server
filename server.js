@@ -1553,7 +1553,7 @@ const MT5B = {
 // The extension reads the The5ers web terminal page the user already has open in their own browser (numbers only: balance, equity,
 // P/L, open positions) and posts them here with a per-user key. It never talks to The5ers and never touches logins or cookies.
 const LIVE_STALE_MS = 90000;
-function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n : null; }
+function liveNum(v) { const t = String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''); if (!/\d/.test(t)) return null; const n = Number(t); return Number.isFinite(n) ? n : null; }
 // 1.0.76 (Al): trades seen by the The5ers extension go into the Live journal by themselves (read-only: nothing is ever sent to The5ers).
 // Open positions are added once (key = position id, else symbol+side+entry), live P&L and stop/target follow, and a position that is gone from two
 // snapshots in a row (>= 8 s apart) is closed in the journal: P&L from the balance change when it is the only close, else its last seen P&L.
@@ -1590,7 +1590,7 @@ function liveJournal(L, u, pos, now, noClose) {
     }
     if (t.broker.label !== label) { t.broker.label = label; dirty = true; }
     if (t.result !== 'open') return;
-    t.live = { pnl: p.profit, at, bal: balance, miss: 0, missAt: 0 };
+    t.live = { pnl: p.profit, at, bal: balance > 0 ? balance : (t.live && t.live.bal > 0 ? t.live.bal : balance), miss: 0, missAt: 0 };
     if ((p.stop != null && p.stop !== t.stop) || (p.target != null && p.target !== t.target)) { t.stop = p.stop != null ? p.stop : t.stop; t.target = p.target != null ? p.target : t.target; dirty = true; }
   });
   if (noClose) return dirty;
@@ -1601,7 +1601,7 @@ function liveJournal(L, u, pos, now, noClose) {
     if (!t.live.miss) { t.live.miss = 1; t.live.missAt = now; } else if (now - t.live.missAt >= 8000) due.push(t);
   });
   due.forEach((t) => {
-    const lastP = typeof t.live.pnl === 'number' ? t.live.pnl : 0, one = due.length === 1 && typeof t.live.bal === 'number' && Math.abs(balance - t.live.bal) > 0.004;
+    const lastP = typeof t.live.pnl === 'number' ? t.live.pnl : 0, one = due.length === 1 && balance > 0 && t.live.bal > 0 && Math.abs(balance - t.live.bal) > 0.004;
     const pnl = one ? Math.round((balance - t.live.bal) * 100) / 100 : lastP;
     t.pnl = pnl; t.result = pnl > 0 ? 'win' : pnl < 0 ? 'loss' : 'breakeven';
     t.note = (t.note ? t.note + ' · ' : '') + 'Closed on The5ers; P&L ' + (one ? 'from your balance change' : 'is the last one seen') + ', edit if your statement differs.';
@@ -1667,7 +1667,10 @@ function liveApi(req, res, url) {
         symbol: String((x && x.symbol) || '').replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 20), side: /sell|short/i.test(String(x && x.side)) ? 'sell' : 'buy',
         qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
         opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
-      u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: liveNum(b.balance), equity: liveNum(b.equity), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
+      // 1.0.121: a blank or zero balance/equity read (terminal still loading, layout change) keeps the last good value for the same account
+      const acct = String(b.account || '').replace(/\D/g, '').slice(0, 15), prev = u.live && (!acct || !u.live.account || u.live.account === acct) ? u.live : null;
+      const keep = (v, k) => (v == null || (v === 0 && prev && prev[k] > 0)) ? (prev && prev[k] != null ? prev[k] : v) : v;
+      u.live = { at: now, account: acct, balance: keep(liveNum(b.balance), 'balance'), equity: keep(liveNum(b.equity), 'equity'), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
       u.liveAt = now; u.liveClosedAt = 0;
       try { if (liveJournal(u.live, u, pos, now)) u.liveSaved = 0; } catch (e) { /* the journal copy must never break live P&L */ }
       if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
@@ -1678,7 +1681,10 @@ function liveApi(req, res, url) {
   if (!u) return send(res, 401, { error: 'sign in first' });
   if (p === '/api/live' && req.method === 'GET') {
     liveImportStored(u);
-    const L = u.live, now = Date.now();
+    const now = Date.now(); let L = u.live;
+    // 1.0.121: an earlier bad read stored balance 0: fall back to the balance seen with this account's newest live journal trade
+    if (L && !(L.balance > 0)) { const tb = (u.trades || []).filter((t) => t.broker && t.broker.name === 'The5ers' && t.live && t.live.bal > 0 && (!L.account || !t.broker.acct || String(t.broker.acct) === L.account)).sort((x, y) => (y.live.at || 0) - (x.live.at || 0))[0]; if (tb) L = Object.assign({}, L, { balance: tb.live.bal, balanceFrom: 'journal' }); }
+    if (L && !(L.balance > 0) && L.equity > 0) { const ps = (L.positions || []).filter((x) => typeof x.profit === 'number'), op = ps.length ? ps.reduce((a, x) => a + x.profit, 0) : (typeof L.pnl === 'number' ? L.pnl : null); if (op != null) L = Object.assign({}, L, { balance: Math.round((L.equity - op) * 100) / 100, balanceFrom: 'equity' }); }
     return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
