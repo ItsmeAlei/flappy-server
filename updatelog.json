@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.135: the live account card's Remove button is now an ✕ in its top right (tap twice to remove); with no open trades the card no longer shows a fake \"There are no open positions\" trade"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.134: drag the Active accounts pop-up by its title (it remembers where you put it); fixed the success chance stuck at ...% and missing SL/TP dollar amounts on GBPJPY and other cross pairs"
 },
 {
