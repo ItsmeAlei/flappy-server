@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.132: live account cards show the chance that all your open trades reach take profit before stop loss (\"15% chance of succeeding\"), next to Open The5ers terminal"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.127: the header shows just your Google picture and Sign out (your name no longer repeats next to it)"
 },
 {
