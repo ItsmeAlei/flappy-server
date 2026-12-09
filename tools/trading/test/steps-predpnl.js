@@ -39,5 +39,20 @@ module.exports = async (page, t) => {
   const tx2 = await page.textContent('#accBody');
   t.check(/Balance \$9,999\.20/.test(tx2) && !/\$0\.00/.test(tx2) && !/10,028\.90/.test(tx2), 'card: balance $9,999.20, no $0.00 and no stale equity as balance: ' + (/Balance[^·]+· equity[^·]+· P\/L [^·]+/.exec(tx2) || [''])[0]);
   await page.click('#accX');
+  // what 1.0.121 stored on the live server: balance = old equity, P/L and profits 0
+  await page.waitForTimeout(2200);
+  await post('/api/live/snapshot', { account: '60017', balance: '10028.90', equity: '10,028.90', pnl: '0', ver: '1.0.7', positions: [
+    { symbol: 'USDJPY', side: 'Buy', qty: '0.1', entry: '160.903', profit: '0', id: '1' }, { symbol: 'GBPJPY', side: 'Buy', qty: '0.1', entry: '208.795', profit: '0', id: '2' }] });
+  const L3 = (await page.evaluate(() => fetch('/api/live').then((r) => r.json()))).live;
+  t.check(L3.balance === 9999.2 && L3.swap === -5.61, 'balance = old equity with P/L 0: treated as unread, last good balance/swap used (' + L3.balance + ', ' + L3.swap + ')');
+  // 1.0.123: the extension in this browser sees the terminal -> no predictive P&L
+  await page.click('#appMenu summary'); await page.click('#menuAcc');
+  await page.waitForFunction(() => /predictive/.test(document.getElementById('accBody').textContent), null, { timeout: 20000 });
+  await page.evaluate(() => { const ping = () => window.postMessage({ source: 'aleiapps-ext', type: 'status', d: { ver: '1.0.7', hasKey: true, keyEnd: 'abcd', seen: 'Terminal found', seenAt: Date.now(), status: 'Sent 2 position(s), balance 9999.20', statusAt: Date.now(), now: Date.now() } }, '*'); ping(); window.__extPing = setInterval(ping, 2000); });
+  await page.waitForFunction(() => !/predictive/i.test(document.getElementById('accBody').textContent) && /extension sees the The5ers terminal/.test(document.getElementById('accBody').textContent), null, { timeout: 15000 });
+  t.check(true, 'extension live: predictive off: ' + (/Your extension[^.]+\.[^.]*\./.exec(await page.textContent('#accBody')) || [''])[0]);
+  await t.shot('pred-off-ext-live');
+  await page.evaluate(() => clearInterval(window.__extPing));
+  await page.click('#accX');
   await page.unroute('**/api/live'); await page.unroute('**/api/fx?pair=*');
 };

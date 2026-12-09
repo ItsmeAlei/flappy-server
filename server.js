@@ -1671,6 +1671,7 @@ function liveApi(req, res, url) {
       let bal = liveNum(b.balance), pl = liveNum(b.pnl); const eq = liveNum(b.equity);
       if (pl === 0 && pos.length && !pos.some((x) => x.profit)) { pl = null; pos.forEach((x) => { x.profit = null; }); } // open trades all at exactly 0: nothing was read
       if (pl === 0 && pos.some((x) => x.profit)) pl = null; // open trades in profit/loss but P/L 0: the page reader picked up the wrong number
+      if (pl == null && pos.length && bal != null && bal === eq) bal = null; // open trades but balance = equity and no P/L: not a real reading
       if (bal === 0 && eq > 0) bal = null; // a funded account with equity never has balance 0: the page reader picked up the wrong number
       if (bal == null && eq != null && pl != null && (pl !== 0 || !pos.length)) bal = Math.round((eq - pl) * 100) / 100; // terminal: equity = balance + P/L
       // swap and fees: the terminal's P/L includes them, the Profit column doesn't. Kept so predictive P&L can add them back.
@@ -1693,11 +1694,16 @@ function liveApi(req, res, url) {
     const L = u.live, now = Date.now();
     // snapshots saved before 1.0.121 hold 0 for values the extension couldn't read (a funded account never has balance 0, and
     // balance 0 with P/L 0 means neither was read). Those become unknown; then the last values the terminal really showed fill in.
-    if (L && L.balance === 0) { L.balance = null; if (L.pnl === 0) L.pnl = null; if ((L.positions || []).length && L.positions.every((x) => !x.profit)) L.positions.forEach((x) => { x.profit = null; }); }
+    if (L && L.balance === 0) L.balance = null;
+    // 1.0.121 saved equity - 0 as the balance for those, and 1.0.122 a swap of 0 - 0: open trades with P/L and every profit at exactly 0 were never read
+    if (L && (L.positions || []).length && !L.pnl && L.positions.every((x) => !x.profit)) {
+      L.pnl = null; L.swap = null; L.positions.forEach((x) => { x.profit = null; });
+      if (L.balance != null && L.balance === L.equity) L.balance = null;
+    }
     if (L && L.swap === undefined) { const ps = L.positions || []; L.swap = L.pnl != null && ps.length && ps.every((x) => typeof x.profit === 'number') ? Math.round((L.pnl - ps.reduce((a, x) => a + x.profit, 0)) * 100) / 100 : null; }
     const Lx = L ? Object.assign({}, L) : null;
     if (L && !u.liveBal) { // before 1.0.121 the last good balance only lives in the journal copies of terminal trades
-      let best = null; (u.trades || []).forEach((t) => { const b = t.live && t.live.bal, at = t.live && (typeof t.live.at === 'number' ? t.live.at : Date.parse(t.updated || '')); if (t.broker && t.broker.name === 'The5ers' && b > 0 && (!best || (at || 0) > best.at)) best = { v: b, at: at || 0 }; });
+      let best = null; (u.trades || []).forEach((t) => { const b = t.live && t.live.bal, at = t.live && (typeof t.live.at === 'number' ? t.live.at : Date.parse(t.updated || '')); if (t.broker && t.broker.name === 'The5ers' && b > 0 && !(L.pnl == null && b === L.equity) && (!best || (at || 0) > best.at)) best = { v: b, at: at || 0 }; });
       if (best) u.liveBal = best;
     }
     if (Lx && Lx.balance == null && u.liveBal) { Lx.balance = u.liveBal.v; Lx.balAgo = now - u.liveBal.at; }
