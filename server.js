@@ -1553,7 +1553,8 @@ const MT5B = {
 // The extension reads the The5ers web terminal page the user already has open in their own browser (numbers only: balance, equity,
 // P/L, open positions) and posts them here with a per-user key. It never talks to The5ers and never touches logins or cookies.
 const LIVE_STALE_MS = 90000;
-function liveNum(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n : null; }
+// a missing or blank value stays null (it used to become 0, which showed a $0.00 balance when the extension couldn't read it)
+function liveNum(v) { const t = String(v == null ? '' : v).replace(/[\u2212\u2012\u2013]/g, '-').replace(/[^0-9.\-]/g, ''); if (!/\d/.test(t)) return null; const n = Number(t); return Number.isFinite(n) ? n : null; }
 // 1.0.76 (Al): trades seen by the The5ers extension go into the Live journal by themselves (read-only: nothing is ever sent to The5ers).
 // Open positions are added once (key = position id, else symbol+side+entry), live P&L and stop/target follow, and a position that is gone from two
 // snapshots in a row (>= 8 s apart) is closed in the journal: P&L from the balance change when it is the only close, else its last seen P&L.
@@ -1667,7 +1668,12 @@ function liveApi(req, res, url) {
         symbol: String((x && x.symbol) || '').replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 20), side: /sell|short/i.test(String(x && x.side)) ? 'sell' : 'buy',
         qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
         opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
-      u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: liveNum(b.balance), equity: liveNum(b.equity), pnl: liveNum(b.pnl), positions: pos, ver: String(b.ver || '').slice(0, 10) };
+      let bal = liveNum(b.balance); const eq = liveNum(b.equity), pl = liveNum(b.pnl);
+      if (bal == null && eq != null && pl != null) bal = Math.round((eq - pl) * 100) / 100; // terminal: equity = balance + P/L
+      // swap and fees: the terminal's P/L includes them, the Profit column doesn't. Kept so predictive P&L can add them back.
+      const sumP = pos.reduce((a, x) => a + (typeof x.profit === 'number' ? x.profit : 0), 0);
+      const swap = pl != null && pos.length && pos.every((x) => typeof x.profit === 'number') ? Math.round((pl - sumP) * 100) / 100 : null;
+      u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: bal, equity: eq, pnl: pl, swap, positions: pos, ver: String(b.ver || '').slice(0, 10) };
       u.liveAt = now; u.liveClosedAt = 0;
       try { if (liveJournal(u.live, u, pos, now)) u.liveSaved = 0; } catch (e) { /* the journal copy must never break live P&L */ }
       if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
@@ -1679,6 +1685,8 @@ function liveApi(req, res, url) {
   if (p === '/api/live' && req.method === 'GET') {
     liveImportStored(u);
     const L = u.live, now = Date.now();
+    // snapshots saved before the liveNum fix may hold balance 0 for a value the extension couldn't read
+    if (L && L.balance === 0 && typeof L.equity === 'number' && typeof L.pnl === 'number' && Math.abs(L.equity - L.pnl) > 1) L.balance = Math.round((L.equity - L.pnl) * 100) / 100;
     return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
