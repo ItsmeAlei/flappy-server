@@ -1552,7 +1552,7 @@ const MT5B = {
 // ---- Live P&L from the "Aleiapps The5ers" browser extension (1.0.45) ----
 // The extension reads the The5ers web terminal page the user already has open in their own browser (numbers only: balance, equity,
 // P/L, open positions) and posts them here with a per-user key. It never talks to The5ers and never touches logins or cookies.
-const LIVE_STALE_MS = 90000;
+const LIVE_STALE_MS = 35000; // 1.0.126: the extension re-sends every 10 s (config keepMs) while the terminal is open, so 35 s of silence = terminal gone
 // a missing or blank value stays null (it used to become 0, which showed a $0.00 balance when the extension couldn't read it)
 function liveNum(v) { const t = String(v == null ? '' : v).replace(/[\u2212\u2012\u2013]/g, '-').replace(/[^0-9.\-]/g, ''); if (!/\d/.test(t)) return null; const n = Number(t); return Number.isFinite(n) ? n : null; }
 // 1.0.76 (Al): trades seen by the The5ers extension go into the Live journal by themselves (read-only: nothing is ever sent to The5ers).
