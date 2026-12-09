@@ -53,6 +53,15 @@ module.exports = async (page, t) => {
   t.check(true, 'extension live: predictive off: ' + (/Your extension[^.]+\.[^.]*\./.exec(await page.textContent('#accBody')) || [''])[0]);
   await t.shot('pred-off-ext-live');
   await page.evaluate(() => clearInterval(window.__extPing));
+  // 1.0.125: the extension says its key is no longer valid -> Make a new key in the red note, the key goes to the extension
+  await page.evaluate(() => { window.__gotKey = null; window.addEventListener('message', (e) => { if (e.data && e.data.source === 'aleiapps-page' && e.data.type === 'key') window.__gotKey = e.data.key; });
+    const ping = () => window.postMessage({ source: 'aleiapps-ext', type: 'status', d: { ver: '1.0.7', hasKey: true, keyEnd: 'abcd', seen: 'Terminal found', seenAt: Date.now(), status: 'That extension key is not valid any more. Make a new one on the site.', statusAt: Date.now(), now: Date.now() } }, '*'); ping(); window.__extPing = setInterval(ping, 2000); });
+  await page.waitForSelector('#accBody [data-newkey]', { timeout: 15000 });
+  await t.shot('key-bad');
+  await page.click('#accBody [data-newkey]');
+  await page.waitForFunction(() => /^[a-f0-9]{40}$/.test(window.__gotKey || ''), null, { timeout: 8000 });
+  t.check(/New key sent/.test(await page.textContent('#accBody')), 'bad key: Make a new key sends a new key to the extension');
+  await page.evaluate(() => clearInterval(window.__extPing));
   await page.click('#accX');
   await page.unroute('**/api/live'); await page.unroute('**/api/fx?pair=*');
 };
