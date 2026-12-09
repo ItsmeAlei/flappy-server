@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.122: when the terminal page gives 0 for balance or P/L, the live account card uses the last balance and swap the terminal really showed (never $0.00 or the old equity as balance), and says when swap could not be included"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.121: predictive P&L on the live account card now counts swap and fees like the terminal does, equity follows it, and a balance the extension could not read no longer shows as $0.00"
 },
 {
