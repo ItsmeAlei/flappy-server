@@ -1095,6 +1095,10 @@ const T_PROGRAMS = {
   mdp: { mt5: true, sizes: [], daily: () => 0.05, max: () => 0.10 },
 };
 const T_RISK = 0.01, LOT = 100000;
+// 1.0.130 (Al): the page's Aggressive risk model uncaps one order to 1.5% of the account; everything else stays at 1%.
+const T_RISK_AGGR = 0.015;
+function riskCap(b) { return b && b.riskModel === 'aggr' ? T_RISK_AGGR : T_RISK; }
+function capPct(c) { return Math.round(c * 1000) / 10 + '%'; }
 
 // ---- TradeLocker adapter (kept for accounts on TradeLocker) ----
 async function tlSnapshot(fresh) {
@@ -1826,7 +1830,7 @@ async function brokerApi(req, res, p, sub) {
         if (p === '/api/broker/preview') {
           // manual order ticket: price from the broker, lots from the risk % (never above 1%)
           const pair = String(b.pair || '').toUpperCase(), dir = b.dir === 'short' ? 'short' : b.dir === 'long' ? 'long' : null, acct = Number(b.account);
-          const sp = Math.round(Number(b.stopPips)), tp = Math.round(Number(b.targetPips)), rp = Math.min(T_RISK, Math.max(0.001, Number(b.riskPct) / 100 || 0.005));
+          const sp = Math.round(Number(b.stopPips)), tp = Math.round(Number(b.targetPips)), rp = Math.min(riskCap(b), Math.max(0.001, Number(b.riskPct) / 100 || 0.005));
           if (FX_PAIRS.indexOf(pair) < 0 || !dir) return send(res, 400, { error: 'Pick a pair and Buy or Sell.' });
           if (!(sp >= 3 && sp <= 2000) || !(tp >= 3 && tp <= 5000)) return send(res, 400, { error: 'Stop and target must be between 3 and 2000 pips.' });
           if (!(acct > 0)) return send(res, 400, { error: 'Pick an account size.' });
@@ -1850,7 +1854,7 @@ async function brokerApi(req, res, p, sub) {
         const acctM = Number(b.account);
         if (acctM > 0 && pos.pair && pos.entry && pos.lots) {
           const usdM = await B.quoteToUsd(pos.pair, pos.entry).catch(() => 1), riskM = (pos.side === 'buy' ? pos.entry - stop : stop - pos.entry) * pos.lots * LOT * usdM;
-          if (riskM > acctM * T_RISK * 1.05) return send(res, 400, { error: 'That stop risks $' + riskM.toFixed(2) + ', more than 1% of $' + acctM.toLocaleString('en-US') + '. Move it closer.' });
+          if (riskM > acctM * riskCap(b) * 1.05) return send(res, 400, { error: 'That stop risks $' + riskM.toFixed(2) + ', more than ' + capPct(riskCap(b)) + ' of $' + acctM.toLocaleString('en-US') + '. Move it closer.' });
         }
         await B.modifyPos(posId, stop, target);
         return send(res, 200, { ok: true });
@@ -1893,8 +1897,8 @@ async function brokerApi(req, res, p, sub) {
         if ((target - px) * sgn <= 0) throw new TLError('The target is on the wrong side of the current price (' + px + '). Pick the pair again for fresh levels.');
         const usd = await B.quoteToUsd(pair, px);
         const risk = Math.abs(px - stop) * lots * LOT * usd;
-        const limit = acctSize * T_RISK;
-        if (risk > limit * 1.05) throw new TLError('This order risks $' + risk.toFixed(2) + ', more than 1% of $' + acctSize.toLocaleString('en-US') + ' ($' + limit.toFixed(2) + '). Lower the lot size.');
+        const limit = acctSize * riskCap(b);
+        if (risk > limit * 1.05) throw new TLError('This order risks $' + risk.toFixed(2) + ', more than ' + capPct(riskCap(b)) + ' of $' + acctSize.toLocaleString('en-US') + ' ($' + limit.toFixed(2) + '). Lower the lot size.');
         // open risk of existing positions: up to their stop, or 1% each if they have none
         let openRisk = 0;
         for (const x of snap.positions) {
