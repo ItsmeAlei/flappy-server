@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.125: when your extension key stops working, the red note on the live account card has a Make a new key button that puts a fresh key into the extension"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.123: predictive P&L turns off while the extension in this browser sees your The5ers terminal (the note then says what the extension last did), and the old equity saved as the balance on Dec 9 is no longer shown as your balance"
 },
 {
