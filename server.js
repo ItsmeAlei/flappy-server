@@ -1668,12 +1668,18 @@ function liveApi(req, res, url) {
         symbol: String((x && x.symbol) || '').replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 20), side: /sell|short/i.test(String(x && x.side)) ? 'sell' : 'buy',
         qty: liveNum(x && x.qty), entry: liveNum(x && x.entry), profit: liveNum(x && x.profit), stop: liveNum(x && x.stop), target: liveNum(x && x.target),
         opened: String((x && x.opened) || '').slice(0, 30), id: String((x && x.id) || '').replace(/\D/g, '').slice(0, 24) })).filter((x) => x.symbol);
-      let bal = liveNum(b.balance); const eq = liveNum(b.equity), pl = liveNum(b.pnl);
-      if (bal == null && eq != null && pl != null) bal = Math.round((eq - pl) * 100) / 100; // terminal: equity = balance + P/L
+      let bal = liveNum(b.balance), pl = liveNum(b.pnl); const eq = liveNum(b.equity);
+      if (pl === 0 && pos.length && !pos.some((x) => x.profit)) { pl = null; pos.forEach((x) => { x.profit = null; }); } // open trades all at exactly 0: nothing was read
+      if (pl === 0 && pos.some((x) => x.profit)) pl = null; // open trades in profit/loss but P/L 0: the page reader picked up the wrong number
+      if (bal === 0 && eq > 0) bal = null; // a funded account with equity never has balance 0: the page reader picked up the wrong number
+      if (bal == null && eq != null && pl != null && (pl !== 0 || !pos.length)) bal = Math.round((eq - pl) * 100) / 100; // terminal: equity = balance + P/L
       // swap and fees: the terminal's P/L includes them, the Profit column doesn't. Kept so predictive P&L can add them back.
       const sumP = pos.reduce((a, x) => a + (typeof x.profit === 'number' ? x.profit : 0), 0);
       const swap = pl != null && pos.length && pos.every((x) => typeof x.profit === 'number') ? Math.round((pl - sumP) * 100) / 100 : null;
       u.live = { at: now, account: String(b.account || '').replace(/\D/g, '').slice(0, 15), balance: bal, equity: eq, pnl: pl, swap, positions: pos, ver: String(b.ver || '').slice(0, 10) };
+      // last values the terminal really showed, for when a later snapshot misses them (predictive P&L, card balance)
+      if (bal != null && bal > 0) u.liveBal = { v: bal, at: now };
+      if (swap != null) u.liveSwap = { v: swap, at: now };
       u.liveAt = now; u.liveClosedAt = 0;
       try { if (liveJournal(u.live, u, pos, now)) u.liveSaved = 0; } catch (e) { /* the journal copy must never break live P&L */ }
       if (!u.liveSaved || now - u.liveSaved > 60000) { u.liveSaved = now; saveTrades(); }
@@ -1685,9 +1691,18 @@ function liveApi(req, res, url) {
   if (p === '/api/live' && req.method === 'GET') {
     liveImportStored(u);
     const L = u.live, now = Date.now();
-    // snapshots saved before the liveNum fix may hold balance 0 for a value the extension couldn't read
-    if (L && L.balance === 0 && typeof L.equity === 'number' && typeof L.pnl === 'number' && Math.abs(L.equity - L.pnl) > 1) L.balance = Math.round((L.equity - L.pnl) * 100) / 100;
-    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign({}, L, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
+    // snapshots saved before 1.0.121 hold 0 for values the extension couldn't read (a funded account never has balance 0, and
+    // balance 0 with P/L 0 means neither was read). Those become unknown; then the last values the terminal really showed fill in.
+    if (L && L.balance === 0) { L.balance = null; if (L.pnl === 0) L.pnl = null; if ((L.positions || []).length && L.positions.every((x) => !x.profit)) L.positions.forEach((x) => { x.profit = null; }); }
+    if (L && L.swap === undefined) { const ps = L.positions || []; L.swap = L.pnl != null && ps.length && ps.every((x) => typeof x.profit === 'number') ? Math.round((L.pnl - ps.reduce((a, x) => a + x.profit, 0)) * 100) / 100 : null; }
+    const Lx = L ? Object.assign({}, L) : null;
+    if (L && !u.liveBal) { // before 1.0.121 the last good balance only lives in the journal copies of terminal trades
+      let best = null; (u.trades || []).forEach((t) => { const b = t.live && t.live.bal, at = t.live && (typeof t.live.at === 'number' ? t.live.at : Date.parse(t.updated || '')); if (t.broker && t.broker.name === 'The5ers' && b > 0 && (!best || (at || 0) > best.at)) best = { v: b, at: at || 0 }; });
+      if (best) u.liveBal = best;
+    }
+    if (Lx && Lx.balance == null && u.liveBal) { Lx.balance = u.liveBal.v; Lx.balAgo = now - u.liveBal.at; }
+    if (Lx && Lx.swap == null && u.liveSwap) { Lx.swap = u.liveSwap.v; Lx.swapAgo = now - u.liveSwap.at; }
+    return send(res, 200, { accts: u.liveAccts || [], seen: u.liveSeen || [], seenAgo: u.liveSeenAt ? now - u.liveSeenAt : null, snapAgo: u.liveAt ? now - u.liveAt : null, hasKey: !!u.liveTok, live: L ? Object.assign(Lx, { ago: now - L.at, closed: !!(u.liveClosedAt && u.liveClosedAt >= L.at), stale: now - L.at > LIVE_STALE_MS || !!(u.liveClosedAt && u.liveClosedAt >= L.at) }) : null });
   }
   // each signed-in user's own live accounts (never shown to anyone else). Labels only: no passwords.
   if (p === '/api/live/accounts' && req.method === 'POST') {

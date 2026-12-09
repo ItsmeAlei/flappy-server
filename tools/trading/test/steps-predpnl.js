@@ -27,5 +27,17 @@ module.exports = async (page, t) => {
   t.check(per.length === 2 && Math.abs(pl - want) < 0.011, 'predictive P/L = positions ' + per.join(' + ') + ' + swap -5.61 = ' + pl);
   t.check(bal === 9999.2 && Math.abs(eq - (bal + pl)) < 0.011, 'balance $' + bal + ' (not $0.00), equity follows: $' + eq);
   await t.shot('pred-pnl-swap');
+  // a later snapshot where the page reader got 0 for balance, P/L and profits (what the live card showed on Dec 9): last good balance and swap fill in
+  await page.click('#accX');
+  await page.waitForTimeout(2200);
+  await post('/api/live/snapshot', { account: '60017', balance: '0.00', equity: '10,028.90', pnl: '0', ver: '1.0.7', positions: [
+    { symbol: 'USDJPY', side: 'Buy', qty: '0.1', entry: '160.903', profit: '0', id: '1' }, { symbol: 'GBPJPY', side: 'Buy', qty: '0.1', entry: '208.795', profit: '0', id: '2' }] });
+  const L2 = (await page.evaluate(() => fetch('/api/live').then((r) => r.json()))).live;
+  t.check(L2.balance === 9999.2 && L2.swap === -5.61 && L2.pnl == null, 'bad snapshot: balance/swap from the last good one (' + L2.balance + ', ' + L2.swap + '), P/L unknown');
+  await page.click('#appMenu summary'); await page.click('#menuAcc');
+  await page.waitForFunction(() => /predictive/.test(document.getElementById('accBody').textContent) && /swap\/fees -\$5\.61/.test(document.getElementById('accBody').textContent), null, { timeout: 20000 });
+  const tx2 = await page.textContent('#accBody');
+  t.check(/Balance \$9,999\.20/.test(tx2) && !/\$0\.00/.test(tx2) && !/10,028\.90/.test(tx2), 'card: balance $9,999.20, no $0.00 and no stale equity as balance: ' + (/Balance[^·]+· equity[^·]+· P\/L [^·]+/.exec(tx2) || [''])[0]);
+  await page.click('#accX');
   await page.unroute('**/api/live'); await page.unroute('**/api/fx?pair=*');
 };
