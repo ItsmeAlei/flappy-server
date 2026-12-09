@@ -1,5 +1,9 @@
 [
 {
+"d": "2026-12-09",
+"t": "Trading 1.0.121: predictive P&L on the live account card now counts swap and fees like the terminal does, equity follows it, and a balance the extension could not read no longer shows as $0.00"
+},
+{
 "d": "2026-12-08",
 "t": "Trading 1.0.120: on a PC without the extension, the red \"The5ers terminal not open\" note has an Add extension button that opens the install guide"
 },
