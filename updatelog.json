@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.123: predictive P&L turns off while the extension in this browser sees your The5ers terminal (the note then says what the extension last did), and the old equity saved as the balance on Dec 9 is no longer shown as your balance"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.122: when the terminal page gives 0 for balance or P/L, the live account card uses the last balance and swap the terminal really showed (never $0.00 or the old equity as balance), and says when swap could not be included"
 },
 {
