@@ -2487,6 +2487,9 @@ const server = http.createServer((req, res) => {
         send(res, 200, renderSite(buf.toString('utf8')), 'text/html; charset=utf-8');
       });
     }
+    if (url.pathname === '/projects' || url.pathname === '/projects/' || url.pathname === '/projects.html') {
+      return fs.readFile(path.join(DIR, 'site', 'projects.html'), (err, buf) => err ? send(res, 500, 'page is missing', 'text/plain') : send(res, 200, buf.toString('utf8'), 'text/html; charset=utf-8'));
+    }
     return send(res, 404, 'Not found', 'text/plain');
   }
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

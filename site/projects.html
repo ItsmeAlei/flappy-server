@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Current projects from Aleiapps LLC.">
+<meta name="theme-color" content="#2f7de1">
+<title>Projects · Aleiapps LLC</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{
+  --bg:#f3f7fb; --surface:#ffffff; --ink:#0f1d2e; --muted:#566678; --line:#d9e3ee;
+  --sky:#2f7de1; --sky-soft:#e3eefc; --sun:#f5b800; --sun-ink:#2b2100; --pipe:#3aa65a; --hero:#dcebf8;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'DM Sans','Segoe UI',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b1522; --surface:#122033; --ink:#eaf1f9; --muted:#9db0c4; --line:#223650;
+  --sky:#5aa2ff; --sky-soft:#162c47; --sun:#ffc929; --sun-ink:#2b2100; --pipe:#49b86a; --hero:#10233a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1522; --surface:#122033; --ink:#eaf1f9; --muted:#9db0c4; --line:#223650;
+  --sky:#5aa2ff; --sky-soft:#162c47; --sun:#ffc929; --sun-ink:#2b2100; --pipe:#49b86a; --hero:#10233a; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.02em}
+p{margin:0}
+a{color:var(--sky)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:8px}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
+.bar .wrap{max-width:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
+.brand i{width:26px;height:26px;border-radius:50%;background:var(--sun);position:relative;box-shadow:inset -4px -4px 0 rgba(0,0,0,.12)}
+.brand i::after{content:"";position:absolute;right:5px;top:7px;width:5px;height:5px;border-radius:50%;background:#111}
+.bwrap{display:flex;flex-direction:column;align-items:flex-start;gap:2px;position:relative}
+.amenu{margin-left:29px;position:relative}.amenu summary{list-style:none;cursor:pointer;font:700 19px var(--mono);color:var(--sky);padding:3px 13px;border:2.4px solid var(--line);border-radius:11px;user-select:none}.brand,.amenu summary{white-space:nowrap}.amenu summary::-webkit-details-marker{display:none}
+.amenu-list{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:192px;background:var(--surface);border:2px solid var(--ink);border-radius:10px;padding:6px;box-shadow:4px 4px 0 var(--ink)}.amenu-list span{display:block;padding:10px 11px;font-size:16px;color:var(--muted)}
+.amenu-list a{display:block;padding:10px 11px;font:600 16px var(--body);color:var(--ink);text-decoration:none;border-radius:8px}.amenu-list a:hover,.amenu-list a:focus-visible{background:var(--bg)}
+.amenu-list a small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+main{padding:44px 0 70px}.eyebrow{font:700 14px var(--mono);color:var(--sky);letter-spacing:.04em;text-transform:uppercase}
+h1{font-size:clamp(34px,6vw,56px);margin:10px 0 14px}.lead{color:var(--muted);max-width:620px;font-size:19px}
+.grid{display:grid;gap:18px;margin-top:34px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.card{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:2px solid var(--ink);border-radius:16px;padding:22px;box-shadow:5px 5px 0 var(--ink);color:var(--ink);text-decoration:none}
+a.card:hover,a.card:focus-visible{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.card h2{font-size:26px}.card p{color:var(--muted);font-size:16px}.tag{align-self:flex-start;font:700 12px var(--mono);padding:3px 10px;border-radius:999px;background:var(--sky-soft);color:var(--sky);border:1.5px solid var(--line)}
+.tag.live{background:#e1f6e8;color:#1f7a3d}.tag.soon{background:var(--bg);color:var(--muted)}
+.go{margin-top:auto;font-weight:700;color:var(--sky)}.card.dim{box-shadow:none;border-style:dashed;border-color:var(--line);opacity:.8}
+footer{border-top:1px solid var(--line);padding:22px 0 34px;color:var(--muted);font-size:15px}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap"><div class="bwrap"><a class="brand" href="/" aria-label="Aleiapps LLC home"><i></i>Aleiapps LLC</a><details class="amenu" id="appMenu"><summary>Menu ▾</summary><div class="amenu-list" role="menu"><a role="menuitem" href="/">Home<small>Aleiapps LLC</small></a><a role="menuitem" href="https://flappy.aleiapps.com">Flappy<small>Play the game</small></a><a role="menuitem" href="/projects" aria-current="page">Projects<small>What we are building</small></a><a role="menuitem" href="https://trading.aleiapps.com">Trading<small>Trade Helper</small></a></div></details></div></div></header>
+<main class="wrap">
+  <div class="eyebrow">Projects</div>
+  <h1>What we're building</h1>
+  <p class="lead">Current and ongoing projects from Aleiapps LLC.</p>
+  <div class="grid">
+    <a class="card" href="https://web.aleiapps.com" rel="noopener"><span class="tag live">LIVE</span><h2>Aleiapps Web</h2><p>Our web projects hub at web.aleiapps.com.</p><span class="go">Visit web.aleiapps.com →</span></a>
+    <a class="card" href="https://flappy.aleiapps.com" rel="noopener"><span class="tag live">LIVE · BETA</span><h2>Flappy</h2><p>A multiplayer browser game with biomes, duels, races, skins and leaderboards.</p><span class="go">Play now →</span></a>
+    <a class="card" href="https://trading.aleiapps.com" rel="noopener"><span class="tag live">LIVE</span><h2>Trading</h2><p>Trade Helper: tools for planning and tracking trades.</p><span class="go">Open Trade Helper →</span></a>
+    <div class="card dim"><span class="tag soon">COMING SOON</span><h2>Fitness app</h2><p>In the works. Details soon.</p></div>
+  </div>
+</main>
+<footer><div class="wrap">© Aleiapps LLC · <a href="/">Home</a></div></footer>
+<script>
+(function(){var m=document.getElementById('appMenu'),t=null,sm=m.querySelector('summary');function fine(e){return e.pointerType==='mouse';}
+m.addEventListener('pointerenter',function(e){if(fine(e)){clearTimeout(t);m.open=true;}});
+m.addEventListener('pointerleave',function(e){if(fine(e)){clearTimeout(t);t=setTimeout(function(){m.open=false;},250);}});
+sm.addEventListener('pointerdown',function(e){sm._mouse=fine(e);});sm.addEventListener('click',function(e){if(sm._mouse){e.preventDefault();m.open=true;}});
+document.addEventListener('click',function(e){if(m.open&&!m.contains(e.target))m.open=false;});})();
+</script>
+</body></html>
