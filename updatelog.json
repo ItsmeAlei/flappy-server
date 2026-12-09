@@ -1,6 +1,10 @@
 [
 {
 "d": "2026-12-09",
+"t": "Trading 1.0.134: drag the Active accounts pop-up by its title (it remembers where you put it); fixed the success chance stuck at ...% and missing SL/TP dollar amounts on GBPJPY and other cross pairs"
+},
+{
+"d": "2026-12-09",
 "t": "Trading 1.0.133: live trade lines show what you'd lose or make at your stop loss and take profit in brackets, like SL 209.99 (-$28.63), plus the reward to risk (1:2.9) next to the trade size"
 },
 {
