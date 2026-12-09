@@ -1,0 +1,31 @@
+// 1.0.121: predictive P&L on the live account card adds swap/fees back (the terminal's P/L has them, its Profit column doesn't),
+// equity = balance + predictive P/L, and a balance the extension couldn't read is equity - P/L instead of $0.00.
+//   node tools/trading/test/run.js --signed-in --only pc --steps tools/trading/test/steps-predpnl.js
+module.exports = async (page, t) => {
+  if (!t.signedIn) return;
+  await page.evaluate(() => fetch('/api/live/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accts: [{ firm: '5ers', program: 'hs', size: 10000, platform: 'tradingview', acctNo: '60017' }] }) }));
+  await page.selectOption('#nav', 'live'); await page.waitForSelector('#extBox details.extguide', { timeout: 20000 });
+  await page.click('#lvKeyBtn');
+  await page.waitForFunction(() => /[a-f0-9]{40}/.test((document.getElementById('lvKey') || {}).textContent || ''), null, { timeout: 8000 });
+  const key = (await page.textContent('#lvKey')).match(/[a-f0-9]{40}/)[0];
+  const post = (u, b) => page.evaluate(([k, u, b]) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k }, body: JSON.stringify(b) }).then((r) => r.status), [key, u, b]);
+  // the screenshot's terminal, with the Balance value missing from the page
+  await post('/api/live/snapshot', { account: '60017', balance: '', equity: '10,086.75', pnl: '+87.55', ver: '1.0.7', positions: [
+    { symbol: 'USDJPY', side: 'Buy', qty: '0.1', entry: '160.903', profit: '+19.72', id: '1' }, { symbol: 'GBPJPY', side: 'Buy', qty: '0.1', entry: '208.795', profit: '+73.44', id: '2' }] });
+  const L = (await page.evaluate(() => fetch('/api/live').then((r) => r.json()))).live;
+  t.check(L.balance === 9999.2 && L.swap === -5.61, 'server: missing balance = equity - P/L (' + L.balance + '), swap = P/L - profits (' + L.swap + ')');
+  // 3 h silent -> predictive; feed prices equal the terminal's entry + the move behind its Profit column
+  await page.route('**/api/live', async (route) => { const r = await route.fetch(); const j = await r.json(); if (j.live) { j.live.ago = 3 * 3600 * 1000; j.live.stale = true; } await route.fulfill({ response: r, json: j }); });
+  await page.route('**/api/fx?pair=*', (route) => { const p = new URL(route.request().url()).searchParams.get('pair'); route.fulfill({ json: { pair: p, price: { USDJPY: 161.221, GBPJPY: 209.98 }[p] || 1, priceAt: Date.now(), source: 'twelvedata' } }); });
+  await page.click('#appMenu summary'); await page.click('#menuAcc');
+  await page.waitForFunction(() => /predictive/.test(document.getElementById('accBody').textContent) && /swap\/fees/.test(document.getElementById('accBody').textContent), null, { timeout: 20000 });
+  const tx = await page.textContent('#accBody');
+  const money = (re) => { const m = re.exec(tx); return m ? Number(m[1].replace(/,/g, '')) * (/-\$/.test(m[0]) ? -1 : 1) : NaN; };
+  const per = [...tx.matchAll(/JPY Buy 0\.1 @ [\d.]+ ([+-]?)\$([\d,.]+)/g)].map((m) => Number(m[2].replace(/,/g, '')) * (m[1] === '-' ? -1 : 1));
+  const pl = money(/P\/L -?\$([\d,.]+) predictive/), bal = money(/Balance -?\$([\d,.]+)/), eq = money(/equity -?\$([\d,.]+)/);
+  const want = Math.round((per[0] + per[1] - 5.61) * 100) / 100;
+  t.check(per.length === 2 && Math.abs(pl - want) < 0.011, 'predictive P/L = positions ' + per.join(' + ') + ' + swap -5.61 = ' + pl);
+  t.check(bal === 9999.2 && Math.abs(eq - (bal + pl)) < 0.011, 'balance $' + bal + ' (not $0.00), equity follows: $' + eq);
+  await t.shot('pred-pnl-swap');
+  await page.unroute('**/api/live'); await page.unroute('**/api/fx?pair=*');
+};
